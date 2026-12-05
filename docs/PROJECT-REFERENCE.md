@@ -2986,6 +2986,10 @@ fingerprints retain unchanged controls. Expensive in-flight phases are shared;
 publication retains build/root navigation, catalog generation and outer Back
 ownership. Show all pages retain their separate ownership of the shared panel.
 
+The Dashboard greeting uses the hero’s available inner width to place its four
+library counters on the right. When the greeting and all four counters need more
+space, the counters wrap below the greeting actions.
+
 Genre Cloud separates stable cache identity from completed-load generation.
 Ordinary invalidation rejects old source work while keeping up to sixteen stale
 levels available for immediate display. Root visits and stale levels revalidate

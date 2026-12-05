@@ -1732,6 +1732,9 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   `ArtistNameNormalizer.CreateComparisonKey`, matching the shared Artists view.
 - Dashboard hero summary badges reuse the shared album, track, artist, and
   favorite navigation vectors while retaining their individual tinted circles.
+- Lay out the Dashboard library counters to the right of the greeting when the
+  hero has room for all four. Keep the greeting actions ahead of wrapping
+  counters in narrow layouts and preserve keyboard access to Up Next.
 - The four Dashboard overview cards use an edge-aligned equal-width/equal-height
   grid. Listening trends use daily points for short/current-month periods,
   monthly points for the year, no more than seven X-axis labels, and a rounded
