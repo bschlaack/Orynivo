@@ -4,6 +4,13 @@ All notable changes to Orynivo are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.50.1] - 2026-12-05
+
+### Fixed
+
+- Align the four Dashboard library counters to the right of the greeting when
+  space allows and wrap them below the actions in narrower windows.
+
 ## [0.50.0] - 2026-12-05
 
 ### Added

@@ -512,9 +512,10 @@ public partial class MainWindow : Window
             Padding = new Thickness(24, 20)
         };
 
-        // Keep the task path linear: greeting, actions, then the four stats.
-        // Wrapping each group lets the hero grow naturally in narrow windows.
-        var content = new StackPanel { Spacing = 16 };
+        const double greetingWidth = 430;
+        const double groupGap = 16;
+        const double statGap = 8;
+        var content = new StackPanel { Spacing = groupGap, VerticalAlignment = VerticalAlignment.Center };
         var hasSources = HasConfiguredLibrarySources;
         var intro = new StackPanel { Spacing = 5 };
         if (hasSources)
@@ -542,7 +543,7 @@ public partial class MainWindow : Window
             FontSize = ResolveFontSize("FontSizeBody"),
             Foreground = new SolidColorBrush(Color.Parse("#C3D1E7")),
             TextWrapping = TextWrapping.Wrap,
-            MaxWidth = 430,
+            MaxWidth = greetingWidth,
             HorizontalAlignment = HorizontalAlignment.Left,
             TextAlignment = TextAlignment.Left
         });
@@ -597,7 +598,12 @@ public partial class MainWindow : Window
 
         if (hasSources)
         {
-            var stats = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
+            var stats = new WrapPanel
+            {
+                ItemSpacing = statGap,
+                LineSpacing = statGap,
+                VerticalAlignment = VerticalAlignment.Center
+            };
             (Geometry Icon, int Count, string Label, Color Accent)[] values =
             [
                 (FindResource<Geometry>("IconAlbum")!, summary.AlbumCount, LocalizationManager.Current.Albums, Color.Parse("#C56CFF")),
@@ -610,7 +616,7 @@ public partial class MainWindow : Window
                 var pair = new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
-                    Spacing = 8
+                    Spacing = statGap
                 };
                 for (var j = i; j < i + 2; j++)
                 {
@@ -619,9 +625,40 @@ public partial class MainWindow : Window
                 }
                 stats.Children.Add(pair);
             }
-            content.Children.Add(stats);
+            var layout = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+                RowDefinitions = new RowDefinitions("Auto,Auto"),
+                ColumnSpacing = groupGap
+            };
+            Grid.SetColumnSpan(content, 2);
+            Grid.SetColumnSpan(stats, 2);
+            Grid.SetRow(stats, 1);
+            stats.Margin = new Thickness(0, groupGap, 0, 0);
+            layout.Children.Add(content);
+            layout.Children.Add(stats);
+
+            // Use the hero's inner width, after sidebar, scrollbar and padding.
+            var sideBySideWidth = greetingWidth + groupGap
+                + values.Length * DashboardHeroStatTileWidth + (values.Length - 1) * statGap;
+            layout.SizeChanged += (_, e) =>
+            {
+                var sideBySide = e.NewSize.Width >= sideBySideWidth;
+                if (sideBySide == (Grid.GetRow(stats) == 0))
+                    return;
+
+                Grid.SetColumnSpan(content, sideBySide ? 1 : 2);
+                Grid.SetColumnSpan(stats, sideBySide ? 1 : 2);
+                Grid.SetColumn(stats, sideBySide ? 1 : 0);
+                Grid.SetRow(stats, sideBySide ? 0 : 1);
+                stats.Margin = sideBySide ? default : new Thickness(0, groupGap, 0, 0);
+            };
+            heroContent.Child = layout;
         }
-        heroContent.Child = content;
+        else
+        {
+            heroContent.Child = content;
+        }
         heroLayers.Children.Add(heroContent);
         hero.Child = heroLayers;
         DashboardPanel.Children.Add(hero);
@@ -645,6 +682,8 @@ public partial class MainWindow : Window
         };
         return button;
     }
+
+    private const double DashboardHeroStatTileWidth = 148;
 
     private Border DashboardBuildHeroStatTile(Geometry icon, int value, string label, Color accent)
     {
@@ -700,7 +739,7 @@ public partial class MainWindow : Window
         tileContent.Children.Add(stack);
         return new Border
         {
-            Width = 148,
+            Width = DashboardHeroStatTileWidth,
             MinHeight = 64,
             Padding = new Thickness(10, 8),
             CornerRadius = new CornerRadius(12),
