@@ -1732,7 +1732,9 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   regroup successive per-channel bytes into ALSA U32 words without bit reversal;
   retain the same serialized seek/write and native-first/DoP-fallback rules.
 - Local `cue://` tracks and `mka://chapter/` tracks both resolve through the
-  shared segment-aware PCM playback, waveform, queue, and history paths.
+  shared segment-aware PCM playback, waveform, queue, and history paths. Remote
+  CUE and chapter segments use server-transcoded FLAC. Probe the delivered PCM
+  stream and skip native DSD probing even for DSD sources.
 - Windows-specific code stays in this project and must be excluded from the
   Linux and macOS targets in `Orynivo.csproj`. The compatibility types currently
   live under `Compatibility/Linux`; shared non-Windows PCM playback uses OpenAL,

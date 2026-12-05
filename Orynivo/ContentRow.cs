@@ -412,6 +412,9 @@ internal sealed class ContentRow : INotifyPropertyChanged
     /// <summary>Gets the physical source path for a virtual CUE or MKA track.</summary>
     public string? SourcePath { get; init; }
 
+    /// <summary>Gets whether Orynivo Server transcodes this virtual segment to FLAC.</summary>
+    public bool IsOrynivoVirtualSegment { get; init; }
+
     /// <summary>Gets the ordered Plex media part URLs of a multi-part track.</summary>
     public IReadOnlyList<string>? PlexPartUrls { get; init; }
 
