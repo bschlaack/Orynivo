@@ -657,7 +657,8 @@ journalctl -u orynivo-server -f
 ```
 
 FFmpeg must be installed separately on Linux and macOS and is required only for
-CUE-sheet track transcoding. Regular audio files are served directly via
+CUE-sheet track transcoding. Remote CUE and Matroska chapter tracks play as
+FLAC, including segments from DSD sources. Regular audio files are served via
 byte-range streaming without FFmpeg.
 
 ## Features

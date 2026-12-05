@@ -896,7 +896,7 @@ public partial class MainWindow : Window
     /// <returns>The pre-known audio info, or <see langword="null"/> to probe.</returns>
     private static KnownAudioInfo? BuildRemotePcmKnownInfo(ContentRow row)
     {
-        if (row.SampleRateHz is not > 0)
+        if (row.IsOrynivoVirtualSegment || row.SampleRateHz is not > 0)
             return null;
 
         var format = row.Format?.Trim();
@@ -1031,10 +1031,16 @@ public partial class MainWindow : Window
     /// <see langword="true"/> when the track may be native DSD; otherwise
     /// <see langword="false"/>.
     /// </returns>
+    /// <summary>Identifies remote streams that may deliver original DSD bytes.</summary>
+    /// <param name="path">The playable track path.</param>
+    /// <returns>Whether native remote DSD probing is applicable.</returns>
     private bool IsRemoteOrynivoDsdCandidate(string path)
     {
         if (!_orynivoTracksByUrl.TryGetValue(path, out var row))
             return IsConfiguredOrynivoStreamUrl(path);
+
+        if (row.IsOrynivoVirtualSegment)
+            return false;
 
         var format = row.Format?.Trim();
         var sourceExtension = Path.GetExtension(row.SourcePath);

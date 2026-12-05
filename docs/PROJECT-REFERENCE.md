@@ -48,6 +48,9 @@ Linux native DSD does not use either Windows ASIO bridge. Local and
 HTTP-range-streamed stereo DSF and uncompressed stereo DFF/DSDIFF use the
 compatibility players under `Orynivo/Compatibility/Linux`, open ALSA
 `DSD_U32_BE` directly, and fall back to DoP when native DSD is unavailable.
+Orynivo Server transcodes virtual CUE and Matroska chapter segments to FLAC. The
+desktop client probes their delivered PCM format even when the catalog reports a
+DSD source.
 
 Linux output-profile editing presents OpenAL and direct exclusive ALSA as
 separate output types even though both retain the persisted

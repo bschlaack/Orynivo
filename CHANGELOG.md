@@ -4,6 +4,13 @@ All notable changes to Orynivo are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.49.1] - 2026-12-05
+
+### Fixed
+
+- Play remote CUE and chapter segments from DSD sources as server-transcoded
+  FLAC instead of failing when the native DSD player requests HTTP byte ranges.
+
 ## [0.49.0] - 2026-11-04
 
 ### Added
