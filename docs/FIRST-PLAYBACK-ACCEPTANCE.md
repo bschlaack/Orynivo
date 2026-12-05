@@ -1,6 +1,6 @@
 # First-playback acceptance
 
-Updated: 2026-10-12.
+Updated: 2026-12-05.
 
 Implementation and automated checks are complete for the planned setup changes.
 Phase 5 is complete. On 2026-10-12 the user confirmed audible playback with a
@@ -27,6 +27,17 @@ not claim a physical display/DPI run. Contrast assertions are not accessibility
 certification. UI checks create no player and do not scan media. The production
 default-output migration remains unchanged; the smoke process pre-seeds a
 synthetic output so it cannot discover the real default device.
+
+## Fresh-profile Tracks setup
+
+On 2026-12-05 the Linux desktop app started with an isolated German profile and
+a synthetic catalog fixture. The profile prompt omitted migration and Tracks
+showed only the setup guidance. Its three actions opened Directories, Orynivo
+Server, and Output device. A test folder returned by a simulated desktop file
+picker was scanned. Saving Settings showed the WAV in Tracks with the normal
+search and filter controls. Removing the last folder restored the setup panel.
+Core tests cover each kind of transferable legacy value. This run used an
+isolated display and did not verify physical playback or a live server.
 
 ## Fresh-start migration regression
 

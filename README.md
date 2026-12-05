@@ -61,11 +61,15 @@ If the embedded video does not play in your browser,
   unified Artists / Albums / Tracks experience.
 - **Made for large collections.** Artists, albums, tracks, and folder views; CUE
   sheets and MKA chapters; smart playlists; full-text search across local and
-  remote sources; bulk favorite/rating/genre editing that never rewrites your
-  media files.
+  remote sources with visible search scope and readable result sources; bulk
+  favorite/rating/genre editing that never rewrites your media files.
 - **Discovery built in.** A hierarchical Genre Cloud across all connected
   sources, Infinite Mix that keeps a queue replenished from your listening
-  habits, internet radio, podcasts, and lyrics.
+  habits, internet radio, podcasts, and lyrics. Use **Play again** near the top
+  of Dashboard for the latest playable track or choose a track from **Recently
+  Played** using Tab and Enter or Space. **Random playback** starts a local
+  track while preserving the **Up Next** queue. With no music source configured,
+  Dashboard offers music folder, Orynivo Server, and output setup.
 - **AirPlay to your Hi-Fi.** RAOP receiver discovery on every platform plus a
   native AirPlay 2 bridge, verified with clean audible playback on a Sonos
   stereo pair.
@@ -102,6 +106,12 @@ service, and every release ships DEB/RPM packages. The
 [Wiki](https://github.com/bschlaack/Orynivo/wiki) and the
 [full reference](docs/FULL-FEATURE-REFERENCE.md#orynivo-server) document the
 complete REST API and setup.
+
+## First launch
+
+Open **Tracks** to add music folders, connect to Orynivo Server, or choose an
+output device. The first profile dialog offers to transfer favorites and ratings
+when an existing catalog contains legacy personal data.
 
 ## Supported formats
 
@@ -533,6 +543,7 @@ works directly in FFmpeg and browser URLs.
 | `GET /api/search?q=`                                  | Full-text search — returns matching tracks                                                                                                                                                                              |
 | `GET /api/search/full?q=`                             | Category search — returns tracks, albums, and artists                                                                                                                                                                   |
 | `GET /api/stream/{trackId}`                           | Byte-range HTTP streaming for regular files; FLAC transcode for CUE virtual tracks; `?ss=` seeks server-side; `?format=opus\|aac&bitrate=<64-320>` requests a validated lossy transcode (unsupported values return 400) |
+| `GET /api/stream/{trackId}/dsf`                       | Byte-range DSF representation of an indexed stereo DSF CUE segment; returns 415 for unsupported tracks and 404 for missing ones                                                                                         |
 | `GET /api/stream/path?p=`                             | Stream by absolute file path                                                                                                                                                                                            |
 | `GET /api/artwork/album/{id}?size=`                   | Album artwork (`size=96` or `size=320` for thumbnails)                                                                                                                                                                  |
 | `GET /api/artwork/track?p=`                           | Track artwork by file path                                                                                                                                                                                              |
@@ -657,9 +668,11 @@ journalctl -u orynivo-server -f
 ```
 
 FFmpeg must be installed separately on Linux and macOS and is required only for
-CUE-sheet track transcoding. Remote CUE and Matroska chapter tracks play as
-FLAC, including segments from DSD sources. Regular audio files are served via
-byte-range streaming without FFmpeg.
+CUE-sheet track transcoding. Remote CUE and Matroska chapter tracks play as FLAC
+by default. With a compatible Orynivo Server, Linux can stream stereo DSF CUE
+tracks as DSD using direct ALSA, **Output DSD over DoP** and original-quality
+streaming. Regular audio files are served via byte-range streaming without
+FFmpeg.
 
 ## Features
 

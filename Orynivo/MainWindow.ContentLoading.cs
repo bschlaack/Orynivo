@@ -194,6 +194,7 @@ public partial class MainWindow : Window
                                     tag.StartsWith("PlexLibrary:", StringComparison.Ordinal) ||
                                     tag.StartsWith("OrynivoServerPlaylist:", StringComparison.Ordinal) ||
                                     isOrynivoServerTag);
+        UpdateSearchScopePresentation();
         UpdateEntityFavoritesFilterToggle(tag);
         AlbumViewModeBorder.IsVisible = tag is "Albums" or "Artists";
         PlexViewModeBorder.IsVisible = tag.StartsWith("PlexLibrary:", StringComparison.Ordinal);
@@ -358,6 +359,18 @@ public partial class MainWindow : Window
                 if (tag is "Artists" or "Albums" or "Tracks")
                 {
                     await BindLocalRowsAndStartRemoteAppendAsync(tag);
+                    if (CanPublish() && tag == "Tracks" && !HasConfiguredLibrarySources &&
+                        _unifiedLibraryLoadResult is { Status: LibraryLoadStatus.Complete, Rows.Count: 0 } &&
+                        _unifiedLibraryPublishedRequest is { } published && _unifiedLibraryLoads.IsCurrent(published))
+                    {
+                        LibraryIntroCard.IsVisible = false;
+                        ContentDataGrid.IsVisible = false;
+                        ContentCountTextBlock.Text = string.Empty;
+                        SearchTextBox.IsVisible = false;
+                        TrackFilterButton.IsVisible = false;
+                        SaveSmartPlaylistButton.IsVisible = false;
+                        SetTracksSetupVisible(true);
+                    }
                 }
                 else
                 {
@@ -456,14 +469,25 @@ public partial class MainWindow : Window
         }, DispatcherPriority.Render);
     }
 
+    /// <summary>Shows first-source setup and updates its sidebar fallback.</summary>
+    /// <param name="visible">Whether Tracks owns the visible setup actions.</param>
+    private void SetTracksSetupVisible(bool visible)
+    {
+        if (TracksSetupPanel.IsVisible == visible)
+            return;
+
+        TracksSetupPanel.IsVisible = visible;
+        UpdateSidebarLibrarySetupVisibility();
+    }
+
     private void UpdateLibraryIntroCard(string? tag)
     {
+        SetTracksSetupVisible(false);
+        AlbumViewModeBorder.Classes.Set("albums-view", tag == "Albums");
         var strings = LocalizationManager.Current;
         var intro = tag switch
         {
             "Artists" => (strings.ArtistsIntroTitle, strings.ArtistsIntroHint, "IconArtist"),
-            "Albums" => (strings.AlbumsIntroTitle, strings.AlbumsIntroHint, "IconAlbum"),
-            "Tracks" => (strings.TracksIntroTitle, strings.TracksIntroHint, "IconTrack"),
             "Folders" => (strings.FoldersIntroTitle, strings.FoldersIntroHint, "IconFolder"),
             _ => default
         };

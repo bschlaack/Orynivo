@@ -292,6 +292,7 @@ public partial class MainWindow : Window
         CancelTopLevelViewLoad();
         CancelRemoteViewLoad();
         CancelLibrarySearch();
+        var hadLibrarySources = HasConfiguredLibrarySources;
         var view = new SettingsView(_settings, paths =>
         {
             var configuredPaths = SetConfiguredLibraryPaths(paths);
@@ -351,6 +352,10 @@ public partial class MainWindow : Window
                 CloseEmbeddedSettings();
                 SettingsViewHost.IsEnabled = true;
             }
+
+            if (hadLibrarySources != HasConfiguredLibrarySources && _currentTopLevelTag == "Tracks" &&
+                CanReloadCurrentViewAfterLibraryChange())
+                await ShowTopLevelViewAsync("Tracks");
         };
         SettingsViewHost.Content = view;
         SettingsViewHost.IsVisible = true;

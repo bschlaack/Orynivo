@@ -187,6 +187,36 @@ public static class StreamEndpoints
                 track.SegmentStart, track.SegmentEnd, ctx, logger, ss, transcode);
         });
 
+        // The separate representation keeps existing FLAC segment clients compatible.
+        api.MapGet("/stream/{trackId:long}/dsf", async (long trackId, HttpContext ctx) =>
+        {
+            using var db = openDatabase();
+            var track = db.GetTrackById(trackId);
+            if (track is null)
+                return Results.NotFound();
+
+            if (!track.Path.StartsWith("cue://", StringComparison.OrdinalIgnoreCase) ||
+                track.SourcePath is not { } source ||
+                !string.Equals(Path.GetExtension(source), ".dsf", StringComparison.OrdinalIgnoreCase) ||
+                track.SegmentStart is not double start)
+                return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+
+            try
+            {
+                var stream = await DsfSegmentStream.OpenAsync(
+                    source, start, track.SegmentEnd, ctx.RequestAborted);
+                return Results.File(stream, "audio/dsf", enableRangeProcessing: true);
+            }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+            {
+                return Results.NotFound();
+            }
+            catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
+            {
+                return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+            }
+        });
+
         /// <summary>
         /// Streams an audio file directly by absolute file path (encoded in the query string).
         /// Intended for queue items that may not yet be indexed.

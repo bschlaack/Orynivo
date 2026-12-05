@@ -96,7 +96,11 @@ public partial class MainWindow : Window
                 GetSourceDisplayName(option.Key),
                 option.Value,
                 _selectedTrackSources.Contains(option.Key),
-                isChecked => ToggleSelection(_selectedTrackSources, option.Key, isChecked));
+                isChecked =>
+                {
+                    ToggleSelection(_selectedTrackSources, option.Key, isChecked);
+                    UpdateSearchScopePresentation();
+                });
     }
 
     private async Task<List<TrackFacetInfo>> BuildTrackFilterFacetsAsync()

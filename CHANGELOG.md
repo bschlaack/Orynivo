@@ -4,6 +4,39 @@ All notable changes to Orynivo are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.50.0] - 2026-12-05
+
+### Added
+
+- Stream stereo DSF CUE segments as original DSD on Linux with direct ALSA and
+  **Output DSD over DoP** enabled. Older servers continue to play FLAC.
+
+- Add **Play again** near the top of Dashboard for the latest playable track in
+  Recently Played.
+
+### Changed
+
+- Move the **Albums** and **Tracks** introductions into contextual help so
+  browsing starts directly below the header.
+
+### Fixed
+
+- Put music folder, Orynivo Server, and output setup in the Dashboard greeting
+  when no library source is configured.
+- Show readable source names and move **Duration** forward in search results.
+  Collapse empty result groups and show search failures once with **Retry**.
+- Keep all Dashboard greeting actions and library counters visible when the
+  window narrows.
+- Preserve the **Up Next** queue when starting **Random playback** from
+  Dashboard.
+- Show music folder, Orynivo Server, and output setup in empty **Tracks** on
+  first launch. Offer to transfer favorites and ratings only when legacy data
+  exists.
+
+- Play tracks from Dashboard **Recently Played** with Tab and Enter or Space.
+- Show the active library or server search scope beside the search field and in
+  the results.
+
 ## [0.49.1] - 2026-12-05
 
 ### Fixed

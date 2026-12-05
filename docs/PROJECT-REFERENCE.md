@@ -48,9 +48,16 @@ Linux native DSD does not use either Windows ASIO bridge. Local and
 HTTP-range-streamed stereo DSF and uncompressed stereo DFF/DSDIFF use the
 compatibility players under `Orynivo/Compatibility/Linux`, open ALSA
 `DSD_U32_BE` directly, and fall back to DoP when native DSD is unavailable.
-Orynivo Server transcodes virtual CUE and Matroska chapter segments to FLAC. The
-desktop client probes their delivered PCM format even when the catalog reports a
-DSD source.
+Orynivo Server transcodes virtual CUE and Matroska chapter segments to FLAC by
+default. The authenticated `GET /api/stream/{id}/dsf` exposes a separate
+seekable representation of indexed stereo DSF CUE segments.
+`Orynivo.Server/Services/DsfSegmentStream.cs` rounds the interval to 32-sample
+frames and projects the original planar channel bytes into DSF storage blocks
+with a fresh header. Its length and positions describe the projected file,
+including the final storage padding. Linux clients use it with direct ALSA,
+**Output DSD over DoP** and original-quality streaming. A 404 or 415 response
+selects the standard FLAC stream. The player excludes final storage padding by
+respecting the declared DSF sample count.
 
 Linux output-profile editing presents OpenAL and direct exclusive ALSA as
 separate output types even though both retain the persisted
@@ -861,6 +868,15 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   catalog invalidation refresh visibility. Watcher changes do this in their
   existing coalesced dispatcher pass, never on the worker.
 
+- After an ordinary Tracks load completes with zero displayed rows and no local
+  folders or Orynivo Server sources, show the setup actions in the Tracks body
+  and hide its editorial, search, filters, and grid. The sidebar hint remains
+  available in other views. Closing Settings after adding the first source or
+  removing the last source refreshes ordinary Tracks.
+- The first profile dialog checks the catalog for legacy track, artist, and
+  album favorites or personal track ratings before offering migration. Existing
+  profile-scoped values and play history follow their original ownership rules.
+
 - The empty-library sidebar hint offers localized Directories, Orynivo servers
   and Output device actions through `MainWindow.Settings.cs`. They open the
   existing Library, OrynivoServers and AudioDevice sections of embedded
@@ -1546,7 +1562,11 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   play directly from the result list. Clearing the search box restores the
   remote Tracks list. The three search-result sections use the same
   accent-bordered card style as the library headline/intro card for local and
-  remote results. The facet rows live in `_orynivoTrackFacets` while a remote
+  remote results. Only categories with rows are shown. A complete search with no
+  rows shows one no-match message, and an incomplete search uses the shared
+  retry notice while retaining any successful rows. The **Source** column
+  displays readable provenance, and **Duration** is among the leading default
+  track columns. The facet rows live in `_orynivoTrackFacets` while a remote
   Tracks view is active and are cleared otherwise. Remote folder tree file nodes
   must register the same `ContentRow` metadata as remote Tracks rows before
   queuing playback. This is required so the transport shows title/artist/artwork
@@ -2778,14 +2798,12 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
 - The content header continues the native title-bar/sidebar appearance and shows
   title, count, search, filters, or album mode controls
 - Main library views keep the plain content header for title, count, search,
-  filters, and mode controls. Directly below it, Artists, Albums, Tracks, Folder
-  structure, and equivalent library overview views use a shared compact
-  accent-bordered intro card (`#20D9E8`, `CornerRadius="14"`) with a short
-  view-specific headline and explanatory text. Search and filter controls stay
-  outside and above that card in the plain header layout; A-Z indexes stay
-  aligned with the content/table area, not the intro card. The Dashboard
-  deliberately has no shared intro card because its greeting hero is the first
-  content surface.
+  filters, and mode controls. Artists and Folder structure show the shared
+  compact intro card below the header. Albums and Tracks start with their
+  artwork or table, with guidance on the Albums view-mode and Tracks filter
+  controls. Empty and first-run Tracks states keep their setup and recovery
+  actions. A–Z indexes align with the content area. Dashboard starts with its
+  own greeting hero.
 - Main content view switches use short opacity fade-ins and longer library,
   remote-library, Dashboard, and album-detail loads show the shared
   `ContentLoadingOverlay` skeleton/progress state. Keep this motion subtle and
@@ -2962,7 +2980,7 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
 
 Dashboard and Genre Cloud admit visible content before network completion and
 bypass the shared blocking overlay/final whole-surface fade. Dashboard keeps
-four stable section hosts in `MainWindow.Dashboard.Refresh.cs`; hero counts,
+five stable section hosts in `MainWindow.Dashboard.Refresh.cs`; hero counts,
 media, recommendations and listening statistics refresh independently. Display
 fingerprints retain unchanged controls. Expensive in-flight phases are shared;
 publication retains build/root navigation, catalog generation and outer Back
@@ -3070,8 +3088,8 @@ responsiveness, not a measured portable first-frame deadline.
   code in `BuildDashboardAsync`. Section headers are created by the reusable
   `DashboardCreateSectionHeader` (accent underline, optional month navigation).
   The page contains, top to bottom: 0. **Greeting hero**
-  (`DashboardBuildGreeting`): a 210-px hero with a 3-px rounded rim that uses a
-  lightened version of the same background artwork using the linked
+  (`DashboardBuildGreeting`): a responsive hero with a 3-px rounded rim that
+  uses a lightened version of the same background artwork using the linked
   `Logo/bg.png` asset (`Assets/DashboardHeroBackground.png` at runtime). It
   contains the localized time-of-day greeting, welcome overline and descriptive
   text (all explicitly left-aligned within the hero content column); working
@@ -3086,24 +3104,34 @@ responsiveness, not a measured portable first-frame deadline.
   (`ResolveDashboardRemoteLibrarySummaryAsync`). Stale IDs and unavailable
   servers must not make the hero/Quick Access count differ from the Favorites
   view. The database query returns only aggregate counts and must not
-  materialize complete library lists. The four counters are compact 148-px cards
-  in a right-aligned horizontal group; their circular icon badges remain
-  left-aligned above the value and label.
+  materialize complete library lists. The greeting can grow as its actions and
+  four counters reflow with the available width. Their circular icon badges
+  remain to the left of the value and label. With no music folder or server
+  configured, the greeting offers music folder, Orynivo Server, and output setup
+  using the same routes as the Tracks setup panel. **Random playback** starts an
+  available local track through the shared coordinator and preserves **Up Next**
+  entries, order, and position when the track starts. **Play again** uses the
+  first playable entry in the current Recently Played list. The action appears
+  below the greeting as soon as history is ready and uses the same in-place
+  replay path as the history cards.
+
   1. **Recently played** (`DashboardBuildRecentlyPlayed`, when history exists):
      a horizontal carousel of up to 20 cards from `GetRecentHistory` (deduped by
      path) placed beside Recently Added in a matching surface card. History
      cards use the same 180 × 276 proportions and 160-px cover size as album
      artwork cards. Each shows a local/remote album thumbnail or
-     `InitialsAvatar`, hover play overlay, favorite heart, and an `L`, `OS`, or
-     `P` source badge. Local and remote Orynivo hearts are toggleable; Plex
-     hearts are display-only because Plex favorites are not persisted. A card is
-     playable (`IsPlayableHistoryEntry`) when the entry is a music track (media
-     type `track`, not radio/podcast) that is either a locally available file or
-     a playable stream URL (remote server / Plex), independent of the history
-     track id or artist tag. Clicking the card outside its link/favorite buttons
-     plays it **in place** through `PlayHistoryEntryInPlaceAsync` (replaces the
-     queue with just that track and starts playback) without leaving the
-     dashboard.
+     `InitialsAvatar`, a Play control on playable cards, favorite heart, and an
+     `L`, `OS`, or `P` source badge. Local and remote Orynivo hearts are
+     toggleable; Plex hearts are display-only because Plex favorites are not
+     persisted. A card is playable (`IsPlayableHistoryEntry`) when the entry is
+     a music track (media type `track`, not radio/podcast) that is either a
+     locally available file or a playable stream URL (remote server / Plex),
+     independent of the history track id or artist tag. Clicking the card
+     outside its link/favorite buttons plays it **in place** through
+     `PlayHistoryEntryInPlaceAsync` (replaces the queue with just that track and
+     starts playback) without leaving the dashboard. The Play control has a
+     track-specific automation name, a visible focus state, and standard Tab,
+     Enter, and Space behavior.
   2. **Recently added albums**: horizontal artwork carousel of up to 20 albums,
      merging the local library with every configured remote Orynivo Server
      (`LoadRecentAlbumsAsync`, sorted by each album's last-added timestamp).
@@ -3185,6 +3213,7 @@ responsiveness, not a measured portable first-frame deadline.
        Quick-access buttons must set both `HorizontalAlignment` and
        `HorizontalContentAlignment` to `Stretch`, so every action occupies the
        full inner width of its card.
+
 - The side-by-side **Recently played** and **Recently added** surface-card
   headers carry a right-aligned **Show all** link
   (`DashboardBuildMediaSectionCard`). It opens a full-page view
@@ -3324,14 +3353,17 @@ responsiveness, not a measured portable first-frame deadline.
   input while scrolling.
 - **Search**: delayed Lucene search returns separate themed Track, Album, and
   Artist sections, supports partial words and German normalization variants,
-  sorts by score then display name, and preserves the original query across
-  drill-down Back navigation. Global and server-scoped searches share one
-  window-owned cancellation/version lifecycle. Text changes cancel immediately
-  before the debounce delay; navigation, Settings, imports, window close, and
-  catalog/profile changes abandon pending work. Capture source settings,
-  favorites, and facet selections before loading. Local Lucene/SQLite work runs
-  off the dispatcher while `LibrarySourceBatchLoader` admits at most three
-  independent servers, with a separate source budget after admission. Full
+  sorts by score then display name, and shows the scope beside the field and on
+  results. Selecting a single Orynivo Server in the source filter shows its
+  display name. Results and retries use the captured source selection, including
+  when there are no matches or a source fails. Search preserves the original
+  query across drill-down Back navigation. Global and server-scoped searches
+  share one window-owned cancellation/version lifecycle. Text changes cancel
+  immediately before the debounce delay; navigation, Settings, imports, window
+  close, and catalog/profile changes abandon pending work. Capture source
+  settings, favorites, and facet selections before loading. Local Lucene/SQLite
+  work runs off the dispatcher while `LibrarySourceBatchLoader` admits at most
+  three independent servers, with a separate source budget after admission. Full
   search uses strict HTTP/payload handling and retains per-source outcomes. Bind
   only the current version/generation; register remote playback rows after that
   guard on the dispatcher. Partial/failed searches show localized

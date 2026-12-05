@@ -442,6 +442,15 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Gets whether a local music folder or Orynivo Server is configured.</summary>
+    private bool HasConfiguredLibrarySources =>
+        (_settings.LibraryPaths?.Count ?? 0) > 0 || (_settings.OrynivoServers?.Count ?? 0) > 0;
+
+    /// <summary>Offers sidebar setup when the main Tracks setup panel is absent.</summary>
+    private void UpdateSidebarLibrarySetupVisibility() =>
+        SetSidebarItemVisibility(LibraryEmptyHintItem, _settings.ShowLocalLibrarySection &&
+            IsSidebarSectionExpanded("LocalLibrary") && !HasConfiguredLibrarySources && !TracksSetupPanel.IsVisible);
+
     private void ApplyLibrarySectionVisibility()
     {
         SetSidebarItemVisibility(LocalLibraryHeaderItem, _settings.ShowLocalLibrarySection);
@@ -451,11 +460,7 @@ public partial class MainWindow : Window
         var hasLocalMedia = (_settings.LibraryPaths?.Count ?? 0) > 0;
         var hasOrynivoServers = (_settings.OrynivoServers?.Count ?? 0) > 0;
 
-        // Hint shown directly under the Library header when neither local media
-        // directories nor any Orynivo Server is configured. It disappears as soon
-        // as a directory or server is added (this method re-runs on every settings
-        // save and navigation rebuild).
-        SetSidebarItemVisibility(LibraryEmptyHintItem, showLibraryItems && !hasLocalMedia && !hasOrynivoServers);
+        UpdateSidebarLibrarySetupVisibility();
 
         SetSidebarItemVisibility(LocalLibraryRootItem, false);
         SetArrowData(LocalMediaGroupArrow, false);
