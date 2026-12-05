@@ -797,6 +797,22 @@ public partial class MainWindow : Window
                 return null;
             }
 #if !WINDOWS
+            if (OperatingSystem.IsLinux() && _settings.DsdOverPcmEnabled &&
+                _settings.SelectedWasapiDeviceId.StartsWith("alsa:", StringComparison.Ordinal) &&
+                GetRemoteDsfSegmentUri(filePath) is { } segmentUri)
+            {
+                try
+                {
+                    return await RemoteDsfDopAudioPlayer.CreateAsync(
+                        segmentUri.AbsoluteUri, _settings.SelectedWasapiDeviceId, cancellationToken);
+                }
+                catch (HttpRequestException ex) when (
+                    ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.UnsupportedMediaType)
+                {
+                    // Older servers and unsupported source files still provide FLAC.
+                }
+            }
+
             if (OperatingSystem.IsLinux() &&
                 _settings.DsdOverPcmEnabled &&
                 (ext.Equals(".dsf", StringComparison.OrdinalIgnoreCase) ||
@@ -1101,6 +1117,25 @@ public partial class MainWindow : Window
                string.Equals(Path.GetExtension(row.SourcePath), ".dff", StringComparison.OrdinalIgnoreCase) ||
                string.Equals(Path.GetExtension(row.FileName), ".dff", StringComparison.OrdinalIgnoreCase);
     }
+
+#if !WINDOWS
+    /// <summary>Builds the alternate DSF representation URL for an original-quality remote segment.</summary>
+    /// <param name="path">The authenticated PCM stream URL associated with the library row.</param>
+    /// <returns>The DSF representation URI, if the segment is a candidate.</returns>
+    private Uri? GetRemoteDsfSegmentUri(string path)
+    {
+        if (!_orynivoTracksByUrl.TryGetValue(path, out var row) ||
+            !row.IsOrynivoVirtualSegment ||
+            row.OrynivoServer is not { } server ||
+            !string.IsNullOrWhiteSpace(server.StreamingFormat) ||
+            !IsRemoteOrynivoDsfCandidate(path))
+            return null;
+
+        var uri = new UriBuilder(path);
+        uri.Path += "/dsf";
+        return uri.Uri;
+    }
+#endif
 
     private bool IsConfiguredOrynivoStreamUrl(string path)
     {

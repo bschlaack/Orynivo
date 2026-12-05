@@ -4,6 +4,15 @@ All notable changes to Orynivo are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- Stream stereo DSF CUE segments as original DSD on Linux with direct ALSA and
+  **Output DSD over DoP** enabled. Older servers continue to play FLAC.
+
+### Fixed
+
 ## [0.49.1] - 2026-12-05
 
 ### Fixed

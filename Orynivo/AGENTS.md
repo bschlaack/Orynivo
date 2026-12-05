@@ -1733,8 +1733,11 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   retain the same serialized seek/write and native-first/DoP-fallback rules.
 - Local `cue://` tracks and `mka://chapter/` tracks both resolve through the
   shared segment-aware PCM playback, waveform, queue, and history paths. Remote
-  CUE and chapter segments use server-transcoded FLAC. Probe the delivered PCM
-  stream and skip native DSD probing even for DSD sources.
+  virtual segments use server-transcoded FLAC by default. On Linux, direct ALSA
+  with DoP enabled can request the separate range-readable DSF representation
+  for DSF CUE tracks when original-quality streaming is selected. Use FLAC when
+  the server returns 404 or 415. Limit DSF output to the declared sample count
+  so the final padded storage block adds no audible samples.
 - Windows-specific code stays in this project and must be excluded from the
   Linux and macOS targets in `Orynivo.csproj`. The compatibility types currently
   live under `Compatibility/Linux`; shared non-Windows PCM playback uses OpenAL,

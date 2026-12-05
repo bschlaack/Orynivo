@@ -24,6 +24,7 @@ public sealed class RemoteDsfDopAudioPlayer : IAudioPlayer
     private readonly bool _usesNativeDsd;
     private readonly long _dataStart;
     private readonly long _dataEnd;
+    private readonly long _samplesPerChannel;
     private readonly TimeSpan _duration;
     private readonly CancellationTokenSource _cts = new();
     private readonly SemaphoreSlim _seekGate = new(1, 1);
@@ -51,6 +52,7 @@ public sealed class RemoteDsfDopAudioPlayer : IAudioPlayer
         _usesNativeDsd = usesNativeDsd;
         _dataStart = header.DataStart;
         _dataEnd = header.DataStart + header.DataLength;
+        _samplesPerChannel = header.SampleCount;
         _duration = header.Info.Duration;
         _position = header.DataStart;
         _pumpTask = Task.Run(PumpAsync);
@@ -197,11 +199,13 @@ public sealed class RemoteDsfDopAudioPlayer : IAudioPlayer
 
                 byte[] planar;
                 long seekGeneration;
+                long channelByteOffset;
                 await _seekGate.WaitAsync(_cts.Token).ConfigureAwait(false);
                 try
                 {
                     seekGeneration = Interlocked.Read(ref _seekGeneration);
                     var position = Interlocked.Read(ref _position);
+                    channelByteOffset = (position - _dataStart) / 2;
                     var remaining = _dataEnd - position;
                     var blockBytes = _blockSizePerChannel * 2;
                     if (remaining < blockBytes)
@@ -225,8 +229,10 @@ public sealed class RemoteDsfDopAudioPlayer : IAudioPlayer
                 var blockBytesRead = _blockSizePerChannel * 2;
                 for (var blockOffset = 0; blockOffset < planar.Length; blockOffset += blockBytesRead)
                 {
+                    var remainingChannelBytes = _samplesPerChannel / 8 - channelByteOffset - blockOffset / 2;
+                    var validChannelBytes = Math.Min(_blockSizePerChannel, remainingChannelBytes);
                     for (var byteIndex = 0;
-                         byteIndex + bytesPerSample - 1 < _blockSizePerChannel;
+                         byteIndex + bytesPerSample <= validChannelBytes;
                          byteIndex += bytesPerSample)
                     {
                         for (var channel = 0; channel < 2; channel++)
@@ -314,6 +320,7 @@ public sealed class RemoteDsfDopAudioPlayer : IAudioPlayer
             request,
             HttpCompletionOption.ResponseHeadersRead,
             cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
         if (response.StatusCode != HttpStatusCode.PartialContent)
             throw new InvalidOperationException("Remote DoP playback requires HTTP byte-range support.");
 
@@ -362,7 +369,8 @@ public sealed class RemoteDsfDopAudioPlayer : IAudioPlayer
             blockSize,
             bitsPerSample == 1,
             InitialHeaderSize,
-            dataLength);
+            dataLength,
+            sampleCount);
     }
 
     private sealed record DsfHeader(
@@ -372,5 +380,6 @@ public sealed class RemoteDsfDopAudioPlayer : IAudioPlayer
         int BlockSizePerChannel,
         bool IsLeastSignificantBitFirst,
         long DataStart,
-        long DataLength);
+        long DataLength,
+        long SampleCount);
 }

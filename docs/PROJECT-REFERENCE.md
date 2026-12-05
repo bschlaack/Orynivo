@@ -48,9 +48,16 @@ Linux native DSD does not use either Windows ASIO bridge. Local and
 HTTP-range-streamed stereo DSF and uncompressed stereo DFF/DSDIFF use the
 compatibility players under `Orynivo/Compatibility/Linux`, open ALSA
 `DSD_U32_BE` directly, and fall back to DoP when native DSD is unavailable.
-Orynivo Server transcodes virtual CUE and Matroska chapter segments to FLAC. The
-desktop client probes their delivered PCM format even when the catalog reports a
-DSD source.
+Orynivo Server transcodes virtual CUE and Matroska chapter segments to FLAC by
+default. The authenticated `GET /api/stream/{id}/dsf` exposes a separate
+seekable representation of indexed stereo DSF CUE segments.
+`Orynivo.Server/Services/DsfSegmentStream.cs` rounds the interval to 32-sample
+frames and projects the original planar channel bytes into DSF storage blocks
+with a fresh header. Its length and positions describe the projected file,
+including the final storage padding. Linux clients use it with direct ALSA,
+**Output DSD over DoP** and original-quality streaming. A 404 or 415 response
+selects the standard FLAC stream. The player excludes final storage padding by
+respecting the declared DSF sample count.
 
 Linux output-profile editing presents OpenAL and direct exclusive ALSA as
 separate output types even though both retain the persisted

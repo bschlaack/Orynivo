@@ -533,6 +533,7 @@ works directly in FFmpeg and browser URLs.
 | `GET /api/search?q=`                                  | Full-text search — returns matching tracks                                                                                                                                                                              |
 | `GET /api/search/full?q=`                             | Category search — returns tracks, albums, and artists                                                                                                                                                                   |
 | `GET /api/stream/{trackId}`                           | Byte-range HTTP streaming for regular files; FLAC transcode for CUE virtual tracks; `?ss=` seeks server-side; `?format=opus\|aac&bitrate=<64-320>` requests a validated lossy transcode (unsupported values return 400) |
+| `GET /api/stream/{trackId}/dsf`                       | Byte-range DSF representation of an indexed stereo DSF CUE segment; returns 415 for unsupported tracks and 404 for missing ones                                                                                         |
 | `GET /api/stream/path?p=`                             | Stream by absolute file path                                                                                                                                                                                            |
 | `GET /api/artwork/album/{id}?size=`                   | Album artwork (`size=96` or `size=320` for thumbnails)                                                                                                                                                                  |
 | `GET /api/artwork/track?p=`                           | Track artwork by file path                                                                                                                                                                                              |
@@ -657,9 +658,11 @@ journalctl -u orynivo-server -f
 ```
 
 FFmpeg must be installed separately on Linux and macOS and is required only for
-CUE-sheet track transcoding. Remote CUE and Matroska chapter tracks play as
-FLAC, including segments from DSD sources. Regular audio files are served via
-byte-range streaming without FFmpeg.
+CUE-sheet track transcoding. Remote CUE and Matroska chapter tracks play as FLAC
+by default. With a compatible Orynivo Server, Linux can stream stereo DSF CUE
+tracks as DSD using direct ALSA, **Output DSD over DoP** and original-quality
+streaming. Regular audio files are served via byte-range streaming without
+FFmpeg.
 
 ## Features
 
