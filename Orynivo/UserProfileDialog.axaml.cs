@@ -12,13 +12,17 @@ internal partial class UserProfileDialog : Window
     internal string ProfileName { get; private set; } = string.Empty;
 
     /// <summary>Gets whether the existing personal data should be copied to the new profile.</summary>
-    internal bool MigrateFavorites => MigrateFavoritesCheckBox.IsChecked == true;
+    internal bool MigrateFavorites => MigrateFavoritesCheckBox.IsVisible && MigrateFavoritesCheckBox.IsChecked == true;
 
     /// <summary>Initializes the profile creation dialog.</summary>
-    internal UserProfileDialog(bool showMigration = true)
+    /// <param name="showMigration">Whether to offer copying existing personal data.</param>
+    /// <param name="isInitialProfile">Whether the existing Standard profile is being named in place.</param>
+    internal UserProfileDialog(bool showMigration = true, bool isInitialProfile = false)
     {
         InitializeComponent();
         MigrateFavoritesCheckBox.IsVisible = showMigration;
+        if (isInitialProfile)
+            MigrationText.Text = LocalizationManager.Current.UserProfileMigrateLegacyData;
         Opened += (_, _) =>
         {
             WindowChrome.ApplyTheme(this);

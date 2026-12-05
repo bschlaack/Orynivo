@@ -92,6 +92,14 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   Captions must wrap vertically and retain localized automation names; do not
   restore the fixed-width, single-row action grid.
 
+- Ordinary Tracks shows primary setup after a complete zero-row load with no
+  configured local or Orynivo Server source. Hide its editorial and filtering
+  controls during setup. Refresh Tracks when Settings adds the first source or
+  removes the last one. Keep the sidebar action as a fallback in other views.
+- The first profile prompt offers migration only when the catalog contains
+  legacy favorites or personal ratings. Profile creation and history retain
+  their existing ownership rules.
+
 - Empty-library setup uses the shared embedded Settings Library and
   OrynivoServers sections, plus AudioDevice through the shared transport
   Settings action. Keep its buttons keyboard accessible with explicit localized
@@ -289,6 +297,9 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   Library search includes every configured Orynivo Server and returns only
   opaque `orynivo://` references; remote failures must be reported distinctly
   from genuine empty search results without exposing URLs or API keys.
+- Show the active desktop library search scope beside the field and preserve the
+  captured scope on the results view, including empty and failed queries. Expose
+  only user-facing source names. Preserve query routing and ownership.
 - The mobile web remote is a separate opt-in LAN endpoint with its own port and
   generated bearer token; never reuse MCP enablement, permissions, or tokens.
   Its public page may be loaded without authentication so a user can enter the
@@ -1362,6 +1373,9 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   primary entity name as an `EntityLinkButtonTheme` link to the identical
   destination. Link clicks must be handled independently so they neither invoke
   the surrounding card's double-click handler nor trigger playback.
+- Keep library rows and artwork directly below the header in Albums and Tracks.
+  Attach their localized guidance to the related header controls and preserve
+  empty-state and first-run setup behavior.
 - Non-Dashboard hero and intro surfaces use the normal card background and the
   shared cyan-violet highlight gradient as their persistent border. They use a
   consistent 14-px radius on all four corners. The artwork-backed Dashboard
@@ -1509,19 +1523,23 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   immediately before Show all; controls must never overlay the cards or change
   visibility. At either end they remain reserved, disabled, and visually muted
   so the header layout cannot shift. Keep a clear gap before Show all. Their
-  Show all views contain up to 100 items.
+  Show all views contain up to 100 items. Playable Recently Played cards expose
+  a named Play button with a visible keyboard focus state. Enter and Space use
+  the same in-place replay path as pointer activation.
 - Dashboard builds write one sanitized phase summary to the bounded rolling
   `logs/dashboard-performance.log`. Keep this persistence off the UI thread and
   never add media names, paths, server URLs, API keys, or other credentials to
   the diagnostic payload.
-- Dashboard retains four section hosts (hero, media, recommendations, stats) and
-  refreshes their data independently. Compare display fingerprints before
-  rebuilding; unchanged controls retain scroll and animation state. Rebuild
-  retained data immediately on language, theme or responsive-layout changes,
-  without awaiting network data. Coalesce in-flight expensive source phases.
-  Guard section publication by build, root navigation, catalog generation and
-  outer Back ownership. The shared Dashboard surface must never replace Show all
-  pages after navigation.
+- Dashboard retains five section hosts (hero, replay, media, recommendations,
+  stats). Replay shares the current profile's Recently Played load and publishes
+  as soon as history is available. Use the existing in-place playback path and
+  hide the replay slot when no entry is playable. Compare section fingerprints
+  before rebuilding; unchanged controls retain scroll and animation state.
+  Rebuild retained data immediately on language, theme or responsive-layout
+  changes, without awaiting network data. Coalesce in-flight expensive source
+  phases. Guard section publication by build, root navigation, catalog
+  generation and outer Back ownership. The shared Dashboard surface must never
+  replace Show all pages after navigation.
 - Dashboard/Genre Cloud bypass the blocking content overlay and final whole-view
   fade. Render retained content before awaiting revalidation. Genre Cloud keeps
   stale bounded session entries after ordinary catalog notifications, but clears

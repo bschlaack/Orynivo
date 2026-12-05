@@ -226,16 +226,16 @@ public partial class MainWindow : Window
         _dashboardRootPanel = visiblePanel;
         _dashboardTwoColumnLayout = ComputeDashboardTwoColumn();
         RefreshDashboardPresentation();
-        // Show all pages reuse this panel; reattach only the four retained slots.
+        // Show all pages reuse this panel; reattach the retained slots.
         if (visiblePanel.Children.Count != _dashboardSections.Length ||
-            !ReferenceEquals(visiblePanel.Children[0], _dashboardSections[0]))
+            !ReferenceEquals(visiblePanel.Children[0], _dashboardSections[DashboardHeroSection]))
         {
             visiblePanel.Children.Clear();
             foreach (var section in _dashboardSections)
                 visiblePanel.Children.Add(section);
         }
         DashboardScrollViewer.Opacity = 1;
-        PublishDashboardSection(0, new { Summary = _dashboardLastSummary, Hour = DateTime.Now.Hour },
+        PublishDashboardSection(DashboardHeroSection, new { Summary = _dashboardLastSummary, Hour = DateTime.Now.Hour },
             () => DashboardBuildGreeting(_dashboardLastSummary));
 
         // Yield before source admission so even a cold visit paints its hero.
@@ -283,7 +283,7 @@ public partial class MainWindow : Window
         {
             if (!CanPublish() || !statsTask.IsCompletedSuccessfully) return;
             var stats = statsTask.Result;
-            PublishDashboardSection(3, new { stats, period, year, month, Summary = _dashboardLastSummary }, () =>
+            PublishDashboardSection(DashboardStatsSection, new { stats, period, year, month, Summary = _dashboardLastSummary }, () =>
                 DashboardBuildStatsSection(stats.Calendar, stats.Genres, stats.Albums, stats.Artists,
                     stats.Total, stats.Previous, stats.Trend, _dashboardLastSummary));
         }
@@ -313,7 +313,7 @@ public partial class MainWindow : Window
                 ArtistCount = local.Keys.Count,
                 FavoriteCount = local.Summary.FavoriteCount + remote.FavoriteCount
             };
-            PublishDashboardSection(0, new { Summary = _dashboardLastSummary, Hour = DateTime.Now.Hour },
+            PublishDashboardSection(DashboardHeroSection, new { Summary = _dashboardLastSummary, Hour = DateTime.Now.Hour },
                 () => DashboardBuildGreeting(_dashboardLastSummary));
             PublishStats();
             SaveViewPreview(previewIdentity, "dashboard-summary", _dashboardLastSummary, previewVersion);
@@ -322,7 +322,7 @@ public partial class MainWindow : Window
         {
             var albums = await recommendationsTask;
             if (!CanPublish()) return;
-            PublishDashboardSection(2, new
+            PublishDashboardSection(DashboardRecommendationsSection, new
             {
                 Albums = DashboardAlbumDisplayInputs(albums),
                 _dashboardRecommendationPeriod,
@@ -332,13 +332,21 @@ public partial class MainWindow : Window
                 () => DashboardBuildRecommendations(albums));
             SaveViewPreview(previewIdentity, recommendationKey, SavePreviewAlbums(albums), previewVersion);
         }
+        async Task RefreshReplayAsync()
+        {
+            var history = await recentlyPlayedTask;
+            if (!CanPublish()) return;
+            var latestPlayable = history.Entries.FirstOrDefault(IsPlayableHistoryEntry);
+            PublishDashboardSection(DashboardReplaySection, new { latestPlayable }, () =>
+                DashboardBuildDirectReplay(latestPlayable));
+        }
         async Task RefreshMediaAsync()
         {
             await Task.WhenAll(recentAlbumsTask, recentlyPlayedTask);
             if (!CanPublish()) return;
             var history = recentlyPlayedTask.Result;
             var albums = recentAlbumsTask.Result;
-            PublishDashboardSection(1, new { history, Albums = DashboardAlbumDisplayInputs(albums) }, () =>
+            PublishDashboardSection(DashboardMediaSection, new { history, Albums = DashboardAlbumDisplayInputs(albums) }, () =>
                 DashboardBuildMediaOverview(history.Entries, history.Thumbs, history.FavoriteTrackIds, albums));
             SaveViewPreview(previewIdentity, "dashboard-media", new PreviewMedia(
                 history.Entries.Select(entry => entry with { Path = PreviewSafePath(entry.Path) ?? string.Empty }).ToList(),
@@ -353,7 +361,8 @@ public partial class MainWindow : Window
             catch (Exception) { metrics.Record("section-refresh-failed", 0); }
         }
         await Task.WhenAll(ObserveAsync(RefreshStatsAsync()), ObserveAsync(RefreshSummaryAsync()),
-            ObserveAsync(RefreshRecommendationsAsync()), ObserveAsync(RefreshMediaAsync()));
+            ObserveAsync(RefreshRecommendationsAsync()), ObserveAsync(RefreshReplayAsync()),
+            ObserveAsync(RefreshMediaAsync()));
         metrics.Complete(CanPublish() ? "completed" : "superseded", (_settings.OrynivoServers ?? []).Count);
     }
 

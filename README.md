@@ -61,11 +61,13 @@ If the embedded video does not play in your browser,
   unified Artists / Albums / Tracks experience.
 - **Made for large collections.** Artists, albums, tracks, and folder views; CUE
   sheets and MKA chapters; smart playlists; full-text search across local and
-  remote sources; bulk favorite/rating/genre editing that never rewrites your
-  media files.
+  remote sources with visible search scope; bulk favorite/rating/genre editing
+  that never rewrites your media files.
 - **Discovery built in.** A hierarchical Genre Cloud across all connected
   sources, Infinite Mix that keeps a queue replenished from your listening
-  habits, internet radio, podcasts, and lyrics.
+  habits, internet radio, podcasts, and lyrics. Use **Play again** near the top
+  of Dashboard for the latest playable track or choose a track from **Recently
+  Played** using Tab and Enter or Space.
 - **AirPlay to your Hi-Fi.** RAOP receiver discovery on every platform plus a
   native AirPlay 2 bridge, verified with clean audible playback on a Sonos
   stereo pair.
@@ -102,6 +104,12 @@ service, and every release ships DEB/RPM packages. The
 [Wiki](https://github.com/bschlaack/Orynivo/wiki) and the
 [full reference](docs/FULL-FEATURE-REFERENCE.md#orynivo-server) document the
 complete REST API and setup.
+
+## First launch
+
+Open **Tracks** to add music folders, connect to Orynivo Server, or choose an
+output device. The first profile dialog offers to transfer favorites and ratings
+when an existing catalog contains legacy personal data.
 
 ## Supported formats
 

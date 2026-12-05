@@ -32,7 +32,7 @@ public partial class MainWindow
         LibraryEmptyNotice.IsVisible = result is { Status: LibraryLoadStatus.Complete, Rows.Count: 0 } &&
             _unifiedLibraryPublishedRequest is { } published && _unifiedLibraryLoads.IsCurrent(published) &&
             result.Sources.Count > 0 &&
-            ((_settings.LibraryPaths?.Count ?? 0) > 0 || (_settings.OrynivoServers?.Count ?? 0) > 0) &&
+            HasConfiguredLibrarySources &&
             _currentTopLevelTag is "Artists" or "Albums" or "Tracks" &&
             CanReloadCurrentViewAfterLibraryChange();
         var busy = _unifiedLibraryRetryVersion.HasValue || _librarySearchRetryVersion.HasValue || _playlistRetrying;

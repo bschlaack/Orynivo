@@ -11,7 +11,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Stream stereo DSF CUE segments as original DSD on Linux with direct ALSA and
   **Output DSD over DoP** enabled. Older servers continue to play FLAC.
 
+- Add **Play again** near the top of Dashboard for the latest playable track in
+  Recently Played.
+
+### Changed
+
+- Move the **Albums** and **Tracks** introductions into contextual help so
+  browsing starts directly below the header.
+
 ### Fixed
+
+- Show music folder, Orynivo Server, and output setup in empty **Tracks** on
+  first launch. Offer to transfer favorites and ratings only when legacy data
+  exists.
+
+- Play tracks from Dashboard **Recently Played** with Tab and Enter or Space.
+- Show the active library or server search scope beside the search field and in
+  the results.
 
 ## [0.49.1] - 2026-12-05
 

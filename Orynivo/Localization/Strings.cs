@@ -761,6 +761,8 @@ public sealed record LocalizedStrings(
     public string DashboardHeroHint { get; init; } = "";
     /// <summary>Gets the dashboard random-play action label.</summary>
     public string DashboardRandomPlayback { get; init; } = "";
+    /// <summary>Gets the dashboard action for replaying a recent track.</summary>
+    public string DashboardReplay { get; init; } = "";
     /// <summary>Gets the action label that starts the automatically replenished history-informed mix.</summary>
     public string InfiniteMixStart { get; init; } = "";
     /// <summary>Gets the action that starts Infinite Mix from the genres represented by the cloud.</summary>
@@ -1200,6 +1202,21 @@ public sealed record LocalizedStrings(
     public string EditSmartPlaylist { get; init; } = "";
     /// <summary>Gets the hint shown under the Library header when no local directories or Orynivo Servers are configured.</summary>
     public string LibraryEmptyHint { get; init; } = "";
+
+    /// <summary>Gets the heading shown when Tracks needs its first music source.</summary>
+    public string LibrarySetupTitle { get; init; } = "";
+
+    /// <summary>Gets the label for opening music folder setup from Tracks.</summary>
+    public string LibrarySetupAddFolders { get; init; } = "";
+
+    /// <summary>Gets the label for opening Orynivo Server setup from Tracks.</summary>
+    public string LibrarySetupConnectServer { get; init; } = "";
+
+    /// <summary>Gets the initial-profile option for importing legacy favorites and ratings.</summary>
+    public string UserProfileMigrateLegacyData { get; init; } = "";
+
+    /// <summary>Gets the replay action name formatted with a history track title.</summary>
+    public string PlayHistoryTrack { get; init; } = "";
     /// <summary>Gets local folder scan and first-playback guidance shown in Settings.</summary>
     public string LibraryScanHint { get; init; } = "";
     /// <summary>Gets guidance for a successful library view without displayed entries.</summary>
@@ -1216,6 +1233,12 @@ public sealed record LocalizedStrings(
     public string SearchLoadPartial { get; init; } = "";
     /// <summary>Gets the failed search notice with an unavailable-source count.</summary>
     public string SearchLoadFailed { get; init; } = "";
+    /// <summary>Gets the label for searches across the local library and configured Orynivo Servers.</summary>
+    public string SearchScopeFullLibrary { get; init; } = "";
+    /// <summary>Gets the label for a search limited to one Orynivo Server.</summary>
+    public string SearchScopeServer { get; init; } = "";
+    /// <summary>Gets the label for a search narrowed to selected library sources.</summary>
+    public string SearchScopeSelectedSources { get; init; } = "";
     /// <summary>Gets the status message shown after a smart playlist was updated.</summary>
     public string SmartPlaylistUpdated { get; init; } = "";
     /// <summary>Gets the command label for importing an M3U8 playlist.</summary>

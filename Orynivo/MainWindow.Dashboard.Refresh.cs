@@ -7,14 +7,22 @@ namespace Orynivo;
 /// <summary>Incremental session-cached Dashboard publication.</summary>
 public partial class MainWindow
 {
+    private const int DashboardHeroSection = 0;
+    private const int DashboardReplaySection = 1;
+    private const int DashboardMediaSection = 2;
+    private const int DashboardRecommendationsSection = 3;
+    private const int DashboardStatsSection = 4;
+    private const int DashboardSectionCount = DashboardStatsSection + 1;
+
     private readonly ContentControl[] _dashboardSections =
         [new() { HorizontalContentAlignment = HorizontalAlignment.Stretch },
+         new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsVisible = false },
          new() { HorizontalContentAlignment = HorizontalAlignment.Stretch },
          new() { HorizontalContentAlignment = HorizontalAlignment.Stretch },
          new() { HorizontalContentAlignment = HorizontalAlignment.Stretch }];
-    private readonly string?[] _dashboardSectionFingerprints = new string?[4];
-    private readonly object?[] _dashboardSectionInputs = new object?[4];
-    private readonly Action?[] _dashboardSectionBuilders = new Action?[4];
+    private readonly string?[] _dashboardSectionFingerprints = new string?[DashboardSectionCount];
+    private readonly object?[] _dashboardSectionInputs = new object?[DashboardSectionCount];
+    private readonly Action?[] _dashboardSectionBuilders = new Action?[DashboardSectionCount];
     private DashboardLibrarySummary _dashboardLastSummary = new(0, 0, 0, 0);
     private readonly Dictionary<string, object> _dashboardRefreshTasks = new(StringComparer.Ordinal);
 
@@ -66,6 +74,8 @@ public partial class MainWindow
         try { build(); }
         finally { DashboardPanel = visible; }
         _dashboardSections[index].Content = staging;
+        if (index == DashboardReplaySection)
+            _dashboardSections[index].IsVisible = staging.Children.Count > 0;
         _dashboardSectionFingerprints[index] = fingerprint;
         _dashboardSectionInputs[index] = inputs;
         _dashboardSectionBuilders[index] = build;
@@ -85,6 +95,7 @@ public partial class MainWindow
         ++_dashboardBuildVersion;
         foreach (var section in _dashboardSections)
             section.Content = null;
+        _dashboardSections[DashboardReplaySection].IsVisible = false;
         Array.Clear(_dashboardSectionFingerprints);
         Array.Clear(_dashboardSectionInputs);
         Array.Clear(_dashboardSectionBuilders);

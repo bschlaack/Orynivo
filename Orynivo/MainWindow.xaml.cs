@@ -614,7 +614,14 @@ public partial class MainWindow : Window
     {
         if (_settings.UserProfilesInitialized || _profileManager is null)
             return;
-        var dialog = new UserProfileDialog();
+        var hasLegacyData = await Task.Run(() =>
+        {
+            using var database = AudioDatabase.OpenDefault();
+            return database.HasLegacyPersonalData();
+        });
+        if (!IsVisible || _settings.UserProfilesInitialized)
+            return;
+        var dialog = new UserProfileDialog(showMigration: hasLegacyData, isInitialProfile: true);
         if (await dialog.ShowDialog<bool>(this) && !string.IsNullOrWhiteSpace(dialog.ProfileName))
         {
             // The first profile represents the existing installation. Rename

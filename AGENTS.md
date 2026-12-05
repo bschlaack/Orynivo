@@ -47,6 +47,13 @@ detailed [project reference](docs/PROJECT-REFERENCE.md) is cumulative: read the
 sections relevant to the planned change. It must not override the completion
 checklist.
 
+First-run library and profile behavior is documented in the desktop
+[setup instructions](Orynivo/AGENTS.md). Use an isolated profile for manual
+first-run verification.
+
+Dashboard replay, library browsing, playback accessibility, and search scope
+follow the [desktop invariants](Orynivo/AGENTS.md).
+
 ## XML Documentation Comments
 
 All public and internal C# types, members, and parameters must carry XML
