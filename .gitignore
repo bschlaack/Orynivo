@@ -21,6 +21,7 @@ Logo/only_logo.ai
 .vs/
 .vscode/
 .claude/
+.impeccable/
 /.codex/multi-profile-plan.md
 *.user
 *.suo

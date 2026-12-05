@@ -1374,6 +1374,7 @@
                                 IsVisible="False"
                                 Theme="{StaticResource HeaderFilterButtonTheme}"
                                 Content="{DynamicResource L_Filter}"
+                                ToolTip.Tip="{DynamicResource L_TracksIntroHint}"
                                 Click="TrackFilterButton_OnClick"/>
                         <Button x:Name="SaveSmartPlaylistButton"
                                 Grid.Column="5"
@@ -1445,19 +1446,32 @@
                                 Theme="{StaticResource HeaderFilterButtonTheme}"
                                 Content="{DynamicResource L_SaveQueueAsPlaylist}"
                                 Click="SaveQueueAsPlaylistButton_OnClick"/>
-                        <TextBox x:Name="SearchTextBox"
-                                Grid.Column="6"
-                                 Width="250"
-                                 Height="36"
-                                 Margin="20,0,0,0"
-                                 VerticalContentAlignment="Center"
-                                 Background="{DynamicResource AppInputBrush}"
-                                 Foreground="{DynamicResource AppPrimaryTextBrush}"
-                                 BorderBrush="{DynamicResource AppHeaderBorderBrush}"
-                                 CornerRadius="18"
-                                 PlaceholderText="{DynamicResource L_Search}"
-                                 ToolTip.Tip="{DynamicResource L_Search}"
-                                 TextChanged="SearchTextBox_OnTextChanged"/>
+                        <StackPanel x:Name="SearchScopePanel"
+                                    Grid.Column="6"
+                                    Orientation="Vertical"
+                                    VerticalAlignment="Center"
+                                    IsVisible="{Binding IsVisible, ElementName=SearchTextBox}">
+                            <TextBox x:Name="SearchTextBox"
+                                     Width="250"
+                                     Height="36"
+                                     Margin="20,0,0,0"
+                                     VerticalContentAlignment="Center"
+                                     Background="{DynamicResource AppInputBrush}"
+                                     Foreground="{DynamicResource AppPrimaryTextBrush}"
+                                     BorderBrush="{DynamicResource AppHeaderBorderBrush}"
+                                     CornerRadius="18"
+                                     PlaceholderText="{DynamicResource L_Search}"
+                                     ToolTip.Tip="{DynamicResource L_Search}"
+                                     TextChanged="SearchTextBox_OnTextChanged"/>
+                            <TextBlock x:Name="SearchScopeTextBlock"
+                                       Margin="26,1,0,0"
+                                       MaxWidth="244"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AppSecondaryTextBrush}"
+                                       FontSize="{DynamicResource FontSizeCaption}"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding Text, ElementName=SearchScopeTextBlock}"/>
+                        </StackPanel>
                         <Border x:Name="AlbumViewModeBorder"
                                 Grid.Column="7"
                                 Margin="20,0,0,0"
@@ -1467,6 +1481,11 @@
                                 BorderThickness="1"
                                 CornerRadius="14"
                                 IsVisible="False">
+                            <Border.Styles>
+                                <Style Selector="Border#AlbumViewModeBorder.albums-view">
+                                    <Setter Property="ToolTip.Tip" Value="{DynamicResource L_AlbumsIntroHint}"/>
+                                </Style>
+                            </Border.Styles>
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton x:Name="AlbumTableViewRadioButton"
                                              GroupName="AlbumViewMode"
@@ -1672,6 +1691,45 @@
                     </ScrollViewer>
                 </Border>
             </Popup>
+
+            <Border x:Name="TracksSetupPanel"
+                    Grid.Row="1" Margin="28,18,28,12" Padding="26,22"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MaxWidth="580"
+                    Background="{DynamicResource AppSurfaceBrush}"
+                    BorderBrush="{DynamicResource AppHeaderBorderBrush}"
+                    BorderThickness="1" CornerRadius="14" IsVisible="False">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{DynamicResource L_LibrarySetupTitle}"
+                               FontSize="{DynamicResource FontSizeTitle}" FontWeight="SemiBold"
+                               Foreground="{DynamicResource AppPrimaryTextBrush}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{DynamicResource L_LibraryEmptyHint}"
+                               Foreground="{DynamicResource AppSecondaryTextBrush}"
+                               FontSize="{DynamicResource FontSizeBody}" TextWrapping="Wrap"/>
+                    <WrapPanel Orientation="Horizontal">
+                        <Button x:Name="TracksSetupDirectoriesButton"
+                                Classes="setupAction" Margin="0,0,8,6" Padding="14,8"
+                                AutomationProperties.Name="{DynamicResource L_LibrarySetupAddFolders}"
+                                Theme="{StaticResource HeaderFilterButtonTheme}"
+                                Click="LibrarySetupButton_OnClick">
+                            <TextBlock Text="{DynamicResource L_LibrarySetupAddFolders}" TextWrapping="Wrap"/>
+                        </Button>
+                        <Button x:Name="TracksSetupServerButton"
+                                Classes="setupAction" Margin="0,0,8,6" Padding="14,8"
+                                AutomationProperties.Name="{DynamicResource L_LibrarySetupConnectServer}"
+                                Theme="{StaticResource HeaderFilterButtonTheme}"
+                                Click="LibraryServerSetupButton_OnClick">
+                            <TextBlock Text="{DynamicResource L_LibrarySetupConnectServer}" TextWrapping="Wrap"/>
+                        </Button>
+                        <Button x:Name="TracksSetupOutputButton"
+                                Classes="setupAction" Margin="0,0,0,6" Padding="14,8"
+                                AutomationProperties.Name="{DynamicResource L_OutputDevice}"
+                                Theme="{StaticResource HeaderFilterButtonTheme}"
+                                Click="OutputPickerSettingsButton_OnClick">
+                            <TextBlock Text="{DynamicResource L_OutputDevice}" TextWrapping="Wrap"/>
+                        </Button>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
 
             <Border x:Name="LibraryIntroCard"
                     Grid.Row="1"
@@ -2778,7 +2836,17 @@
                           Background="{DynamicResource AppContentBrush}"
                           VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="18">
-                    <Border Background="{DynamicResource AppSurfaceBrush}"
+                    <TextBlock x:Name="SearchResultsScopeTextBlock"
+                               Margin="2,0,0,12"
+                               Foreground="{DynamicResource AppSecondaryTextBrush}"
+                               FontSize="{DynamicResource FontSizeCaption}"
+                               TextWrapping="Wrap"/>
+                    <TextBlock x:Name="SearchEmptyTextBlock"
+                               IsVisible="False"
+                               Margin="2,0,0,0"
+                               Foreground="{DynamicResource AppPrimaryTextBrush}"
+                               TextWrapping="Wrap"/>
+                    <Border x:Name="SearchTracksSection" Background="{DynamicResource AppSurfaceBrush}"
                             BorderBrush="{DynamicResource AppAccentBrush}"
                             BorderThickness="1"
                             CornerRadius="0,24,0,24"
@@ -2791,7 +2859,6 @@
                                        Foreground="{DynamicResource AppPrimaryTextBrush}"
                                        Margin="0,0,0,10"/>
                             <DataGrid x:Name="SearchTracksDataGrid"
-                                      MinHeight="180"
                                       MaxHeight="280"
                                       Background="{DynamicResource AppSurfaceBrush}"
                                       BorderThickness="0"
@@ -2804,14 +2871,9 @@
                                       HorizontalGridLinesBrush="{DynamicResource AppGridLineBrush}"
                                       LoadingRow="TrackDataGrid_OnLoadingRow"
                                       DoubleTapped="SearchTracksDataGrid_OnMouseDoubleClick"/>
-                            <TextBlock x:Name="SearchTracksEmptyTextBlock"
-                                       IsVisible="False"
-                                       Foreground="{DynamicResource AppSecondaryTextBrush}"
-                                       Margin="2,10,0,0"
-                                       TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
-                    <Border Background="{DynamicResource AppSurfaceBrush}"
+                    <Border x:Name="SearchAlbumsSection" Background="{DynamicResource AppSurfaceBrush}"
                             BorderBrush="{DynamicResource AppAccentBrush}"
                             BorderThickness="1"
                             CornerRadius="0,24,0,24"
@@ -2824,7 +2886,6 @@
                                        Foreground="{DynamicResource AppPrimaryTextBrush}"
                                        Margin="0,0,0,10"/>
                             <DataGrid x:Name="SearchAlbumsDataGrid"
-                                      MinHeight="160"
                                       MaxHeight="240"
                                       Background="{DynamicResource AppSurfaceBrush}"
                                       BorderThickness="0"
@@ -2837,14 +2898,9 @@
                                       HorizontalGridLinesBrush="{DynamicResource AppGridLineBrush}"
                                       LoadingRow="PlaylistDataGrid_OnLoadingRow"
                                       DoubleTapped="SearchAlbumsDataGrid_OnMouseDoubleClick"/>
-                            <TextBlock x:Name="SearchAlbumsEmptyTextBlock"
-                                       IsVisible="False"
-                                       Foreground="{DynamicResource AppSecondaryTextBrush}"
-                                       Margin="2,10,0,0"
-                                       TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
-                    <Border Background="{DynamicResource AppSurfaceBrush}"
+                    <Border x:Name="SearchArtistsSection" Background="{DynamicResource AppSurfaceBrush}"
                             BorderBrush="{DynamicResource AppAccentBrush}"
                             BorderThickness="1"
                             CornerRadius="0,24,0,24"
@@ -2856,7 +2912,6 @@
                                        Foreground="{DynamicResource AppPrimaryTextBrush}"
                                        Margin="0,0,0,10"/>
                             <DataGrid x:Name="SearchArtistsDataGrid"
-                                      MinHeight="140"
                                       MaxHeight="220"
                                       Background="{DynamicResource AppSurfaceBrush}"
                                       BorderThickness="0"
@@ -2868,11 +2923,6 @@
                                       GridLinesVisibility="Horizontal"
                                       HorizontalGridLinesBrush="{DynamicResource AppGridLineBrush}"
                                       DoubleTapped="SearchArtistsDataGrid_OnMouseDoubleClick"/>
-                            <TextBlock x:Name="SearchArtistsEmptyTextBlock"
-                                       IsVisible="False"
-                                       Foreground="{DynamicResource AppSecondaryTextBrush}"
-                                       Margin="2,10,0,0"
-                                       TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>

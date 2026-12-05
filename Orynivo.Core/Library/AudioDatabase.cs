@@ -441,7 +441,24 @@ public sealed class AudioDatabase : IDisposable
         ActiveProfileContext.Value = normalized;
     }
 
-    /// <summary>Migrates legacy global track favourites into a named profile once.</summary>
+    /// <summary>Checks for personal state in the legacy shared library columns.</summary>
+    /// <returns><see langword="true"/> if any legacy favorite or track rating can be migrated.</returns>
+    internal bool HasLegacyPersonalData()
+    {
+        using var command = _conn.CreateCommand();
+        command.CommandText = """
+            SELECT EXISTS(
+                SELECT 1 FROM tracks WHERE is_favorite != 0 OR user_rating != 0
+                UNION ALL
+                SELECT 1 FROM artists WHERE is_favorite != 0
+                UNION ALL
+                SELECT 1 FROM albums WHERE is_favorite != 0
+            );
+            """;
+        return (long)command.ExecuteScalar()! != 0;
+    }
+
+    /// <summary>Migrates legacy global favorites and track ratings into a named profile once.</summary>
     /// <param name="profileId">Destination profile identifier.</param>
     public static void MigrateLegacyFavoritesToProfile(string profileId)
     {

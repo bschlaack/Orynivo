@@ -432,7 +432,10 @@
             <!-- ── Localisation string resources (initial German; overwritten by LocalizationManager) ── -->
             <x:String x:Key="L_LocalLibrary">BIBLIOTHEK</x:String>
             <x:String x:Key="L_LocalMedia">Lokal</x:String>
-            <x:String x:Key="L_LibraryEmptyHint">Noch keine Medienquelle eingerichtet. Öffne Einstellungen > Bibliothek, füge lokale Musikordner hinzu oder verbinde einen Orynivo Server.</x:String>
+            <x:String x:Key="L_LibraryEmptyHint">Noch keine Medienquelle eingerichtet. Füge lokale Musikordner hinzu oder verbinde einen Orynivo Server.</x:String>
+            <x:String x:Key="L_LibrarySetupTitle">Musikbibliothek einrichten</x:String>
+            <x:String x:Key="L_LibrarySetupAddFolders">Musikordner hinzufügen</x:String>
+            <x:String x:Key="L_LibrarySetupConnectServer">Mit Orynivo Server verbinden</x:String>
             <x:String x:Key="L_OpenAlbum">Album öffnen</x:String>
             <x:String x:Key="L_OpenArtist">Künstler öffnen</x:String>
             <x:String x:Key="L_ToggleFavorite">Favorit umschalten</x:String>

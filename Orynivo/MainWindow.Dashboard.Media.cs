@@ -12,6 +12,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
@@ -43,6 +44,70 @@ namespace Orynivo;
 /// </summary>
 public partial class MainWindow : Window
 {
+    /// <summary>Builds the compact direct replay surface for the newest playable history entry.</summary>
+    /// <param name="entry">Newest playable history entry, or <see langword="null"/> when none exists.</param>
+    private void DashboardBuildDirectReplay(DailyHistoryEntry? entry)
+    {
+        if (entry is null || !IsPlayableHistoryEntry(entry))
+            return;
+
+        var row = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto }
+            }
+        };
+        var text = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            Spacing = 2,
+            Margin = new Thickness(12, 8, 12, 8)
+        };
+        text.Children.Add(new TextBlock
+        {
+            Text = entry.Title,
+            FontSize = ResolveFontSize("FontSizeBodyStrong"),
+            FontWeight = FontWeight.SemiBold,
+            Foreground = FindResource<IBrush>("AppPrimaryTextBrush"),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxLines = 1
+        });
+        if (!string.IsNullOrWhiteSpace(entry.Artist))
+            text.Children.Add(new TextBlock
+            {
+                Text = entry.Artist,
+                FontSize = ResolveFontSize("FontSizeMeta"),
+                Foreground = FindResource<IBrush>("AppSecondaryTextBrush"),
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxLines = 1
+            });
+        row.Children.Add(text);
+
+        var replayLabel = LocalizationManager.Current.DashboardReplay;
+        var play = DashboardHeroButton(replayLabel, primary: true);
+        play.VerticalAlignment = VerticalAlignment.Center;
+        play.Margin = new Thickness(8, 6, 10, 6);
+        AutomationProperties.SetName(play, $"{replayLabel}. {entry.Title}");
+        play.Click += async (_, e) =>
+        {
+            e.Handled = true;
+            await PlayHistoryEntryInPlaceAsync(entry);
+        };
+        Grid.SetColumn(play, 1);
+        row.Children.Add(play);
+
+        var surface = new Border
+        {
+            Background = FindResource<IBrush>("AppSurfaceBrush"),
+            CornerRadius = new CornerRadius(10),
+            Child = row
+        };
+        surface.Classes.Add("motionCard");
+        DashboardPanel.Children.Add(surface);
+    }
+
     private void DashboardBuildRecentAlbums(List<DashboardAlbum> albums)
         => DashboardPanel.Children.Add(DashboardCreateRecentAlbumsStrip(albums));
 
@@ -467,6 +532,7 @@ public partial class MainWindow : Window
             ClipToBounds = true
         };
         var artContent = new Grid();
+        Button? playButton = null;
 
         // Initials placeholder as the base layer; a thumbnail (decoded off the UI
         // thread) is layered on top when available so 200 cards build without a hitch.
@@ -506,30 +572,55 @@ public partial class MainWindow : Window
                 OrynivoServerClient.GetTrackArtworkUrl(server, trackId, 320));
         }
 
-        // A play affordance that fades in on hover for playable history entries.
-        // The overlay needs an explicit size and a high ZIndex: without a fixed-size
-        // sibling (e.g. an avatar-only card with no cover) a stretch-only overlay was
-        // arranged to just the glyph size, so the play symbol did not appear on hover.
-        var playOverlay = new Border
+        // Keep one persistent, keyboard-accessible play action over the artwork.
+        // Its fixed hit target works with both cover art and the initials placeholder.
+        var playFocusFrame = new Border
         {
-            Width              = artSize,
-            Height             = artSize,
+            Width              = 44,
+            Height             = 44,
             ZIndex             = 10,
-            Background         = new SolidColorBrush(Color.FromArgb(0x66, 0, 0, 0)),
-            CornerRadius       = new CornerRadius(9),
-            IsHitTestVisible   = false,
-            IsVisible          = false,
-            Child = new TextBlock
-            {
-                Text = "▶",
-                FontSize = 26,
-                Foreground = Brushes.White,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            }
+            Margin             = new Thickness(0, 0, 8, 8),
+            Padding            = new Thickness(2),
+            BorderThickness    = new Thickness(1),
+            BorderBrush        = Brushes.Transparent,
+            Background         = FindResource<IBrush>("AppSurfaceBrush"),
+            CornerRadius       = new CornerRadius(24),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            IsVisible = playable
         };
         if (playable)
-            artContent.Children.Add(playOverlay);
+        {
+            playButton = new Button
+            {
+                Content = "▶",
+                Width = 38,
+                Height = 38,
+                MinWidth = 0,
+                MinHeight = 0,
+                Padding = new Thickness(0),
+                Theme = FindResource<ControlTheme>("TransportBtnTheme"),
+                Cursor = new Cursor(StandardCursorType.Hand)
+            };
+            AutomationProperties.SetName(playButton, FormatRecentlyPlayedPlayName(entry.Title));
+            playButton.Click += async (_, e) =>
+            {
+                e.Handled = true;
+                await PlayHistoryEntryInPlaceAsync(entry);
+            };
+            playButton.GotFocus += (_, _) =>
+            {
+                playFocusFrame.BorderBrush = FindResource<IBrush>("AppAccentBrush");
+                playFocusFrame.Background = FindResource<IBrush>("AppAccentSoftBrush");
+            };
+            playButton.LostFocus += (_, _) =>
+            {
+                playFocusFrame.BorderBrush = Brushes.Transparent;
+                playFocusFrame.Background = FindResource<IBrush>("AppSurfaceBrush");
+            };
+            playFocusFrame.Child = playButton;
+            artContent.Children.Add(playFocusFrame);
+        }
 
         artHost.Child = artContent;
         stack.Children.Add(artHost);
@@ -684,22 +775,12 @@ public partial class MainWindow : Window
             _ = HydrateRecentlyPlayedRemoteCardAsync(
                 entry,
                 titleBlock,
+                playButton,
                 artistButton,
                 artistBlock,
                 albumButton,
                 albumBlock,
                 initialsAvatar);
-
-        card.PointerEntered += (_, _) =>
-        {
-            if (playable)
-                playOverlay.IsVisible = true;
-        };
-        card.PointerExited += (_, _) =>
-        {
-            if (playable)
-                playOverlay.IsVisible = false;
-        };
 
         if (playable)
         {
@@ -718,6 +799,7 @@ public partial class MainWindow : Window
     /// <summary>Refreshes a remote recently played card with authoritative server metadata.</summary>
     /// <param name="entry">Playback-history entry to resolve.</param>
     /// <param name="titleBlock">Title text block to update.</param>
+    /// <param name="playButton">Optional keyboard-accessible replay button.</param>
     /// <param name="artistButton">Artist link button to update.</param>
     /// <param name="artistBlock">Artist text block to update.</param>
     /// <param name="albumButton">Album link button to update.</param>
@@ -727,6 +809,7 @@ public partial class MainWindow : Window
     private async Task HydrateRecentlyPlayedRemoteCardAsync(
         DailyHistoryEntry entry,
         TextBlock titleBlock,
+        Button? playButton,
         Button artistButton,
         TextBlock artistBlock,
         Button albumButton,
@@ -740,7 +823,11 @@ public partial class MainWindow : Window
                 return;
 
             if (!string.IsNullOrWhiteSpace(row.Title))
+            {
                 titleBlock.Text = row.Title;
+                if (playButton is not null)
+                    AutomationProperties.SetName(playButton, FormatRecentlyPlayedPlayName(row.Title));
+            }
             var canOpenArtist = row.ArtistId.HasValue && !string.IsNullOrWhiteSpace(row.Artist);
             artistButton.Content = row.Artist;
             artistButton.IsVisible = canOpenArtist;
@@ -760,6 +847,15 @@ public partial class MainWindow : Window
             // Stale or unreachable servers leave the persisted history text visible.
         }
     }
+
+    /// <summary>Formats the localized accessible name for a recently played replay action.</summary>
+    /// <param name="title">The track title to include in the action name.</param>
+    /// <returns>The localized action name with the track title.</returns>
+    private static string FormatRecentlyPlayedPlayName(string? title)
+        => string.Format(
+            CultureInfo.CurrentCulture,
+            LocalizationManager.Current.PlayHistoryTrack,
+            title ?? string.Empty);
 
     /// <summary>
     /// Determines whether a recently played entry can be replayed in place: only
