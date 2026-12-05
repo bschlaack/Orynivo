@@ -21,6 +21,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Put music folder, Orynivo Server, and output setup in the Dashboard greeting
+  when no library source is configured.
+- Show readable source names and move **Duration** forward in search results.
+  Collapse empty result groups and show search failures once with **Retry**.
 - Keep all Dashboard greeting actions and library counters visible when the
   window narrows.
 - Preserve the **Up Next** queue when starting **Random playback** from

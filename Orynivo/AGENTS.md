@@ -300,6 +300,10 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
 - Show the active desktop library search scope beside the field and preserve the
   captured scope on the results view, including empty and failed queries. Expose
   only user-facing source names. Preserve query routing and ownership.
+- Search result rows show readable source names. Keep **Duration** among the
+  leading default track columns, preserve custom arrangements, and collapse
+  empty result groups. Use the shared retry notice for incomplete searches and
+  show no-match guidance only after a complete search with no results.
 - The mobile web remote is a separate opt-in LAN endpoint with its own port and
   generated bearer token; never reuse MCP enablement, permissions, or tokens.
   Its public page may be loaded without authentication so a user can enter the
@@ -1520,7 +1524,9 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   process `PATH`.
 - Dashboard greeting actions precede the four library counters in reading and
   keyboard order. Let the greeting grow and its groups reflow with available
-  width so no action or counter is covered or clipped.
+  width so no action or counter is covered or clipped. With no configured
+  library source, surface the existing music folder, Orynivo Server, and output
+  setup actions in the greeting, with music folder setup first.
 - Dashboard **Random playback** selects an available local track and starts it
   through the shared playback coordinator. Preserve the active **Up Next**
   entries, their order, and the queue position at random-play admission. Discard

@@ -510,6 +510,8 @@ public sealed record LocalizedStrings(
     /// <summary>Gets the feed-address column label.</summary>
     public string FeedUrl { get; init; } = "";
     public string SearchResultSummary { get; init; } = "";
+    /// <summary>Gets the message for a successful library search with no matching items.</summary>
+    public string LibrarySearchNoMatches { get; init; } = "";
     public string RecentAlbums { get; init; } = "";
     /// <summary>Gets the dashboard album-recommendations section title.</summary>
     public string AlbumRecommendations { get; init; } = "";

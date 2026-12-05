@@ -151,6 +151,13 @@ public partial class MainWindow : Window
         FolderTreeView.IsVisible = false;
         AlbumArtworkListBox.IsVisible = false;
         ArtistArtworkListBox.IsVisible = false;
+        if (!isRetry)
+        {
+            SearchTracksSection.IsVisible = false;
+            SearchAlbumsSection.IsVisible = false;
+            SearchArtistsSection.IsVisible = false;
+            SearchEmptyTextBlock.IsVisible = false;
+        }
         SearchResultsScrollViewer.IsVisible = true;
         DashboardScrollViewer.IsVisible = false;
         UpdateSearchScopePresentation();
@@ -264,10 +271,12 @@ public partial class MainWindow : Window
         var tracks = (SearchTracksDataGrid.ItemsSource as IReadOnlyCollection<ContentRow>)?.Count ?? 0;
         var albums = (SearchAlbumsDataGrid.ItemsSource as IReadOnlyCollection<ContentRow>)?.Count ?? 0;
         var artists = (SearchArtistsDataGrid.ItemsSource as IReadOnlyCollection<ContentRow>)?.Count ?? 0;
-        var notice = GetLibrarySearchNoticeText();
-        UpdateSearchEmptyState(SearchTracksEmptyTextBlock, tracks, LocalizationManager.Current.SearchTermNotFoundInTracks, query, notice);
-        UpdateSearchEmptyState(SearchAlbumsEmptyTextBlock, albums, LocalizationManager.Current.SearchTermNotFoundInAlbums, query, notice);
-        UpdateSearchEmptyState(SearchArtistsEmptyTextBlock, artists, LocalizationManager.Current.SearchTermNotFoundInArtists, query, notice);
+        SearchTracksSection.IsVisible = tracks > 0;
+        SearchAlbumsSection.IsVisible = albums > 0;
+        SearchArtistsSection.IsVisible = artists > 0;
+        SearchEmptyTextBlock.IsVisible = tracks == 0 && albums == 0 && artists == 0 &&
+            _librarySearchLoadResult.Status == LibraryLoadStatus.Complete;
+        SearchEmptyTextBlock.Text = string.Format(LocalizationManager.Current.LibrarySearchNoMatches, query);
         ContentTitleTextBlock.Text = LocalizationManager.Current.Search;
         ContentCountTextBlock.Text = string.Format(LocalizationManager.Current.SearchResultSummary, tracks, albums, artists);
         UpdateUnifiedLibraryLoadNotice();
@@ -326,18 +335,6 @@ public partial class MainWindow : Window
             LibraryLoadStatus.Failed => LocalizationManager.Current.SearchLoadFailed,
             _ => string.Empty
         }, result.Sources.Count(source => source.Status is LibrarySourceLoadStatus.Failed or LibrarySourceLoadStatus.TimedOut));
-
-    /// <summary>Distinguishes an empty category from an incomplete source search.</summary>
-    /// <param name="textBlock">Category empty-state control.</param>
-    /// <param name="count">Published category row count.</param>
-    /// <param name="format">Successful no-match message format.</param>
-    /// <param name="query">Original query.</param>
-    /// <param name="incompleteNotice">Optional incomplete-search notice.</param>
-    private static void UpdateSearchEmptyState(TextBlock textBlock, int count, string format, string query, string? incompleteNotice = null)
-    {
-        textBlock.Text = string.IsNullOrEmpty(incompleteNotice) ? string.Format(format, query) : incompleteNotice;
-        textBlock.IsVisible = count == 0;
-    }
 
     /// <summary>Uses the same strict outcome and cancellation path for a server-scoped search.</summary>
     /// <param name="query">Search text; empty restores the server track list.</param>
@@ -415,10 +412,10 @@ public partial class MainWindow : Window
     private void ApplySearchColumns()
     {
         ConfigureSearchGrid(SearchTracksDataGrid,
-            (LocalizationManager.Current.Title, nameof(ContentRow.Title), 240, "title", true),
+            (LocalizationManager.Current.Title, nameof(ContentRow.Title), 150, "title", true),
             (LocalizationManager.Current.Artist, nameof(ContentRow.Artist), 180, "artist", true),
             (LocalizationManager.Current.Album, nameof(ContentRow.Album), 220, "album", true),
-            (LocalizationManager.Current.Duration, nameof(ContentRow.Duration), 90, "duration", true),
+            (LocalizationManager.Current.Duration, nameof(ContentRow.Duration), 132, "duration", true),
             (LocalizationManager.Current.Format, nameof(ContentRow.Format), 80, "format", true),
             (LocalizationManager.Current.AlbumArtist, nameof(ContentRow.AlbumArtist), 180, "albumArtist", false),
             (LocalizationManager.Current.Year, nameof(ContentRow.Year), 80, "year", false),
@@ -446,10 +443,23 @@ public partial class MainWindow : Window
             nameof(SearchAlbumsDataGrid) => "SearchAlbums",
             _ => "SearchArtists"
         };
+        var useDefaultOrder = !_settings.DataGridColumnOrders.ContainsKey(widthKey);
         CaptureColumnWidths(widthKey, grid);
         grid.Columns.Clear();
         grid.Columns.Add(CreateFavoriteColumn());
-        grid.Columns.Add(CreateSourceBadgeColumn());
+        grid.Columns.Add(new DataGridTextColumn
+        {
+            Header = LocalizationManager.Current.SourceColumn,
+            Binding = new Binding(".")
+            {
+                Converter = new FuncValueConverter<ContentRow, string>(GetSearchSourceLabel)
+            },
+            SortMemberPath = nameof(ContentRow.SourceName),
+            Width = new DataGridLength(136),
+            MinWidth = 136,
+            Tag = "source",
+            IsVisible = true
+        });
         foreach (var column in columns)
         {
             var entityType = grid == SearchArtistsDataGrid && column.Binding == nameof(ContentRow.Title)
@@ -478,5 +488,33 @@ public partial class MainWindow : Window
         }
         DataGridColumnChooser.Apply(grid, widthKey, _settings);
         RestoreColumnWidths(widthKey, grid);
+        if (grid == SearchTracksDataGrid)
+        {
+            var duration = grid.Columns.Single(column => Equals(column.Tag, "duration"));
+            duration.MinWidth = 132;
+            if (useDefaultOrder)
+                duration.DisplayIndex = 3;
+        }
+    }
+
+    /// <summary>Displays local and server provenance in words for search result rows.</summary>
+    private static string GetSearchSourceLabel(ContentRow? row)
+    {
+        if (row is null)
+            return string.Empty;
+
+        var strings = LocalizationManager.Current;
+        string ServerLabel(OrynivoServerSettings server) => string.IsNullOrWhiteSpace(server.Name)
+            ? strings.OrynivoServerDialogTitle : server.Name;
+
+        if (row.LogicalAlbumParts is { Count: > 0 } parts)
+            return string.Join(" + ", parts.Select(part => part.Server is { } server
+                ? ServerLabel(server) : strings.LocalSource).Distinct(StringComparer.CurrentCultureIgnoreCase));
+
+        if (row.EntityType == "UnifiedArtist")
+            return row.OrynivoServer is null
+                ? $"{strings.LocalSource} + {strings.OrynivoServerDialogTitle}" : strings.OrynivoServerDialogTitle;
+
+        return row.OrynivoServer is { } owner ? ServerLabel(owner) : strings.LocalSource;
     }
 }

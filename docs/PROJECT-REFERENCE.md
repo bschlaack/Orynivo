@@ -1562,7 +1562,11 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   play directly from the result list. Clearing the search box restores the
   remote Tracks list. The three search-result sections use the same
   accent-bordered card style as the library headline/intro card for local and
-  remote results. The facet rows live in `_orynivoTrackFacets` while a remote
+  remote results. Only categories with rows are shown. A complete search with no
+  rows shows one no-match message, and an incomplete search uses the shared
+  retry notice while retaining any successful rows. The **Source** column
+  displays readable provenance, and **Duration** is among the leading default
+  track columns. The facet rows live in `_orynivoTrackFacets` while a remote
   Tracks view is active and are cleared otherwise. Remote folder tree file nodes
   must register the same `ContentRow` metadata as remote Tracks rows before
   queuing playback. This is required so the transport shows title/artist/artwork
@@ -3102,7 +3106,9 @@ responsiveness, not a measured portable first-frame deadline.
   view. The database query returns only aggregate counts and must not
   materialize complete library lists. The greeting can grow as its actions and
   four counters reflow with the available width. Their circular icon badges
-  remain to the left of the value and label. **Random playback** starts an
+  remain to the left of the value and label. With no music folder or server
+  configured, the greeting offers music folder, Orynivo Server, and output setup
+  using the same routes as the Tracks setup panel. **Random playback** starts an
   available local track through the shared coordinator and preserves **Up Next**
   entries, order, and position when the track starts. **Play again** uses the
   first playable entry in the current Recently Played list. The action appears

@@ -61,14 +61,15 @@ If the embedded video does not play in your browser,
   unified Artists / Albums / Tracks experience.
 - **Made for large collections.** Artists, albums, tracks, and folder views; CUE
   sheets and MKA chapters; smart playlists; full-text search across local and
-  remote sources with visible search scope; bulk favorite/rating/genre editing
-  that never rewrites your media files.
+  remote sources with visible search scope and readable result sources; bulk
+  favorite/rating/genre editing that never rewrites your media files.
 - **Discovery built in.** A hierarchical Genre Cloud across all connected
   sources, Infinite Mix that keeps a queue replenished from your listening
   habits, internet radio, podcasts, and lyrics. Use **Play again** near the top
   of Dashboard for the latest playable track or choose a track from **Recently
   Played** using Tab and Enter or Space. **Random playback** starts a local
-  track while preserving the **Up Next** queue.
+  track while preserving the **Up Next** queue. With no music source configured,
+  Dashboard offers music folder, Orynivo Server, and output setup.
 - **AirPlay to your Hi-Fi.** RAOP receiver discovery on every platform plus a
   native AirPlay 2 bridge, verified with clean audible playback on a Sonos
   stereo pair.

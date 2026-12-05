@@ -12,6 +12,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
@@ -514,25 +515,30 @@ public partial class MainWindow : Window
         // Keep the task path linear: greeting, actions, then the four stats.
         // Wrapping each group lets the hero grow naturally in narrow windows.
         var content = new StackPanel { Spacing = 16 };
+        var hasSources = HasConfiguredLibrarySources;
         var intro = new StackPanel { Spacing = 5 };
+        if (hasSources)
+        {
+            intro.Children.Add(new TextBlock
+            {
+                Text = LocalizationManager.Current.DashboardWelcomeBack,
+                FontSize = ResolveFontSize("FontSizeMeta"),
+                FontWeight = FontWeight.Bold,
+                LetterSpacing = 1.8,
+                Foreground = new SolidColorBrush(Color.Parse("#78A8EA"))
+            });
+        }
         intro.Children.Add(new TextBlock
         {
-            Text = LocalizationManager.Current.DashboardWelcomeBack,
-            FontSize = ResolveFontSize("FontSizeMeta"),
-            FontWeight = FontWeight.Bold,
-            LetterSpacing = 1.8,
-            Foreground = new SolidColorBrush(Color.Parse("#78A8EA"))
-        });
-        intro.Children.Add(new TextBlock
-        {
-            Text = $"{greeting}  👋",
+            Text = hasSources ? $"{greeting}  👋" : LocalizationManager.Current.LibrarySetupTitle,
             FontSize = ResolveFontSize("FontSizeHeadline"),
             FontWeight = FontWeight.Bold,
-            Foreground = Brushes.White
+            Foreground = Brushes.White,
+            TextWrapping = TextWrapping.Wrap
         });
         intro.Children.Add(new TextBlock
         {
-            Text = LocalizationManager.Current.DashboardHeroHint,
+            Text = hasSources ? LocalizationManager.Current.DashboardHeroHint : LocalizationManager.Current.LibraryEmptyHint,
             FontSize = ResolveFontSize("FontSizeBody"),
             Foreground = new SolidColorBrush(Color.Parse("#C3D1E7")),
             TextWrapping = TextWrapping.Wrap,
@@ -542,45 +548,79 @@ public partial class MainWindow : Window
         });
         content.Children.Add(intro);
 
-        var actions = new WrapPanel { ItemSpacing = 10, LineSpacing = 10 };
-        var randomButton = DashboardHeroButton(LocalizationManager.Current.DashboardRandomPlayback, primary: true);
-        randomButton.Click += DashboardRandomPlayback_OnClick;
-        actions.Children.Add(randomButton);
-        var infiniteMixButton = DashboardHeroButton(LocalizationManager.Current.InfiniteMixStart, primary: false);
-        infiniteMixButton.Click += InfiniteMixButton_OnClick;
-        actions.Children.Add(infiniteMixButton);
-        var queueButton = DashboardHeroButton(LocalizationManager.Current.UpNext, primary: false);
-        queueButton.Click += async (_, e) =>
+        if (!hasSources)
         {
-            e.Handled = true;
-            await DashboardNavigateAsync("Queue");
-        };
-        actions.Children.Add(queueButton);
-        content.Children.Add(actions);
+            var setupActions = new WrapPanel { ItemSpacing = 10, LineSpacing = 10 };
+            var foldersButton = DashboardHeroButton(
+                LocalizationManager.Current.LibrarySetupAddFolders, primary: true);
+            foldersButton.Classes.Add("setupAction");
+            AutomationProperties.SetName(foldersButton,
+                LocalizationManager.Current.LibrarySetupAddFolders);
+            foldersButton.Click += LibrarySetupButton_OnClick;
+            setupActions.Children.Add(foldersButton);
 
-        var stats = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
-        (Geometry Icon, int Count, string Label, Color Accent)[] values =
-        [
-            (FindResource<Geometry>("IconAlbum")!, summary.AlbumCount, LocalizationManager.Current.Albums, Color.Parse("#C56CFF")),
-            (FindResource<Geometry>("IconTrack")!, summary.TrackCount, LocalizationManager.Current.Tracks, Color.Parse("#20D9E8")),
-            (FindResource<Geometry>("IconArtist")!, summary.ArtistCount, LocalizationManager.Current.Artists, Color.Parse("#4FD58A")),
-            (FindResource<Geometry>("IconFavorite")!, summary.FavoriteCount, LocalizationManager.Current.Favorites, Color.Parse("#FF806C"))
-        ];
-        for (var i = 0; i < values.Length; i += 2)
-        {
-            var pair = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 8
-            };
-            for (var j = i; j < i + 2; j++)
-            {
-                var (icon, count, label, accent) = values[j];
-                pair.Children.Add(DashboardBuildHeroStatTile(icon, count, label, accent));
-            }
-            stats.Children.Add(pair);
+            var serverButton = DashboardHeroButton(
+                LocalizationManager.Current.LibrarySetupConnectServer, primary: false);
+            serverButton.Classes.Add("setupAction");
+            AutomationProperties.SetName(serverButton,
+                LocalizationManager.Current.LibrarySetupConnectServer);
+            serverButton.Click += LibraryServerSetupButton_OnClick;
+            setupActions.Children.Add(serverButton);
+
+            var outputButton = DashboardHeroButton(
+                LocalizationManager.Current.OutputDevice, primary: false);
+            outputButton.Classes.Add("setupAction");
+            AutomationProperties.SetName(outputButton,
+                LocalizationManager.Current.OutputDevice);
+            outputButton.Click += OutputPickerSettingsButton_OnClick;
+            setupActions.Children.Add(outputButton);
+            content.Children.Add(setupActions);
         }
-        content.Children.Add(stats);
+        else
+        {
+            var actions = new WrapPanel { ItemSpacing = 10, LineSpacing = 10 };
+            var randomButton = DashboardHeroButton(LocalizationManager.Current.DashboardRandomPlayback, primary: true);
+            randomButton.Click += DashboardRandomPlayback_OnClick;
+            actions.Children.Add(randomButton);
+            var infiniteMixButton = DashboardHeroButton(LocalizationManager.Current.InfiniteMixStart, primary: false);
+            infiniteMixButton.Click += InfiniteMixButton_OnClick;
+            actions.Children.Add(infiniteMixButton);
+            var queueButton = DashboardHeroButton(LocalizationManager.Current.UpNext, primary: false);
+            queueButton.Click += async (_, e) =>
+            {
+                e.Handled = true;
+                await DashboardNavigateAsync("Queue");
+            };
+            actions.Children.Add(queueButton);
+            content.Children.Add(actions);
+        }
+
+        if (hasSources)
+        {
+            var stats = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
+            (Geometry Icon, int Count, string Label, Color Accent)[] values =
+            [
+                (FindResource<Geometry>("IconAlbum")!, summary.AlbumCount, LocalizationManager.Current.Albums, Color.Parse("#C56CFF")),
+                (FindResource<Geometry>("IconTrack")!, summary.TrackCount, LocalizationManager.Current.Tracks, Color.Parse("#20D9E8")),
+                (FindResource<Geometry>("IconArtist")!, summary.ArtistCount, LocalizationManager.Current.Artists, Color.Parse("#4FD58A")),
+                (FindResource<Geometry>("IconFavorite")!, summary.FavoriteCount, LocalizationManager.Current.Favorites, Color.Parse("#FF806C"))
+            ];
+            for (var i = 0; i < values.Length; i += 2)
+            {
+                var pair = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8
+                };
+                for (var j = i; j < i + 2; j++)
+                {
+                    var (icon, count, label, accent) = values[j];
+                    pair.Children.Add(DashboardBuildHeroStatTile(icon, count, label, accent));
+                }
+                stats.Children.Add(pair);
+            }
+            content.Children.Add(stats);
+        }
         heroContent.Child = content;
         heroLayers.Children.Add(heroContent);
         hero.Child = heroLayers;

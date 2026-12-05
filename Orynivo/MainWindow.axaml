@@ -2841,7 +2841,12 @@
                                Foreground="{DynamicResource AppSecondaryTextBrush}"
                                FontSize="{DynamicResource FontSizeCaption}"
                                TextWrapping="Wrap"/>
-                    <Border Background="{DynamicResource AppSurfaceBrush}"
+                    <TextBlock x:Name="SearchEmptyTextBlock"
+                               IsVisible="False"
+                               Margin="2,0,0,0"
+                               Foreground="{DynamicResource AppPrimaryTextBrush}"
+                               TextWrapping="Wrap"/>
+                    <Border x:Name="SearchTracksSection" Background="{DynamicResource AppSurfaceBrush}"
                             BorderBrush="{DynamicResource AppAccentBrush}"
                             BorderThickness="1"
                             CornerRadius="0,24,0,24"
@@ -2854,7 +2859,6 @@
                                        Foreground="{DynamicResource AppPrimaryTextBrush}"
                                        Margin="0,0,0,10"/>
                             <DataGrid x:Name="SearchTracksDataGrid"
-                                      MinHeight="180"
                                       MaxHeight="280"
                                       Background="{DynamicResource AppSurfaceBrush}"
                                       BorderThickness="0"
@@ -2867,14 +2871,9 @@
                                       HorizontalGridLinesBrush="{DynamicResource AppGridLineBrush}"
                                       LoadingRow="TrackDataGrid_OnLoadingRow"
                                       DoubleTapped="SearchTracksDataGrid_OnMouseDoubleClick"/>
-                            <TextBlock x:Name="SearchTracksEmptyTextBlock"
-                                       IsVisible="False"
-                                       Foreground="{DynamicResource AppSecondaryTextBrush}"
-                                       Margin="2,10,0,0"
-                                       TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
-                    <Border Background="{DynamicResource AppSurfaceBrush}"
+                    <Border x:Name="SearchAlbumsSection" Background="{DynamicResource AppSurfaceBrush}"
                             BorderBrush="{DynamicResource AppAccentBrush}"
                             BorderThickness="1"
                             CornerRadius="0,24,0,24"
@@ -2887,7 +2886,6 @@
                                        Foreground="{DynamicResource AppPrimaryTextBrush}"
                                        Margin="0,0,0,10"/>
                             <DataGrid x:Name="SearchAlbumsDataGrid"
-                                      MinHeight="160"
                                       MaxHeight="240"
                                       Background="{DynamicResource AppSurfaceBrush}"
                                       BorderThickness="0"
@@ -2900,14 +2898,9 @@
                                       HorizontalGridLinesBrush="{DynamicResource AppGridLineBrush}"
                                       LoadingRow="PlaylistDataGrid_OnLoadingRow"
                                       DoubleTapped="SearchAlbumsDataGrid_OnMouseDoubleClick"/>
-                            <TextBlock x:Name="SearchAlbumsEmptyTextBlock"
-                                       IsVisible="False"
-                                       Foreground="{DynamicResource AppSecondaryTextBrush}"
-                                       Margin="2,10,0,0"
-                                       TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
-                    <Border Background="{DynamicResource AppSurfaceBrush}"
+                    <Border x:Name="SearchArtistsSection" Background="{DynamicResource AppSurfaceBrush}"
                             BorderBrush="{DynamicResource AppAccentBrush}"
                             BorderThickness="1"
                             CornerRadius="0,24,0,24"
@@ -2919,7 +2912,6 @@
                                        Foreground="{DynamicResource AppPrimaryTextBrush}"
                                        Margin="0,0,0,10"/>
                             <DataGrid x:Name="SearchArtistsDataGrid"
-                                      MinHeight="140"
                                       MaxHeight="220"
                                       Background="{DynamicResource AppSurfaceBrush}"
                                       BorderThickness="0"
@@ -2931,11 +2923,6 @@
                                       GridLinesVisibility="Horizontal"
                                       HorizontalGridLinesBrush="{DynamicResource AppGridLineBrush}"
                                       DoubleTapped="SearchArtistsDataGrid_OnMouseDoubleClick"/>
-                            <TextBlock x:Name="SearchArtistsEmptyTextBlock"
-                                       IsVisible="False"
-                                       Foreground="{DynamicResource AppSecondaryTextBrush}"
-                                       Margin="2,10,0,0"
-                                       TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
