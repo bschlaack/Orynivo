@@ -3084,8 +3084,8 @@ responsiveness, not a measured portable first-frame deadline.
   code in `BuildDashboardAsync`. Section headers are created by the reusable
   `DashboardCreateSectionHeader` (accent underline, optional month navigation).
   The page contains, top to bottom: 0. **Greeting hero**
-  (`DashboardBuildGreeting`): a 210-px hero with a 3-px rounded rim that uses a
-  lightened version of the same background artwork using the linked
+  (`DashboardBuildGreeting`): a responsive hero with a 3-px rounded rim that
+  uses a lightened version of the same background artwork using the linked
   `Logo/bg.png` asset (`Assets/DashboardHeroBackground.png` at runtime). It
   contains the localized time-of-day greeting, welcome overline and descriptive
   text (all explicitly left-aligned within the hero content column); working
@@ -3100,12 +3100,14 @@ responsiveness, not a measured portable first-frame deadline.
   (`ResolveDashboardRemoteLibrarySummaryAsync`). Stale IDs and unavailable
   servers must not make the hero/Quick Access count differ from the Favorites
   view. The database query returns only aggregate counts and must not
-  materialize complete library lists. The four counters are compact 148-px cards
-  in a right-aligned horizontal group; their circular icon badges remain
-  left-aligned above the value and label. **Play again** uses the first playable
-  entry in the current Recently Played list. The action appears below the
-  greeting as soon as history is ready and uses the same in-place replay path as
-  the history cards.
+  materialize complete library lists. The greeting can grow as its actions and
+  four counters reflow with the available width. Their circular icon badges
+  remain to the left of the value and label. **Random playback** starts an
+  available local track through the shared coordinator and preserves **Up Next**
+  entries, order, and position when the track starts. **Play again** uses the
+  first playable entry in the current Recently Played list. The action appears
+  below the greeting as soon as history is ready and uses the same in-place
+  replay path as the history cards.
 
   1. **Recently played** (`DashboardBuildRecentlyPlayed`, when history exists):
      a horizontal carousel of up to 20 cards from `GetRecentHistory` (deduped by

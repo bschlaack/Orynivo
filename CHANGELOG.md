@@ -21,6 +21,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Keep all Dashboard greeting actions and library counters visible when the
+  window narrows.
+- Preserve the **Up Next** queue when starting **Random playback** from
+  Dashboard.
 - Show music folder, Orynivo Server, and output setup in empty **Tracks** on
   first launch. Offer to transfer favorites and ratings only when legacy data
   exists.

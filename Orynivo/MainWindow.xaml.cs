@@ -279,6 +279,7 @@ public partial class MainWindow : Window
     private bool _dashboardResizeHooked;
     private bool? _dashboardTwoColumnLayout;
     private int _dashboardBuildVersion;
+    private int _dashboardRandomPlaybackRequestVersion;
     private StackPanel? _dashboardRootPanel;
     private readonly Dictionary<string, long> _dashboardRemoteLibraryVersions = new(StringComparer.Ordinal);
     private string? _pendingInitialNavigationTag;

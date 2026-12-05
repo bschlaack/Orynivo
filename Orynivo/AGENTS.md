@@ -1518,6 +1518,13 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   current-architecture FFmpeg and FFprobe release assets into the per-user cache
   and restore executable Unix permissions before prepending that cache to the
   process `PATH`.
+- Dashboard greeting actions precede the four library counters in reading and
+  keyboard order. Let the greeting grow and its groups reflow with available
+  width so no action or counter is covered or clipped.
+- Dashboard **Random playback** selects an available local track and starts it
+  through the shared playback coordinator. Preserve the active **Up Next**
+  entries, their order, and the queue position at random-play admission. Discard
+  stale random selections when a newer playback action owns the transport.
 - Dashboard Recently Played and Recently Added use 20-item horizontal carousels
   with smoothly animated vector previous/next controls placed in the header
   immediately before Show all; controls must never overlay the cards or change
