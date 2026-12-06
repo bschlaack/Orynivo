@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Give labels, values, and actions more breathing room in **Track information**
+  and wrap the empty message in **Listening history**.
 - Fit **Track information** and the **Listening history** dialog to small work
   areas at high display scaling so **Close** remains visible.
 - Improve the contrast of **Save** in the dark Orynivo Server dialog.

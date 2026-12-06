@@ -178,6 +178,8 @@
             <TextBlock Text="{DynamicResource L_DailyHistoryNoEntries}"
                        IsVisible="{Binding ShowEmpty}"
                        Foreground="{DynamicResource AppSecondaryTextBrush}"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"/>
 
