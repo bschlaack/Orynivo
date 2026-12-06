@@ -841,6 +841,19 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   `ILoudnessNormalizerAudioPlayer`. It is off by default, runs **only** for
   radio and podcast streams (never library tracks, which use ReplayGain, or
   native DSD), must not pump on short passages, and must reset after a seek
+- Embedded **Settings** hides the covered library view and focuses the selected
+  section. Completing Settings restores focus to the opener, with the sidebar
+  **Settings** button as the fallback. The equalizer groups each filter's
+  labeled numeric fields so they wrap within the available width.
+- `Orynivo/WindowWorkArea.cs` constrains the Orynivo Server, duplicate review,
+  and **Infinite Mix** dialogs to the scaled work area. Their action rows stay
+  outside the scrollable content. Server actions wrap within narrow work areas.
+  Setup fields expose localized automation names and the server connection
+  status is a polite live region.
+- Dashboard totals use the compact Orynivo Server summary when available. Full
+  track facets and album lists are fallback requests for older servers. The
+  favorite count validates only track IDs marked in the active profile.
+
 - `Orynivo/Controls/EqualizerResponseControl.cs`: logarithmic frequency-response
   graph for the editable parametric equalizer profile in Settings, including a
   20 Hz–20 kHz scale and numbered dashed markers that map filter frequencies to

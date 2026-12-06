@@ -1356,7 +1356,7 @@
                                VerticalAlignment="Center"/>
                 </StackPanel>
             </Button>
-            <Button Grid.Row="4"
+            <Button x:Name="SidebarSettingsButton" Grid.Row="4"
                     HorizontalAlignment="Stretch"
                     FontSize="{DynamicResource FontSizeBody}"
                     Theme="{StaticResource SidebarBtnTheme}"
@@ -1374,6 +1374,7 @@
 
         <!-- ═══ CONTENT ═══ -->
         <Grid Grid.Column="1" Grid.Row="0" Background="{DynamicResource AppContentBrush}">
+          <Grid x:Name="MainContentView">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
@@ -3686,12 +3687,10 @@
                 </ScrollViewer>
             </Grid>
 
+          </Grid>
             <ContentControl x:Name="SettingsViewHost"
-                            Grid.Row="0"
-                            Grid.RowSpan="4"
                             IsVisible="False"
-                            Background="{DynamicResource AppContentBrush}"
-                            ZIndex="100"/>
+                            Background="{DynamicResource AppContentBrush}"/>
         </Grid>
 
         <!-- ═══ TRANSPORT BAR ═══ -->

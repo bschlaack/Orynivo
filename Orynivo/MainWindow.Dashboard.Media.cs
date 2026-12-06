@@ -666,8 +666,9 @@ public partial class MainWindow : Window
     /// <summary>
     /// Resolves aggregate counts from every reachable Orynivo Server. New servers provide
     /// track and album totals through a compact summary endpoint; older servers fall back to
-    /// their lightweight facet and album lists. Artist names are retained so local and remote
-    /// identities can be unified with the same comparison key as the Artists view.
+    /// their lightweight facet and album lists. Only profile favorite IDs are resolved.
+    /// Artist names are retained to unify local and remote identities using the same
+    /// comparison key as the Artists view.
     /// </summary>
     /// <returns>Combined remote counts and normalized artist identity keys.</returns>
     private async Task<(int AlbumCount, int TrackCount, int FavoriteCount, HashSet<string> ArtistKeys)>
@@ -682,33 +683,28 @@ public partial class MainWindow : Window
                     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
                     var summaryTask = _orynivoClient.GetLibrarySummaryAsync(server, timeout.Token);
                     var artistsTask = _orynivoClient.GetArtistsAsync(server, timeout.Token);
-                    var facetsTask = _orynivoClient.GetTrackFacetsAsync(server, timeout.Token);
-                    await Task.WhenAll(summaryTask, artistsTask, facetsTask);
+                    var favoriteIds = GetOrynivoFavoriteTrackIds(server).Distinct().ToArray();
+                    var favoritesTask = _orynivoClient.GetTracksByIdsAsync(server, favoriteIds, timeout.Token);
 
+                    await Task.WhenAll(summaryTask, artistsTask, favoritesTask);
                     var summary = await summaryTask;
-                    var artists = await artistsTask;
-                    var facets = await facetsTask;
                     var albumCount = summary?.AlbumCount;
-                    if (!albumCount.HasValue)
-                        albumCount = (await _orynivoClient.GetAlbumsAsync(server, timeout.Token)).Count;
-
-                    var favoriteIds = facets
-                        .Where(facet => IsOrynivoFavorite(server, "Track", facet.Id))
-                        .Select(facet => facet.Id)
-                        .Distinct()
-                        .ToList();
-                    var favoriteCount = 0;
-                    if (favoriteIds.Count > 0)
+                    var trackCount = summary?.TrackCount;
+                    if (summary is null)
                     {
-                        var tracks = await CreateOrynivoCatalogProvider(server)
-                            .GetTracksByIdsAsync(favoriteIds, timeout.Token);
-                        favoriteCount = tracks.Select(track => track.Id).Distinct().Count();
+                        var albumsTask = _orynivoClient.GetAlbumsAsync(server, timeout.Token);
+                        var facetsTask = _orynivoClient.GetTrackFacetsAsync(server, timeout.Token);
+                        await Task.WhenAll(albumsTask, facetsTask);
+                        albumCount = (await albumsTask).Count;
+                        trackCount = (await facetsTask).Count;
                     }
 
+                    var artists = await artistsTask;
+                    var favorites = await favoritesTask;
                     var result = (
                         AlbumCount: albumCount.GetValueOrDefault(),
-                        TrackCount: summary?.TrackCount ?? facets.Count,
-                        FavoriteCount: favoriteCount,
+                        TrackCount: trackCount.GetValueOrDefault(),
+                        FavoriteCount: favorites.Select(track => track.Id).Distinct().Count(),
                         ArtistKeys: artists
                             .Select(artist => ArtistNameNormalizer.CreateComparisonKey(artist.Name))
                             .ToHashSet(StringComparer.Ordinal));

@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -63,14 +62,8 @@ public partial class InfiniteMixDialog : Window
             AddSourceCheck(server.Name, server.Id, enabled);
         }
         Opened += InfiniteMixDialog_OnOpened;
-        ScalingChanged += (_, _) => FitToCurrentWorkArea(true);
-        PositionChanged += (_, _) => FitToCurrentWorkArea(false);
-        Screens.Changed += OnScreensChanged;
-        Closed += (_, _) =>
-        {
-            _genreLoadCts?.Cancel();
-            Screens.Changed -= OnScreensChanged;
-        };
+        WindowWorkArea.Track(this);
+        Closed += (_, _) => _genreLoadCts?.Cancel();
     }
 
     private void AddSourceCheck(string label, string id, bool enabled)
@@ -81,55 +74,12 @@ public partial class InfiniteMixDialog : Window
         _serverChecks[id] = checkBox;
     }
 
-    /// <summary>Refits the dialog when the available displays change.</summary>
-    /// <param name="sender">The screen collection raising the change.</param>
-    /// <param name="e">The display-change notification.</param>
-    private void OnScreensChanged(object? sender, EventArgs e) => FitToCurrentWorkArea(true);
-
-    /// <summary>Keeps the native frame and pinned actions inside the scaled work area.</summary>
-    /// <param name="reposition">Whether to recover off-screen placement.</param>
-    private void FitToCurrentWorkArea(bool reposition)
-    {
-        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
-        if (screen is null)
-            return;
-
-        var frame = FrameSize ?? ClientSize;
-        var decoration = new Size(Math.Max(0, frame.Width - ClientSize.Width),
-            Math.Max(0, frame.Height - ClientSize.Height));
-        var available = MainWindow.GetAvailableWindowClientSize(
-            screen.WorkingArea, screen.Scaling, decoration);
-        MinWidth = Math.Min(560, available.Width);
-        MinHeight = Math.Min(600, available.Height);
-        MaxWidth = available.Width;
-        MaxHeight = available.Height;
-        if (WindowState != WindowState.Normal)
-            return;
-
-        var width = Math.Clamp(double.IsFinite(Width) ? Width : ClientSize.Width,
-            MinWidth, available.Width);
-        var height = Math.Clamp(double.IsFinite(Height) ? Height : ClientSize.Height,
-            MinHeight, available.Height);
-        if (Width != width)
-            Width = width;
-        if (Height != height)
-            Height = height;
-        if (reposition)
-        {
-            var position = MainWindow.ClampWindowPosition(Position, screen.WorkingArea,
-                new Size(width + decoration.Width, height + decoration.Height), screen.Scaling);
-            if (Position != position)
-                Position = position;
-        }
-    }
-
-    /// <summary>Applies native chrome and bounds before loading genre suggestions.</summary>
+    /// <summary>Applies native chrome and loads genre suggestions.</summary>
     /// <param name="sender">The dialog raising the event.</param>
     /// <param name="e">The opened notification.</param>
     private async void InfiniteMixDialog_OnOpened(object? sender, EventArgs e)
     {
         WindowChrome.ApplyTheme(this);
-        FitToCurrentWorkArea(true);
         await LoadAvailableGenresAsync();
     }
 

@@ -10,6 +10,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Wrap Orynivo Server actions when the dialog narrows and give **Infinite Mix**
+  genre removal buttons a localized name for screen readers.
+- Keep the Orynivo Server and duplicate review actions visible at high display
+  scaling, and use the shared theme separator in **Infinite Mix**.
+- Keep Equalizer filter fields accessible in narrow **Settings** windows and
+  return keyboard focus to the control that opened **Settings**.
+- Label the profile and server setup fields for screen readers, announce
+  connection results, and translate **Server profile** in all seven languages.
+- Load Dashboard counts from the compact Orynivo Server summary when available
+  and validate only the profile's marked remote favorites.
+
 - Make **Save** distinct in the smart-playlist editor and align its checkbox
   colors with the active theme.
 - Improve reference track picker contrast, wrap long results, and confirm the

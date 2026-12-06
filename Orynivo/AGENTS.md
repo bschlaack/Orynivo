@@ -44,6 +44,17 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
 - Keep main window placement within the monitor's working area in physical
   pixels, including native decorations. Lower the logical minimum when the
   scaled working area requires it. Preserve normal dragging between monitors.
+- Keep Orynivo Server and duplicate review actions outside their scrollable
+  content and fit the windows with `WindowWorkArea`. Allow server action groups
+  to wrap within narrow work areas. Setup inputs need localized automation names
+  and connection status needs a polite live region.
+- When embedded Settings opens, hide the covered content from keyboard
+  navigation and focus the selected section. On completion, restore focus to the
+  opener or the sidebar Settings button. Equalizer filter inputs must wrap
+  within the Settings content area.
+- Dashboard remote counts use the compact summary first. Fetch track facets only
+  for servers without a summary and validate the profile's remote favorites by
+  ID without enumerating the full catalog.
 - Keep the shared muted text and input placeholders readable in both themes.
   Bind table favorite action names to the row state and current language.
 - Load local table thumbnails off the UI thread, deduplicate pending work per

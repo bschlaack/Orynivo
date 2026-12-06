@@ -1056,6 +1056,8 @@ public sealed record LocalizedStrings(
     public string OrynivoServerUrl { get; init; } = "";
     /// <summary>Gets the API key field label in the Orynivo Server dialog.</summary>
     public string OrynivoServerApiKey { get; init; } = "";
+    /// <summary>Gets the server profile selector label in the Orynivo Server dialog.</summary>
+    public string OrynivoServerProfile { get; init; } = "";
     /// <summary>Gets the Test Connection button label in the Orynivo Server dialog.</summary>
     public string OrynivoTestConnection { get; init; } = "";
     /// <summary>Gets the testing-in-progress message in the Orynivo Server dialog.</summary>

@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Orynivo.Localization;
 using Orynivo.Streaming;
@@ -75,7 +76,7 @@ public partial class MainWindow
     /// <param name="e">The activation event.</param>
     private void LibraryEmptySettingsButton_OnClick(object? sender, RoutedEventArgs e) =>
         OpenSettingsAt((_settings.LibraryPaths?.Count ?? 0) == 0 &&
-            (_settings.OrynivoServers?.Count ?? 0) > 0 ? "OrynivoServers" : "Library");
+            (_settings.OrynivoServers?.Count ?? 0) > 0 ? "OrynivoServers" : "Library", sender as Control);
 
     /// <summary>Retries the owning catalog or search without clearing usable rows or showing a loading overlay.</summary>
     /// <param name="sender">Retry button.</param>

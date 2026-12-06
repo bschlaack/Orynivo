@@ -193,6 +193,10 @@
     </UserControl.Resources>
 
     <UserControl.Styles>
+        <Style Selector="TextBlock.equalizerFilterLabel">
+            <Setter Property="FontSize" Value="{DynamicResource FontSizeMeta}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/>
+        </Style>
         <Style Selector="DataGrid#MetadataProblemsDataGrid DataGridColumnHeader">
             <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}"/>
@@ -651,35 +655,36 @@
                                FontSize="{DynamicResource FontSizeCaption}"
                                FontWeight="SemiBold"
                                Margin="0,0,0,8"/>
-                    <Grid Margin="0,0,0,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,0,10" Spacing="8">
                         <ComboBox x:Name="EqualizerProfileComboBox"
-                                  Height="30"
+                                  AutomationProperties.Name="{DynamicResource L_Equalizer}"
                                   HorizontalAlignment="Stretch"
                                   SelectionChanged="EqualizerProfileComboBox_OnSelectionChanged"/>
-                        <Button Grid.Column="1"
-                                Height="30"
-                                MinWidth="150"
-                                Margin="8,0,0,0"
-                                Padding="12,0"
-                                Theme="{StaticResource SettingsButtonTheme}"
-                                Content="{DynamicResource L_EqualizerCreate}"
-                                Click="CreateEqualizerProfileButton_OnClick"/>
-                        <Button x:Name="DeleteEqualizerProfileButton"
-                                Grid.Column="2"
-                                Height="30"
-                                MinWidth="130"
-                                Margin="8,0,0,0"
-                                Padding="12,0"
-                                IsVisible="False"
-                                Theme="{StaticResource SettingsButtonTheme}"
-                                Content="{DynamicResource L_EqualizerDelete}"
-                                Click="DeleteEqualizerProfileButton_OnClick"/>
-                    </Grid>
+                        <WrapPanel>
+                            <Button Classes="setupAction"
+                                    MinHeight="30"
+                                    MaxWidth="220"
+                                    Margin="0,0,8,6"
+                                    Padding="12,5"
+                                    AutomationProperties.Name="{DynamicResource L_EqualizerCreate}"
+                                    Theme="{StaticResource SettingsButtonTheme}"
+                                    Click="CreateEqualizerProfileButton_OnClick">
+                                <TextBlock Text="{DynamicResource L_EqualizerCreate}" TextWrapping="Wrap"/>
+                            </Button>
+                            <Button x:Name="DeleteEqualizerProfileButton"
+                                    Classes="setupAction"
+                                    MinHeight="30"
+                                    MaxWidth="220"
+                                    Margin="0,0,8,6"
+                                    Padding="12,5"
+                                    AutomationProperties.Name="{DynamicResource L_EqualizerDelete}"
+                                    IsVisible="False"
+                                    Theme="{StaticResource SettingsButtonTheme}"
+                                    Click="DeleteEqualizerProfileButton_OnClick">
+                                <TextBlock Text="{DynamicResource L_EqualizerDelete}" TextWrapping="Wrap"/>
+                            </Button>
+                        </WrapPanel>
+                    </StackPanel>
                     <StackPanel x:Name="EqualizerEditorPanel"
                                 IsVisible="False">
                         <CheckBox x:Name="EqualizerEnabledCheckBox"
@@ -713,6 +718,7 @@
                                        FontSize="{DynamicResource FontSizeMeta}"
                                        Margin="0,0,10,0"/>
                             <NumericUpDown x:Name="EqualizerPreampNumericUpDown"
+                                           AutomationProperties.Name="{DynamicResource L_EqualizerPreamp}"
                                            Grid.Column="1"
                                            Height="30"
                                            Minimum="-100"
@@ -721,36 +727,6 @@
                                            FormatString="0.0"
                                            ClipValueToMinMax="True"
                                            ValueChanged="EqualizerPreampNumericUpDown_OnValueChanged"/>
-                        </Grid>
-                        <Grid Margin="0,0,0,4">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="28"/>
-                                <ColumnDefinition Width="220"/>
-                                <ColumnDefinition Width="150"/>
-                                <ColumnDefinition Width="150"/>
-                                <ColumnDefinition Width="150"/>
-                                <ColumnDefinition Width="40"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="#"
-                                       FontSize="{DynamicResource FontSizeMeta}"
-                                       Foreground="{DynamicResource AppMutedTextBrush}"/>
-                            <TextBlock Grid.Column="1"
-                                       Text="{DynamicResource L_EqualizerFilterType}"
-                                       FontSize="{DynamicResource FontSizeMeta}"
-                                       Foreground="{DynamicResource AppMutedTextBrush}"/>
-                            <TextBlock Grid.Column="2"
-                                       Text="{DynamicResource L_EqualizerFrequency}"
-                                       FontSize="{DynamicResource FontSizeMeta}"
-                                       Foreground="{DynamicResource AppMutedTextBrush}"/>
-                            <TextBlock Grid.Column="3"
-                                       Text="{DynamicResource L_EqualizerGain}"
-                                       FontSize="{DynamicResource FontSizeMeta}"
-                                       Foreground="{DynamicResource AppMutedTextBrush}"/>
-                            <TextBlock Grid.Column="4"
-                                       Text="{DynamicResource L_EqualizerQ}"
-                                       FontSize="{DynamicResource FontSizeMeta}"
-                                       Foreground="{DynamicResource AppMutedTextBrush}"/>
                         </Grid>
                         <Border MaxHeight="260"
                                 BorderBrush="{DynamicResource AppInputBorderBrush}"
