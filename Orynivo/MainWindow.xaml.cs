@@ -603,6 +603,7 @@ public partial class MainWindow : Window
             handledEventsToo: true);
         PositionSlider.PointerCaptureLost += PositionSlider_OnPointerCaptureLost;
         PositionSlider.ValueChanged += PositionSlider_OnValueChanged;
+        PositionSlider.SeekRequested += PositionSlider_OnSeekRequested;
         _ = ConfigureEndpointVolumeSynchronizationAsync();
         ConfigureWindowsMediaTransport();
         QueueHydrateVisibleArtworkRows(AlbumArtworkListBox);

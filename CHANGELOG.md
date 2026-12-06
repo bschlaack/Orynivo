@@ -10,6 +10,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Make the playback timeline adjustable with the keyboard and screen readers.
+- Keep the **Infinite Mix** editor, including **Save** and **Cancel**, within
+  the display's usable area at high scaling.
+- Open the **Tracks** filter immediately and cancel count requests when it
+  closes or navigation changes. Align it with **Filter** and preserve keyboard
+  focus when selecting multiple options.
+- Distinguish **Save** from **Cancel** in the **Infinite Mix** editor.
+- Decode Dashboard album covers in the background so browsing stays responsive.
 - Keep **Search** beside the **Tracks** filters at intermediate window widths
   and give it a separate row when the available space is too narrow.
 - Improve secondary text and search placeholder contrast in light and dark

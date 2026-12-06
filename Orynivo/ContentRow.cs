@@ -285,7 +285,25 @@ internal sealed class ContentRow : INotifyPropertyChanged
     public string? Folder { get; init; }
 
     /// <summary>Gets or sets the cached full-size artwork file path.</summary>
-    public string? ArtworkPath { get; set; }
+    public string? ArtworkPath
+    {
+        get => _artworkPath;
+        set
+        {
+            if (string.Equals(_artworkPath, value, StringComparison.Ordinal))
+                return;
+
+            _artworkPath = value;
+            ArtworkLoadVersion++;
+            ArtworkLoadQueued = false;
+            ArtworkLoadCompleted = false;
+        }
+    }
+
+    private string? _artworkPath;
+
+    /// <summary>Gets or sets the ownership generation for asynchronous artwork loads.</summary>
+    internal long ArtworkLoadVersion { get; set; }
 
     /// <summary>Gets or sets the cached thumbnail artwork file path.</summary>
     public string? ThumbnailPath
@@ -383,11 +401,17 @@ internal sealed class ContentRow : INotifyPropertyChanged
     /// <summary>Gets or sets whether the thumbnail load finished.</summary>
     public bool ThumbnailLoadCompleted { get; set; }
 
-    /// <summary>Gets or sets the loaded full-size artwork.</summary>
+    /// <summary>Gets or replaces the loaded artwork, invalidating pending artwork work.</summary>
     public IImage? Artwork
     {
         get => _artwork;
-        set => SetField(ref _artwork, value);
+        set
+        {
+            ArtworkLoadVersion++;
+            ArtworkLoadQueued = false;
+            ArtworkLoadCompleted = value is not null;
+            SetField(ref _artwork, value);
+        }
     }
 
     /// <summary>Gets or replaces the loaded thumbnail, invalidating pending thumbnail work.</summary>

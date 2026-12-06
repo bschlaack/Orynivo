@@ -2823,6 +2823,10 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   controls. Empty and first-run Tracks states keep their setup and recovery
   actions. A–Z indexes align with the content area. Dashboard starts with its
   own greeting hero.
+- The Tracks filter opens before loading counts. Closing it or leaving the view
+  cancels the request. At most four Orynivo Server requests run concurrently.
+- The Infinite Mix editor fits within the current monitor's scaled work area,
+  including window decorations. Its body scrolls above the fixed action row.
 - Main content view switches use short opacity fade-ins and longer library,
   remote-library, Dashboard, and album-detail loads show the shared
   `ContentLoadingOverlay` skeleton/progress state. Keep this motion subtle and
@@ -2836,9 +2840,11 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   favorite state, playback controls, position, volume, two quick-pick buttons
   (EQ and Output), and an output-device lock toggle below the volume control. At
   a client height of 640 logical pixels or less, the sidebar and transport use
-  compact spacing, smaller artwork, and a shorter waveform. The sidebar also
-  narrows when the client is both short and narrow. The now-playing area shows
-  localized playback guidance when there is no current item and Play is
+  compact spacing, smaller artwork, and a shorter waveform. The waveform exposes
+  playback seconds as an accessible slider and routes keyboard and assistive
+  seek requests through the same transport path as pointer input. The sidebar
+  also narrows when the client is both short and narrow. The now-playing area
+  shows localized playback guidance when there is no current item and Play is
   unavailable. It retains track information during pause and shows the full
   title when it receives keyboard focus. The EQ popup contains a profile
   ComboBox, a vector settings button, and a themed enable/disable checkbox
@@ -3191,7 +3197,10 @@ responsiveness, not a measured portable first-frame deadline.
      list. Double-clicking a card opens the album
      (`RecentAlbumCard_OnDoubleTapped`). Local artwork uses the album's 320-px
      path (`RecentAlbumInfo.ArtworkPath`); remote uses the authenticated server
-     URL. Backed by the server endpoint `GET /api/albums/recent`
+     URL. Dashboard cards and **Show all** queue cover decoding in the
+     background. Queued local covers and table thumbnails share a decode limit,
+     and artwork replacements invalidate pending publication. Backed by the
+     server endpoint `GET /api/albums/recent`
      (`OrynivoServerClient.GetRecentAlbumsAsync`); servers without it are
      skipped. Selecting a card supports Back navigation. Cover/favorite handlers
      refresh the bound card in place on the dashboard surface

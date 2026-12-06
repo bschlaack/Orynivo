@@ -554,12 +554,13 @@ public partial class MainWindow : Window
         var control = template.Build(row) ?? new Border();
         control.DataContext = row;
         control.DoubleTapped += RecentAlbumCard_OnDoubleTapped;
+        QueueArtworkHydration(row);
         return control;
     }
 
     /// <summary>Maps a dashboard album to a <see cref="ContentRow"/> for the shared artwork card.</summary>
     /// <param name="album">The dashboard album.</param>
-    /// <returns>A hydrated content row (local <c>Album</c> or remote <c>OrynivoAlbum</c>).</returns>
+    /// <returns>A content row ready for background artwork hydration.</returns>
     private ContentRow BuildRecentAlbumRow(DashboardAlbum album)
     {
         var isRemote = album.Server is not null;
@@ -569,7 +570,7 @@ public partial class MainWindow : Window
             .Distinct(StringComparer.Ordinal)
             .Skip(1)
             .Any() == true;
-        var row = new ContentRow
+        return new ContentRow
         {
             Id = album.Id,
             AlbumId = album.Id,
@@ -585,8 +586,6 @@ public partial class MainWindow : Window
             OrynivoServer = album.Server,
             FilePath = ""
         };
-        EnsureArtworkHydrated(row);
-        return row;
     }
 
     /// <summary>Opens a recently added album card on double-click, staying in its own library.</summary>

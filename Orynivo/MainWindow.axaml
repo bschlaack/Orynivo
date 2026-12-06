@@ -1715,10 +1715,11 @@
             <Popup x:Name="TrackFilterPopup"
                    Grid.Row="0"
                    PlacementTarget="{Binding ElementName=TrackFilterButton}"
-                   Placement="Bottom"
+                   Placement="BottomEdgeAlignedLeft"
+                   VerticalOffset="8"
+                   ShouldUseOverlayLayer="True"
                    IsLightDismissEnabled="True">
-                <Border Margin="0,8,0,0"
-                        Width="640"
+                <Border Width="440"
                         MaxHeight="430"
                         Padding="14"
                         CornerRadius="10"
@@ -1727,7 +1728,7 @@
                         BorderThickness="1">
                     <ScrollViewer VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel x:Name="TrackFilterPanel"/>
+                        <StackPanel x:Name="TrackFilterPanel" KeyDown="TrackFilterPanel_OnKeyDown"/>
                     </ScrollViewer>
                 </Border>
             </Popup>
@@ -4003,6 +4004,7 @@
                                    VerticalAlignment="Center" HorizontalAlignment="Right"
                                    Margin="0,0,8,0" Text="0:00"/>
                         <controls:WaveformProgressControl x:Name="PositionSlider"
+                                                          AutomationProperties.Name="{DynamicResource L_Playback}"
                                                           Grid.Column="1"
                                                           Height="42"
                                                           Minimum="0" Maximum="1" IsEnabled="False"/>

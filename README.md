@@ -758,8 +758,9 @@ FFmpeg.
   Remote artwork is loaded lazily from authenticated server artwork endpoints
   and cached in the Windows client's local data directory.
 - The Tracks filter includes a **Source** section with Local and every
-  configured Orynivo Server. Saved smart playlists can store the same source
-  restriction through stable source keys (`local`, `server:<id>`).
+  configured Orynivo Server. The filter opens while counts load. Saved smart
+  playlists can store the same source restriction through stable source keys
+  (`local`, `server:<id>`).
 - Remote Orynivo Server artist-info pages support renaming/merging artists and
   assigning Wikimedia artist images. The Windows client performs the image
   search and uploads the selected image to the server. For a unified artist,
@@ -1339,6 +1340,10 @@ complete background height and divides the available width only among its actual
 images, without cropping or distortion. The same Appearance block stores a
 0–100% image-visibility slider, defaults it to 50%, and provides the independent
 background-cache clear action.
+
+In the desktop player, focus the playback waveform to seek with the keyboard.
+The arrow keys move five seconds, Page Up and Page Down move 30 seconds, and
+Home and End jump to the beginning and end.
 
 **Infinite Mix** can be started from the Dashboard, **Up next**, or the current
 Genre Cloud level. Before starting, its compact profile editor selects a calm,

@@ -50,6 +50,7 @@ public partial class MainWindow : Window
     /// <summary>Detaches outer, cloud, Plex and artist-profile ownership before cancellation callbacks.</summary>
     private void CancelTopLevelViewLoad()
     {
+        CancelTrackFilterPopupLoad();
         _topLevelViewLoads.Invalidate();
         var previousCancellation = _topLevelViewCts;
         _topLevelViewCts = null;

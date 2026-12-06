@@ -101,9 +101,14 @@
                  SelectionChanged="ExcludedGenreSuggestions_OnSelectionChanged"/>
       </StackPanel>
     </ScrollViewer>
-    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0" Spacing="8">
-      <Button Content="{DynamicResource L_Cancel}" MinWidth="100" Padding="16,8" Click="CancelButton_OnClick"/>
-      <Button Content="{DynamicResource L_Save}" MinWidth="100" Padding="16,8" Click="SaveButton_OnClick"/>
-    </StackPanel>
+    <Border Grid.Row="1" BorderBrush="{DynamicResource AppSeparatorBrush}" BorderThickness="0,1,0,0"
+            Margin="0,8,0,0" Padding="0,12,0,0">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button Content="{DynamicResource L_Cancel}" MinWidth="100" Padding="16,8" Click="CancelButton_OnClick"/>
+        <Button Content="{DynamicResource L_Save}" MinWidth="100" Padding="16,8" FontWeight="SemiBold"
+                Background="{DynamicResource AppAccentBrush}" Foreground="{DynamicResource AppAccentTextBrush}"
+                Click="SaveButton_OnClick"/>
+      </StackPanel>
+    </Border>
   </Grid>
 </Window>

@@ -120,6 +120,7 @@ public partial class MainWindow : Window
         if (_player?.CanSeek != true || PositionSlider.Bounds.Width <= 0)
             return;
 
+        PositionSlider.Focus();
         _isSeekingWithSlider = true;
         _positionSliderSeekStartedAt = DateTimeOffset.UtcNow;
         e.Pointer.Capture(PositionSlider);
@@ -150,6 +151,20 @@ public partial class MainWindow : Window
 
         _isSeekingWithSlider = false;
         RefreshTransport();
+    }
+
+    /// <summary>Commits keyboard and assistive waveform seeks through the shared transport path.</summary>
+    /// <param name="sender">The playback waveform.</param>
+    /// <param name="e">Seek request event.</param>
+    private async void PositionSlider_OnSeekRequested(object? sender, EventArgs e)
+    {
+        if (_player?.CanSeek != true)
+        {
+            RefreshTransport();
+            return;
+        }
+        _isSeekingWithSlider = true;
+        await CommitPositionSliderSeekAsync(null);
     }
 
     private void PositionSlider_OnValueChanged(object? sender, EventArgs e)

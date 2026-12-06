@@ -1404,6 +1404,16 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   empty-state and first-run setup behavior.
 - Keep Tracks search beside its filters when the localized controls leave room
   for a readable search field. Let the field wrap on narrower windows.
+- Anchor the Tracks filter to its trigger and retain the focused option when
+  counts refresh after a selection.
+- Open the Tracks filter before loading counts. Closing the popup or leaving its
+  view cancels pending requests and revokes their right to update the popup.
+- Keep keyboard and screen-reader access to the playback timeline on the same
+  guarded seek path used by pointer input.
+- Fit the Infinite Mix editor to the scaled work area so its pinned actions
+  remain reachable while the settings body scrolls.
+- Queue Dashboard album cover decoding off the dispatcher and reject results
+  when the row's artwork has been replaced.
 - Non-Dashboard hero and intro surfaces use the normal card background and the
   shared cyan-violet highlight gradient as their persistent border. They use a
   consistent 14-px radius on all four corners. The artwork-backed Dashboard

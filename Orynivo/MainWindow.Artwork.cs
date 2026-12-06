@@ -142,11 +142,8 @@ public partial class MainWindow : Window
     {
         if (string.IsNullOrWhiteSpace(row.ArtworkPath))
             row.Artwork = null;
-        else if (IsHttpUrl(row.ArtworkPath) && row.Artwork is null && !row.ArtworkLoadQueued && !row.ArtworkLoadCompleted)
-        {
-            row.ArtworkLoadQueued = true;
-            _ = LoadArtworkAsync(row, row.ArtworkPath);
-        }
+        else if (IsHttpUrl(row.ArtworkPath))
+            QueueArtworkHydration(row);
         else if (row.Artwork is null)
             row.Artwork = CreateArtworkImage(row.ArtworkPath, 320);
 
@@ -347,7 +344,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void QueueArtworkHydration(ContentRow row)
+    private static void QueueArtworkHydration(ContentRow row)
     {
         if (row.Artwork is not null || row.ArtworkLoadQueued || row.ArtworkLoadCompleted)
             return;
@@ -361,39 +358,64 @@ public partial class MainWindow : Window
         }
 
         row.ArtworkLoadQueued = true;
-        _ = LoadArtworkAsync(row, path);
+        var version = ++row.ArtworkLoadVersion;
+        _ = LoadArtworkAsync(row, path, version);
     }
 
-    private static async Task LoadArtworkAsync(ContentRow row, string path)
+    private static async Task LoadArtworkAsync(ContentRow row, string path, long version)
     {
         IImage? image = null;
         try
         {
-            if (IsHttpUrl(path))
-            {
-                image = await LoadRemoteArtworkImageAsync(path, 320);
-            }
-            else
-            {
-                image = await Task.Run(() => CreateArtworkImage(path, 320));
-            }
+            image = await DecodeQueuedArtworkAsync(path, 320).ConfigureAwait(false);
         }
         catch
         {
             image = null;
         }
 
-        await Dispatcher.UIThread.InvokeAsync(() =>
+        try
         {
-            row.ArtworkLoadQueued = false;
-            row.ArtworkLoadCompleted = image is not null || !IsHttpUrl(path);
-            if (string.Equals(row.ArtworkPath, path, StringComparison.OrdinalIgnoreCase))
-                row.Artwork = image;
-        }, DispatcherPriority.Background);
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (row.ArtworkLoadVersion != version ||
+                    !string.Equals(row.ArtworkPath, path, StringComparison.Ordinal))
+                    return;
+
+                var accepted = image;
+                image = null;
+                row.Artwork = accepted;
+                row.ArtworkLoadCompleted = accepted is not null || !IsHttpUrl(path);
+            }, DispatcherPriority.Background);
+        }
+        catch
+        {
+            // Dispatch shutdown cannot publish a decoded image.
+        }
+        finally
+        {
+            (image as IDisposable)?.Dispose();
+        }
     }
 
-    /// <summary>Bounds local thumbnail I/O and decoding across realized rows.</summary>
-    private static readonly SemaphoreSlim ThumbnailLoadSlots = new(4);
+    /// <summary>Bounds local artwork I/O and decoding across queued cards and thumbnails.</summary>
+    private static readonly SemaphoreSlim LocalArtworkDecodeSlots = new(4);
+
+    private static async Task<IImage?> DecodeQueuedArtworkAsync(string path, int width)
+    {
+        if (IsHttpUrl(path))
+            return await Task.Run(() => LoadRemoteArtworkImageAsync(path, width)).ConfigureAwait(false);
+
+        await LocalArtworkDecodeSlots.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            return await Task.Run(() => CreateArtworkImage(path, width)).ConfigureAwait(false);
+        }
+        finally
+        {
+            LocalArtworkDecodeSlots.Release();
+        }
+    }
 
     /// <summary>Queues one background thumbnail load for the current row generation.</summary>
     /// <param name="row">The row whose thumbnail should be hydrated.</param>
@@ -424,21 +446,7 @@ public partial class MainWindow : Window
         IImage? image = null;
         try
         {
-            image = await Task.Run(async () =>
-            {
-                if (IsHttpUrl(path))
-                    return await LoadRemoteArtworkImageAsync(path, 96).ConfigureAwait(false);
-
-                await ThumbnailLoadSlots.WaitAsync().ConfigureAwait(false);
-                try
-                {
-                    return CreateArtworkImage(path, 96);
-                }
-                finally
-                {
-                    ThumbnailLoadSlots.Release();
-                }
-            }).ConfigureAwait(false);
+            image = await DecodeQueuedArtworkAsync(path, 96).ConfigureAwait(false);
         }
         catch
         {
