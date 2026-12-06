@@ -1053,7 +1053,8 @@ FFmpeg.
   search term, filter options and counts are recalculated from that result set
 - Podcast category and language filters can be used without entering a title
 - Lucene.NET full-text search with partial-word and German umlaut variants
-- Favorites for tracks, albums, and artists
+- Favorites for tracks, albums, and artists. The **Tracks** favorite button
+  describes its current action to screen readers and in a tooltip.
 - Regular playlists and live smart playlists with metadata, library-age,
   playback-history, similarity, ordering, and result-limit criteria. A track's
   context menu offers **Save as smart playlist: similar tracks**, which keeps

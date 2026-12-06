@@ -2771,6 +2771,13 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   sizes. Immersive detail titles (album, artist, podcast headers) use
   `FontSizeDisplay`; tables use `FontSizeCaption`/`FontSizeBody`; small meta
   text uses `FontSizeMeta` with a muted foreground.
+- `ThemeManager.cs` uses the same contrast-checked text color for muted labels
+  and input placeholders within each theme. The startup resources in `App.axaml`
+  match the dark values.
+- `MainWindow.Startup.cs` fits normal window bounds to the screen working area.
+  Convert physical pixels to logical units using the screen scale and reserve
+  space for native decorations. The 800 by 600 logical minimum may shrink where
+  the screen cannot accommodate it.
 - The main window uses a modern sidebar, content area, and full-width transport
   bar
 - The full Orynivo logo appears directly, without a surrounding logo surface, in
@@ -3326,6 +3333,10 @@ responsiveness, not a measured portable first-frame deadline.
 - Album images are converted to `ImageSource` only when visible elements load
 - `ContentRow` implements `INotifyPropertyChanged` so asynchronously loaded
   artwork appears immediately
+- Local table thumbnails are loaded in the background as rows come into view.
+  Publish on the dispatcher only while the original thumbnail request owns the
+  row. Favorite table buttons use localized action names and tooltips that
+  follow the current favorite state.
 - **Now Playing**: shows a 96 px thumbnail and track favorite button; the button
   is disabled when the current file has no database track
 - `VirtualizingWrapPanel.cs` is an Avalonia `Panel` subclass that lays out
@@ -3400,26 +3411,28 @@ responsiveness, not a measured portable first-frame deadline.
   input while scrolling.
 - **Search**: delayed Lucene search returns separate themed Track, Album, and
   Artist sections, supports partial words and German normalization variants, and
-  sorts by score then display name. The search field shares the wrapping filter
-  row. A restricted scope appears beside the field and above results. Selecting
-  a single Orynivo Server in the source filter shows its display name. Results
-  and retries use the captured source selection, including when there are no
-  matches or a source fails. Search preserves the original query across
-  drill-down Back navigation. Global and server-scoped searches share one
-  window-owned cancellation/version lifecycle. Text changes cancel immediately
-  before the debounce delay; navigation, Settings, imports, window close, and
-  catalog/profile changes abandon pending work. Capture source settings,
-  favorites, and facet selections before loading. Local Lucene/SQLite work runs
-  off the dispatcher while `LibrarySourceBatchLoader` admits at most three
-  independent servers, with a separate source budget after admission. Full
-  search uses strict HTTP/payload handling and retains per-source outcomes. Bind
-  only the current version/generation; register remote playback rows after that
-  guard on the dispatcher. Partial/failed searches show localized unavailable
-  source display names and **Try again**; empty categories never claim
-  definitive no-match results when a source failed. Retry keeps usable rows and
-  restores selection by category/source/ID plus outer scroll offset, with a
-  deferred navigation guard. A selection requesting no sources completes empty
-  without entering the source-backed catalog cache.
+  sorts by score then display name. Tracks search uses the remaining width
+  beside the visible filter controls, up to 352 logical pixels. It wraps to a
+  separate row when fewer than 256 logical pixels remain. A restricted scope
+  appears beside the field and above results. Selecting a single Orynivo Server
+  in the source filter shows its display name. Results and retries use the
+  captured source selection, including when there are no matches or a source
+  fails. Search preserves the original query across drill-down Back navigation.
+  Global and server-scoped searches share one window-owned cancellation/version
+  lifecycle. Text changes cancel immediately before the debounce delay;
+  navigation, Settings, imports, window close, and catalog/profile changes
+  abandon pending work. Capture source settings, favorites, and facet selections
+  before loading. Local Lucene/SQLite work runs off the dispatcher while
+  `LibrarySourceBatchLoader` admits at most three independent servers, with a
+  separate source budget after admission. Full search uses strict HTTP/payload
+  handling and retains per-source outcomes. Bind only the current
+  version/generation; register remote playback rows after that guard on the
+  dispatcher. Partial/failed searches show localized unavailable source display
+  names and **Try again**; empty categories never claim definitive no-match
+  results when a source failed. Retry keeps usable rows and restores selection
+  by category/source/ID plus outer scroll offset, with a deferred navigation
+  guard. A selection requesting no sources completes empty without entering the
+  source-backed catalog cache.
 - **Folder structure**: configured library roots start expanded; child folders
   load lazily; double-clicking a track queues its direct folder sorted by disc,
   track number, and file name

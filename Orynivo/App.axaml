@@ -41,7 +41,7 @@
             <SolidColorBrush x:Key="AppNavSelectedTextBrush"     Color="#FFFFFF"/>
             <SolidColorBrush x:Key="AppPrimaryTextBrush"         Color="#F4F7FA"/>
             <SolidColorBrush x:Key="AppSecondaryTextBrush"       Color="#AAB4C3"/>
-            <SolidColorBrush x:Key="AppMutedTextBrush"           Color="#6F7B8B"/>
+            <SolidColorBrush x:Key="AppMutedTextBrush"           Color="#A3AFBF"/>
             <SolidColorBrush x:Key="AppGridLineBrush"            Color="#203247"/>
             <SolidColorBrush x:Key="AppColumnHeaderBrush"        Color="#101F2F"/>
             <SolidColorBrush x:Key="AppTransportBrush"           Color="#08131F"/>
@@ -77,9 +77,10 @@
             <SolidColorBrush x:Key="TextControlBorderBrush"      Color="#344150"/>
             <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#465568"/>
             <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#20D9E8"/>
-            <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#6F7B8B"/>
-            <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#6F7B8B"/>
-            <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#6F7B8B"/>
+            <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
+            <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#A3AFBF"/>
+            <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#A3AFBF"/>
+            <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#A3AFBF"/>
             <SolidColorBrush x:Key="AppDsdSupportedBrush"        Color="#F7F7FF"/>
             <SolidColorBrush x:Key="AppDsdUnsupportedBrush"      Color="#5B5D79"/>
             <SolidColorBrush x:Key="TreeViewItemForeground" Color="#A0A0C8"/>

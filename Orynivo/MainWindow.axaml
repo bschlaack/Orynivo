@@ -760,6 +760,14 @@
     </Window.Resources>
 
     <Window.Styles>
+        <Style Selector="Button.trackFavoriteAction">
+            <Setter Property="AutomationProperties.Name" Value="{DynamicResource L_BulkFavorite}"/>
+            <Setter Property="ToolTip.Tip" Value="{DynamicResource L_BulkFavorite}"/>
+        </Style>
+        <Style Selector="Button.trackFavoriteAction.isFavorite">
+            <Setter Property="AutomationProperties.Name" Value="{DynamicResource L_BulkUnfavorite}"/>
+            <Setter Property="ToolTip.Tip" Value="{DynamicResource L_BulkUnfavorite}"/>
+        </Style>
         <!-- Implicit DataGrid styles -->
         <Style Selector="DataGrid">
             <Setter Property="Background" Value="{DynamicResource AppContentBrush}"/>
@@ -1425,7 +1433,7 @@
                                 Click="SaveSmartPlaylistButton_OnClick">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="⚡" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{DynamicResource L_SaveSmartPlaylist}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="SaveSmartPlaylistLabel" Text="{DynamicResource L_SaveSmartPlaylist}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                         <Button x:Name="RestoreQueueButton"

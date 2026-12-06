@@ -150,15 +150,7 @@ public partial class MainWindow : Window
         else if (row.Artwork is null)
             row.Artwork = CreateArtworkImage(row.ArtworkPath, 320);
 
-        if (string.IsNullOrWhiteSpace(row.ThumbnailPath))
-            row.Thumbnail = null;
-        else if (IsHttpUrl(row.ThumbnailPath) && row.Thumbnail is null && !row.ThumbnailLoadQueued && !row.ThumbnailLoadCompleted)
-        {
-            row.ThumbnailLoadQueued = true;
-            _ = LoadRemoteThumbnailAsync(row, row.ThumbnailPath);
-        }
-        else if (row.Thumbnail is null)
-            row.Thumbnail = CreateArtworkImage(row.ThumbnailPath, 96);
+        EnsureThumbnailHydrated(row);
     }
 
     private void QueueHydrateVisibleArtworkRows(ListBox listBox)
@@ -400,40 +392,78 @@ public partial class MainWindow : Window
         }, DispatcherPriority.Background);
     }
 
+    /// <summary>Bounds local thumbnail I/O and decoding across realized rows.</summary>
+    private static readonly SemaphoreSlim ThumbnailLoadSlots = new(4);
+
+    /// <summary>Queues one background thumbnail load for the current row generation.</summary>
+    /// <param name="row">The row whose thumbnail should be hydrated.</param>
     private static void EnsureThumbnailHydrated(ContentRow row)
     {
-        if (string.IsNullOrWhiteSpace(row.ThumbnailPath))
-            row.Thumbnail = null;
-        else if (IsHttpUrl(row.ThumbnailPath) &&
-                 row.Thumbnail is null &&
-                 !row.ThumbnailLoadQueued &&
-                 !row.ThumbnailLoadCompleted)
+        var path = row.ThumbnailPath;
+        if (string.IsNullOrWhiteSpace(path))
         {
-            row.ThumbnailLoadQueued = true;
-            _ = LoadRemoteThumbnailAsync(row, row.ThumbnailPath);
+            row.Thumbnail = null;
+            return;
         }
-        else if (row.Thumbnail is null)
-            row.Thumbnail = CreateArtworkImage(row.ThumbnailPath, 96);
+
+        if (row.Thumbnail is not null || row.ThumbnailLoadQueued || row.ThumbnailLoadCompleted)
+            return;
+
+        row.ThumbnailLoadQueued = true;
+        var version = ++row.ThumbnailLoadVersion;
+        _ = LoadThumbnailAsync(row, path, version);
     }
 
-    private static async Task LoadRemoteThumbnailAsync(ContentRow row, string url)
+    /// <summary>Loads a thumbnail off the dispatcher and publishes only to its owning row generation.</summary>
+    /// <param name="row">The row that admitted this request.</param>
+    /// <param name="path">The original local file path or remote URL.</param>
+    /// <param name="version">The generation owning publication and loading-state cleanup.</param>
+    /// <returns>A task completing after publication or rejected-image disposal.</returns>
+    private static async Task LoadThumbnailAsync(ContentRow row, string path, long version)
     {
         IImage? image = null;
         try
         {
-            image = await LoadRemoteArtworkImageAsync(url, 96);
+            image = await Task.Run(async () =>
+            {
+                if (IsHttpUrl(path))
+                    return await LoadRemoteArtworkImageAsync(path, 96).ConfigureAwait(false);
+
+                await ThumbnailLoadSlots.WaitAsync().ConfigureAwait(false);
+                try
+                {
+                    return CreateArtworkImage(path, 96);
+                }
+                finally
+                {
+                    ThumbnailLoadSlots.Release();
+                }
+            }).ConfigureAwait(false);
         }
         catch
         {
-            image = null;
+            // A failed decode leaves no image and can be retried on later realization.
         }
-
-        await Dispatcher.UIThread.InvokeAsync(() =>
+        try
         {
-            row.ThumbnailLoadQueued = false;
-            row.ThumbnailLoadCompleted = image is not null || !IsHttpUrl(url);
-            if (string.Equals(row.ThumbnailPath, url, StringComparison.OrdinalIgnoreCase))
-                row.Thumbnail = image;
-        }, DispatcherPriority.Background);
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (row.ThumbnailLoadVersion != version ||
+                    !string.Equals(row.ThumbnailPath, path, StringComparison.Ordinal))
+                    return;
+
+                var accepted = image;
+                image = null;
+                row.Thumbnail = accepted;
+            }, DispatcherPriority.Background);
+        }
+        catch
+        {
+            // Dispatch shutdown cannot publish a result; the decoded image still belongs here.
+        }
+        finally
+        {
+            (image as IDisposable)?.Dispose();
+        }
     }
 }

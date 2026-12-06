@@ -288,7 +288,23 @@ internal sealed class ContentRow : INotifyPropertyChanged
     public string? ArtworkPath { get; set; }
 
     /// <summary>Gets or sets the cached thumbnail artwork file path.</summary>
-    public string? ThumbnailPath { get; set; }
+    public string? ThumbnailPath
+    {
+        get => _thumbnailPath;
+        set
+        {
+            if (string.Equals(_thumbnailPath, value, StringComparison.Ordinal))
+                return;
+
+            _thumbnailPath = value;
+            Thumbnail = null;
+        }
+    }
+
+    private string? _thumbnailPath;
+
+    /// <summary>Gets or sets the ownership generation for asynchronous thumbnail loads.</summary>
+    internal long ThumbnailLoadVersion { get; set; }
 
     /// <summary>Gets or sets the cached artist biography.</summary>
     public string? Biography { get; set; }
@@ -374,11 +390,18 @@ internal sealed class ContentRow : INotifyPropertyChanged
         set => SetField(ref _artwork, value);
     }
 
-    /// <summary>Gets or sets the loaded artwork thumbnail.</summary>
+    /// <summary>Gets or replaces the loaded thumbnail, invalidating pending thumbnail work.</summary>
     public IImage? Thumbnail
     {
         get => _thumbnail;
-        set => SetField(ref _thumbnail, value);
+        set
+        {
+            // In-place replacement also invalidates a pending load of the same path.
+            ThumbnailLoadVersion++;
+            ThumbnailLoadQueued = false;
+            ThumbnailLoadCompleted = value is not null;
+            SetField(ref _thumbnail, value);
+        }
     }
 
     private bool _isFavorite;

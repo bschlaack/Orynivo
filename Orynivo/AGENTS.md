@@ -39,6 +39,14 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
 
 ## Client Invariants
 
+- Keep main window placement within the monitor's working area in physical
+  pixels, including native decorations. Lower the logical minimum when the
+  scaled working area requires it. Preserve normal dragging between monitors.
+- Keep the shared muted text and input placeholders readable in both themes.
+  Bind table favorite action names to the row state and current language.
+- Load local table thumbnails off the UI thread, deduplicate pending work per
+  row, and accept a result only for the current thumbnail request.
+
 - Shuffle changes must refresh prepared gapless output through the existing
   coordinator, preserving position, pause and start ownership. Automatic queue
   advancement must include forward shuffle history after Previous.
@@ -1394,6 +1402,8 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
 - Keep library rows and artwork directly below the header in Albums and Tracks.
   Attach their localized guidance to the related header controls and preserve
   empty-state and first-run setup behavior.
+- Keep Tracks search beside its filters when the localized controls leave room
+  for a readable search field. Let the field wrap on narrower windows.
 - Non-Dashboard hero and intro surfaces use the normal card background and the
   shared cyan-violet highlight gradient as their persistent border. They use a
   consistent 14-px radius on all four corners. The artwork-backed Dashboard

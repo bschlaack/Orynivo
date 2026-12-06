@@ -44,6 +44,8 @@ namespace Orynivo;
 /// </summary>
 public partial class MainWindow : Window
 {
+    /// <summary>Creates a favorite column with a localized action name that follows each row state.</summary>
+    /// <returns>The favorite action column.</returns>
     private DataGridColumn CreateFavoriteColumn() =>
         new DataGridTemplateColumn
         {
@@ -71,6 +73,8 @@ public partial class MainWindow : Window
                     FontSize = 17
                 };
                 button.Bind(Button.ContentProperty, new Binding(nameof(ContentRow.FavoriteGlyph)));
+                button.Classes.Add("trackFavoriteAction");
+                button.BindClass("isFavorite", new Binding(nameof(ContentRow.IsFavorite)), button);
                 button.Bind(Button.TagProperty, new Binding("."));
                 button.Click += FavoriteButton_OnClick;
                 return button;

@@ -10,6 +10,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Keep **Search** beside the **Tracks** filters at intermediate window widths
+  and give it a separate row when the available space is too narrow.
+- Improve secondary text and search placeholder contrast in light and dark
+  themes.
+- Give **Tracks** favorite buttons localized, state-aware screen-reader names
+  and tooltips.
+- Decode local table thumbnails in the background when their rows come into
+  view.
+- Keep the main window within the available display area at high scaling.
 - Condense the sidebar and playback controls in short windows.
 - Wrap long track titles in **Tracks** and show artist and album beneath track
   titles in search results.

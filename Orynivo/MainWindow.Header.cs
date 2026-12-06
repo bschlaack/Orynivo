@@ -10,7 +10,7 @@ namespace Orynivo;
 /// <summary>Responsive title and search layout for the desktop shell.</summary>
 public partial class MainWindow
 {
-    /// <summary>Observes the shell and Dashboard visibility for compact header layout.</summary>
+    /// <summary>Observes the shell and toolbar labels for responsive header layout.</summary>
     private void InitializeCompactDashboardHeader()
     {
         SizeChanged += (_, _) => UpdateCompactDashboardHeader();
@@ -20,12 +20,13 @@ public partial class MainWindow
             {
                 DashboardScrollViewer, ContentTitleTextBlock, ContentCountTextBlock,
                 InfiniteMixStatusTextBlock, LibraryRefreshButton, SearchScopeTextBlock,
-                BackButton
+                BackButton, SaveSmartPlaylistLabel
             });
         foreach (var control in observedControls)
             control.PropertyChanged += (_, args) =>
         {
             if (args.Property == IsVisibleProperty || args.Property == TextBlock.TextProperty ||
+                args.Property == ContentControl.ContentProperty ||
                 args.Property == TextBlock.FontSizeProperty ||
                 args.Property == TextBlock.FontFamilyProperty ||
                 args.Property == TextBlock.FontWeightProperty)
@@ -34,7 +35,7 @@ public partial class MainWindow
         UpdateCompactDashboardHeader();
     }
 
-    /// <summary>Shares the Dashboard title row with search when a short, narrow window has room.</summary>
+    /// <summary>Adapts the search field to the available space in Dashboard and Tracks headers.</summary>
     private void UpdateCompactDashboardHeader()
     {
         var availableWidth = Math.Max(0, ContentHeaderBorder.Bounds.Width - 56);
@@ -66,10 +67,35 @@ public partial class MainWindow
         ContentHeaderControls.Margin = compact ? default : new Thickness(0, 12, 0, 0);
         SearchTextBox.Width = compact
             ? Math.Min(352, availableWidth - titleWidth - 16)
-            : 352;
+            : TrackFilterButton.IsVisible && SearchTextBox.IsVisible
+                ? MeasureTracksSearchWidth(availableWidth)
+                : 352;
         SearchTextBox.Margin = compact ? default : new Thickness(0, 0, 8, 8);
         ContentTitleTextBlock.VerticalAlignment = compact
             ? VerticalAlignment.Center
             : VerticalAlignment.Top;
+    }
+
+    /// <summary>Fits search beside the Tracks controls while preserving a usable field width.</summary>
+    /// <param name="availableWidth">The logical width inside the header padding.</param>
+    /// <returns>The search field width, excluding its margin.</returns>
+    private double MeasureTracksSearchWidth(double availableWidth)
+    {
+        const double preferredWidth = 352;
+        const double minimumInlineWidth = 256;
+        const double searchMargin = 8;
+        var controlsWidth = 0d;
+        foreach (var control in ContentHeaderControls.Children.TakeWhile(control =>
+                     !ReferenceEquals(control, SearchTextBox)).Where(control => control.IsVisible))
+        {
+            control.Measure(Size.Infinity);
+            controlsWidth += control.DesiredSize.Width;
+        }
+
+        var inlineWidth = Math.Floor(availableWidth - controlsWidth - searchMargin);
+        var searchWidth = inlineWidth >= minimumInlineWidth
+            ? inlineWidth
+            : Math.Max(0, availableWidth - searchMargin);
+        return Math.Min(preferredWidth, searchWidth);
     }
 }
