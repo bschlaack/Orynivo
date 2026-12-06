@@ -1362,7 +1362,7 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   queries the local index plus every configured Orynivo Server, returning only
   credential-free `local`/`server:<id>` identities. Clear selection immediately
   on input changes and allow only the current search to publish results or
-  errors.
+  errors. Wrap result labels and confirm the selected result with Enter.
 
 - The smart-playlist editor (`SmartPlaylistDialog`) must show every stored
   criterion and must never drop a criterion it cannot rebuild from its own input
@@ -1608,7 +1608,9 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   Recently Played cards expose a named Play button with a visible keyboard focus
   state. Enter and Space use the same in-place replay path as pointer
   activation. Interactive favorite buttons expose a checked state and a
-  localized action name with the track title. Refresh the action name on toggle.
+  localized action name with the track title. Refresh the action name on toggle
+  and keep keyboard focus visible. Disable the toggle when a track has no
+  writable favorite target.
 - Dashboard builds write one sanitized phase summary to the bounded rolling
   `logs/dashboard-performance.log`. Keep this persistence off the UI thread and
   never add media names, paths, server URLs, API keys, or other credentials to

@@ -975,20 +975,12 @@ public partial class MainWindow : Window
         var favoriteButton = new ToggleButton
         {
             IsChecked = initiallyFavorite,
-            Content = initiallyFavorite ? "❤" : "♡",
             Width = 28,
             Height = 24,
-            MinWidth = 0,
-            MinHeight = 0,
-            Padding = new Thickness(0),
             HorizontalAlignment = HorizontalAlignment.Left,
-            Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Foreground = FindResource<IBrush>("AppFavoriteBrush"),
-            FontFamily = new FontFamily("Segoe UI Symbol"),
-            FontSize = ResolveFontSize("FontSizeBodyStrong"),
+            Theme = FindResource<ControlTheme>("DashboardFavoriteButtonTheme"),
             Cursor = new Cursor(StandardCursorType.Hand),
-            IsEnabled = !isPlex
+            IsEnabled = !isPlex && (isRemote || entry.TrackId.HasValue)
         };
         favoriteButton.Classes.Add("trackFavoriteAction");
         void UpdateFavoriteName()
@@ -1007,7 +999,6 @@ public partial class MainWindow : Window
         {
             e.Handled = true;
             var isFavorite = favoriteButton.IsChecked == true;
-            favoriteButton.Content = isFavorite ? "❤" : "♡";
             UpdateFavoriteName();
             if (isRemote)
             {

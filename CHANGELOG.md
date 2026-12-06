@@ -10,6 +10,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Make **Save** distinct in the smart-playlist editor and align its checkbox
+  colors with the active theme.
+- Improve reference track picker contrast, wrap long results, and confirm the
+  selected track with Enter.
+- Show a clear keyboard focus indicator on Dashboard **Recently Played**
+  favorite controls and disable actions for unavailable tracks.
+
 - Keep **Save** and **Cancel** visible in the smart-playlist editor at high
   display scaling.
 - Clear stale results and selections as soon as the reference track query

@@ -420,6 +420,43 @@
             </Style>
         </ControlTheme>
 
+        <ControlTheme x:Key="DashboardFavoriteButtonTheme" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{DynamicResource AppFavoriteBrush}"/>
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="FavoriteFrame"
+                            Background="Transparent"
+                            BorderBrush="Transparent"
+                            BorderThickness="1"
+                            CornerRadius="6">
+                        <Path x:Name="FavoriteHeart"
+                              Data="M 8,14 C 6,12 1,9 1,5.5 C 1,2.2 5.2,0.8 8,4 C 10.8,0.8 15,2.2 15,5.5 C 15,9 10,12 8,14 Z"
+                              Width="16" Height="16" Stretch="Uniform"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:checked /template/ Path#FavoriteHeart">
+                <Setter Property="Fill" Value="{DynamicResource AppFavoriteBrush}"/>
+            </Style>
+            <Style Selector="^:pointerover /template/ Border#FavoriteFrame">
+                <Setter Property="Background" Value="{DynamicResource AppSurfaceHoverBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ Border#FavoriteFrame">
+                <Setter Property="Background" Value="{DynamicResource AppSurfaceSelectedBrush}"/>
+            </Style>
+            <Style Selector="^:focus-visible /template/ Border#FavoriteFrame">
+                <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource AppAccentSoftBrush}"/>
+            </Style>
+            <Style Selector="^:disabled /template/ Border#FavoriteFrame">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Opacity" Value="0.5"/>
+            </Style>
+        </ControlTheme>
+
         <!-- Header filter button -->
         <ControlTheme x:Key="HeaderFilterButtonTheme" TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource AppButtonBrush}"/>

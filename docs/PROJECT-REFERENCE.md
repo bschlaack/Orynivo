@@ -1767,7 +1767,8 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   and keeps **Save** and **Cancel** visible while the criteria scroll.
   `ReferenceTrackPickerDialog` immediately invalidates the previous selection
   and search on query changes. Only the current search can publish results or
-  errors. An optional `CountResolver`
+  errors. Track labels wrap in the results list, where Enter confirms the
+  selection. An optional `CountResolver`
   (`Func<SmartPlaylistCriteria, CancellationToken, Task<int?>>`) drives a
   debounced live preview ("N tracks match") that re-evaluates on every criteria
   change. The preview resolves the criteria exactly how the playlist opens: a
@@ -3189,16 +3190,16 @@ responsiveness, not a measured portable first-frame deadline.
      `InitialsAvatar`, a Play control on playable cards, favorite heart, and an
      `L`, `OS`, or `P` source badge. Local and remote Orynivo hearts are
      toggleable with track-specific accessible action names that update on
-     toggling. Plex hearts are display-only because Plex favorites are not
-     persisted. A card is playable (`IsPlayableHistoryEntry`) when the entry is
-     a music track (media type `track`, not radio/podcast) that is either a
-     locally available file or a playable stream URL (remote server / Plex),
-     independent of the history track id or artist tag. Clicking the card
-     outside its link/favorite buttons plays it **in place** through
-     `PlayHistoryEntryInPlaceAsync` (replaces the queue with just that track and
-     starts playback) without leaving the dashboard. The Play control has a
-     track-specific automation name, a visible focus state, and standard Tab,
-     Enter, and Space behavior.
+     toggling and visible keyboard focus. Hearts are display-only for Plex and
+     for local history entries without a track ID. A card is playable
+     (`IsPlayableHistoryEntry`) when the entry is a music track (media type
+     `track`, not radio/podcast) that is either a locally available file or a
+     playable stream URL (remote server / Plex), independent of the history
+     track id or artist tag. Clicking the card outside its link/favorite buttons
+     plays it **in place** through `PlayHistoryEntryInPlaceAsync` (replaces the
+     queue with just that track and starts playback) without leaving the
+     dashboard. The Play control has a track-specific automation name, a visible
+     focus state, and standard Tab, Enter, and Space behavior.
   2. **Recently added albums**: horizontal artwork carousel of up to 20 albums,
      merging the local library with every configured remote Orynivo Server
      (`LoadRecentAlbumsAsync`, sorted by each album's last-added timestamp).

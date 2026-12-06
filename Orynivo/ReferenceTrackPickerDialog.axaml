@@ -15,17 +15,20 @@
             <Setter Property="Foreground" Value="{DynamicResource AppButtonTextBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AppButtonBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="14,6"/>
+            <Setter Property="FontSize" Value="{DynamicResource FontSizeBody}"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="HorizontalContentAlignment" Value="Center"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
             <Setter Property="Template">
                 <ControlTemplate>
                     <Border x:Name="ButtonBorder"
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="5">
-                        <ContentPresenter Content="{TemplateBinding Content}"
+                            Padding="{TemplateBinding Padding}"
+                            CornerRadius="6">
+                        <ContentPresenter x:Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
                                           HorizontalAlignment="Center"
                                           VerticalAlignment="Center"
                                           TextBlock.Foreground="{TemplateBinding Foreground}"/>
@@ -38,18 +41,28 @@
             <Style Selector="^:pressed /template/ Border#ButtonBorder">
                 <Setter Property="Background" Value="{DynamicResource AppButtonPressedBrush}"/>
             </Style>
+            <Style Selector="^:focus-visible /template/ Border#ButtonBorder">
+                <Setter Property="BorderBrush" Value="{DynamicResource AppPrimaryTextBrush}"/>
+            </Style>
         </ControlTheme>
         <ControlTheme x:Key="PickerPrimaryButtonTheme"
                       TargetType="Button"
                       BasedOn="{StaticResource PickerButtonTheme}">
             <Setter Property="Background" Value="{DynamicResource AppTransportPlayBrush}"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
             <Style Selector="^:pointerover /template/ Border#ButtonBorder">
                 <Setter Property="Background" Value="{DynamicResource AppTransportPlayHoverBrush}"/>
             </Style>
             <Style Selector="^:pressed /template/ Border#ButtonBorder">
                 <Setter Property="Background" Value="{DynamicResource AppTransportPlayBrush}"/>
+            </Style>
+            <Style Selector="^:disabled /template/ Border#ButtonBorder">
+                <Setter Property="Background" Value="{DynamicResource AppButtonBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AppButtonBorderBrush}"/>
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
             </Style>
         </ControlTheme>
     </Window.Resources>
@@ -57,8 +70,9 @@
     <Grid Margin="24,20,24,24" RowDefinitions="Auto,Auto,*,Auto">
         <TextBlock Grid.Row="0"
                    Text="{DynamicResource L_ReferenceTrackSearchLabel}"
-                   FontSize="{DynamicResource FontSizeCaption}"
-                   Foreground="{DynamicResource AppMutedTextBrush}"
+                   FontSize="{DynamicResource FontSizeBody}"
+                   FontWeight="SemiBold"
+                   TextWrapping="Wrap"
                    Margin="0,0,0,6"/>
 
         <TextBox x:Name="SearchTextBox"
@@ -71,33 +85,49 @@
                  Foreground="{DynamicResource AppPrimaryTextBrush}"
                  BorderBrush="{DynamicResource AppInputBorderBrush}"
                  PlaceholderText="{DynamicResource L_ReferenceTrackSearchWatermark}"
-                 Margin="0,0,0,10"/>
+                 AutomationProperties.Name="{DynamicResource L_ReferenceTrackSearchLabel}"
+                 Margin="0,0,0,12"/>
 
         <Grid Grid.Row="2">
             <ListBox x:Name="ResultsListBox"
                      Background="{DynamicResource AppContentBrush}"
                      BorderBrush="{DynamicResource AppInputBorderBrush}"
                      BorderThickness="1"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      DoubleTapped="ResultsListBox_OnDoubleTapped"
-                     SelectionChanged="ResultsListBox_OnSelectionChanged"/>
+                     KeyDown="ResultsListBox_OnKeyDown"
+                     SelectionChanged="ResultsListBox_OnSelectionChanged">
+                <ListBox.Styles>
+                    <Style Selector="ListBoxItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    </Style>
+                </ListBox.Styles>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{ReflectionBinding Label}" TextWrapping="Wrap"/>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
             <TextBlock x:Name="StatusTextBlock"
                        IsVisible="False"
+                       IsHitTestVisible="False"
+                       AutomationProperties.LiveSetting="Polite"
                        Margin="12"
                        TextWrapping="Wrap"
                        VerticalAlignment="Top"
-                       FontSize="{DynamicResource FontSizeCaption}"
+                       FontSize="{DynamicResource FontSizeBody}"
                        Foreground="{DynamicResource AppMutedTextBrush}"/>
         </Grid>
 
-        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right"
+                    Spacing="8" Margin="0,16,0,0">
             <Button Content="{DynamicResource L_Cancel}"
-                    Width="96" Height="34"
-                    Margin="0,0,8,0"
+                    MinWidth="96" MinHeight="34"
                     Theme="{StaticResource PickerButtonTheme}"
                     Click="CancelButton_OnClick"/>
             <Button x:Name="UseButton"
                     Content="{DynamicResource L_UseReferenceTrack}"
-                    MinWidth="140" Height="34"
+                    MinWidth="140" MinHeight="34"
                     IsEnabled="False"
                     Theme="{StaticResource PickerPrimaryButtonTheme}"
                     Click="UseButton_OnClick"/>
