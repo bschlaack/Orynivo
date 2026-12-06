@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -15,11 +16,21 @@ public partial class ReferenceTrackPickerDialog : Window
 {
     private DispatcherTimer? _searchTimer;
     private CancellationTokenSource? _searchCts;
+    private bool _closed;
 
     /// <summary>Initializes a runtime-loader instance.</summary>
     public ReferenceTrackPickerDialog()
     {
         InitializeComponent();
+        SearchTextBox.PropertyChanged += SearchTextBox_OnPropertyChanged;
+        Closed += (_, _) =>
+        {
+            _closed = true;
+            _searchTimer?.Stop();
+            var search = _searchCts;
+            _searchCts = null;
+            search?.Cancel();
+        };
         Opened += (_, _) =>
         {
             WindowChrome.ApplyTheme(this);
@@ -43,20 +54,46 @@ public partial class ReferenceTrackPickerDialog : Window
         public override string ToString() => Label;
     }
 
-    /// <summary>Gets or sets the search callback supplied by the caller.</summary>
+    /// <summary>
+    /// Gets or sets the search callback supplied by the caller. Its token is
+    /// cancelled when the query changes or the dialog closes.
+    /// </summary>
     public Func<string, CancellationToken, Task<IReadOnlyList<Candidate>>>? Search { get; set; }
 
     /// <summary>Gets the confirmed reference track, or <see langword="null"/> when the user cancelled.</summary>
     public Candidate? Selected { get; private set; }
 
-    private void SearchTextBox_OnTextChanged(object? sender, TextChangedEventArgs e)
+    private void SearchTextBox_OnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (Search is null)
+        if (e.Property != TextBox.TextProperty || _closed)
             return;
-        _searchTimer ??= CreateSearchTimer();
-        _searchTimer.Stop();
-        _searchTimer.Start();
+
+        _searchTimer?.Stop();
+        var previousSearch = _searchCts;
+        _searchCts = null;
+        ResultsListBox.SelectedItem = null;
+        ResultsListBox.ItemsSource = null;
+        UseButton.IsEnabled = false;
+
+        if (ReadQuery().Length < 2)
+        {
+            ShowStatus(LocalizationManager.Current.ReferenceTrackSearchHint);
+        }
+        else if (Search is not null)
+        {
+            ShowStatus(LocalizationManager.Current.ReferenceTrackSearching);
+            _searchTimer ??= CreateSearchTimer();
+            _searchTimer.Start();
+        }
+        else
+        {
+            StatusTextBlock.IsVisible = false;
+        }
+
+        previousSearch?.Cancel();
     }
+
+    private string ReadQuery() => SearchTextBox.Text?.Trim() ?? string.Empty;
 
     private DispatcherTimer CreateSearchTimer()
     {
@@ -71,26 +108,20 @@ public partial class ReferenceTrackPickerDialog : Window
 
     private async Task RunSearchAsync()
     {
-        if (Search is null)
+        var search = Search;
+        if (_closed || search is null)
             return;
 
-        var query = SearchTextBox.Text?.Trim() ?? string.Empty;
+        var query = ReadQuery();
         if (query.Length < 2)
-        {
-            ResultsListBox.ItemsSource = null;
-            ShowStatus(LocalizationManager.Current.ReferenceTrackSearchHint);
             return;
-        }
 
-        _searchCts?.Cancel();
-        _searchCts?.Dispose();
-        _searchCts = new CancellationTokenSource();
-        var token = _searchCts.Token;
-        ShowStatus(LocalizationManager.Current.ReferenceTrackSearching);
+        using var request = new CancellationTokenSource();
+        _searchCts = request;
         try
         {
-            var results = await Search(query, token);
-            if (token.IsCancellationRequested)
+            var results = await search(query, request.Token);
+            if (_searchCts != request)
                 return;
             ResultsListBox.ItemsSource = results;
             if (results.Count == 0)
@@ -103,8 +134,15 @@ public partial class ReferenceTrackPickerDialog : Window
         }
         catch
         {
+            if (_searchCts != request)
+                return;
             ResultsListBox.ItemsSource = null;
             ShowStatus(LocalizationManager.Current.ReferenceTrackNotFound);
+        }
+        finally
+        {
+            if (_searchCts == request)
+                _searchCts = null;
         }
     }
 

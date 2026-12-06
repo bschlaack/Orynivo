@@ -1763,7 +1763,11 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   genres, formats, bitrates, source keys, metadata ranges, library/play-history
   rules, ordering, and result limits
 - `Orynivo/SmartPlaylistDialog.*`: localized editor for the name and advanced
-  criteria of an existing smart playlist. An optional `CountResolver`
+  criteria of an existing smart playlist. The window fits the scaled work area
+  and keeps **Save** and **Cancel** visible while the criteria scroll.
+  `ReferenceTrackPickerDialog` immediately invalidates the previous selection
+  and search on query changes. Only the current search can publish results or
+  errors. An optional `CountResolver`
   (`Func<SmartPlaylistCriteria, CancellationToken, Task<int?>>`) drives a
   debounced live preview ("N tracks match") that re-evaluates on every criteria
   change. The preview resolves the criteria exactly how the playlist opens: a
@@ -3184,7 +3188,8 @@ responsiveness, not a measured portable first-frame deadline.
      artwork cards. Each shows a local/remote album thumbnail or
      `InitialsAvatar`, a Play control on playable cards, favorite heart, and an
      `L`, `OS`, or `P` source badge. Local and remote Orynivo hearts are
-     toggleable; Plex hearts are display-only because Plex favorites are not
+     toggleable with track-specific accessible action names that update on
+     toggling. Plex hearts are display-only because Plex favorites are not
      persisted. A card is playable (`IsPlayableHistoryEntry`) when the entry is
      a music track (media type `track`, not radio/podcast) that is either a
      locally available file or a playable stream URL (remote server / Plex),

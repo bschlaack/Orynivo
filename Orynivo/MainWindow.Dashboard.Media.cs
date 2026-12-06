@@ -762,6 +762,7 @@ public partial class MainWindow : Window
     /// <summary>Builds a compact recently played card for the dashboard strip or full-page history grid.</summary>
     /// <param name="entry">Playback-history entry to render.</param>
     /// <param name="thumbs">Local album thumbnail paths keyed by album identifier.</param>
+    /// <param name="favoriteTrackIds">Local favorite track identifiers.</param>
     /// <param name="expandedSpacing">Whether to use the roomier spacing needed by the full-page grid.</param>
     /// <returns>The card control.</returns>
     private Control BuildRecentlyPlayedCard(
@@ -775,7 +776,7 @@ public partial class MainWindow : Window
         var isRemote = TryGetOrynivoHistoryTarget(entry, out var favoriteServer, out var favoriteRemoteTrackId);
         var isPlex = entry.ExternalId?.StartsWith("plex:", StringComparison.OrdinalIgnoreCase) == true;
         var sourceBadge = isRemote ? "OS" : isPlex ? "P" : "L";
-        var isFavorite = isRemote
+        var initiallyFavorite = isRemote
             ? IsOrynivoFavorite(favoriteServer, "Track", favoriteRemoteTrackId)
             : entry.TrackId is long localTrackId && favoriteTrackIds.Contains(localTrackId);
         var card = new Border
@@ -971,9 +972,10 @@ public partial class MainWindow : Window
         var footer = new Grid { Margin = new Thickness(0, 3, 0, 0) };
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var favoriteButton = new Button
+        var favoriteButton = new ToggleButton
         {
-            Content = isFavorite ? "❤" : "♡",
+            IsChecked = initiallyFavorite,
+            Content = initiallyFavorite ? "❤" : "♡",
             Width = 28,
             Height = 24,
             MinWidth = 0,
@@ -988,11 +990,25 @@ public partial class MainWindow : Window
             Cursor = new Cursor(StandardCursorType.Hand),
             IsEnabled = !isPlex
         };
-        favoriteButton.Click += (_, e) =>
+        favoriteButton.Classes.Add("trackFavoriteAction");
+        void UpdateFavoriteName()
+        {
+            var action = favoriteButton.IsChecked == true
+                ? LocalizationManager.Current.BulkUnfavorite
+                : LocalizationManager.Current.BulkFavorite;
+            var title = titleBlock.Text;
+            AutomationProperties.SetName(favoriteButton,
+                string.IsNullOrWhiteSpace(title) ? action : $"{action}. {title}");
+        }
+
+        favoriteButton.GetObservable(ToolTip.TipProperty).Subscribe(_ => UpdateFavoriteName());
+        titleBlock.GetObservable(TextBlock.TextProperty).Subscribe(_ => UpdateFavoriteName());
+        favoriteButton.IsCheckedChanged += (_, e) =>
         {
             e.Handled = true;
-            isFavorite = !isFavorite;
+            var isFavorite = favoriteButton.IsChecked == true;
             favoriteButton.Content = isFavorite ? "❤" : "♡";
+            UpdateFavoriteName();
             if (isRemote)
             {
                 var key = GetOrynivoFavoriteKey(favoriteServer.Id, "Track", favoriteRemoteTrackId);

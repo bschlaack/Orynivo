@@ -1360,7 +1360,9 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   itself: the caller supplies the search through `Search` (the editor receives
   it via `ReferenceTrackPicker`), and `MainWindow.SearchReferenceTracksAsync`
   queries the local index plus every configured Orynivo Server, returning only
-  credential-free `local`/`server:<id>` identities.
+  credential-free `local`/`server:<id>` identities. Clear selection immediately
+  on input changes and allow only the current search to publish results or
+  errors.
 
 - The smart-playlist editor (`SmartPlaylistDialog`) must show every stored
   criterion and must never drop a criterion it cannot rebuild from its own input
@@ -1369,7 +1371,8 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   is carried across a save through the pure, tested
   `SmartPlaylistCriteriaEditing.ResolveSimilarityReference`; it is removed only
   through the explicit **Remove reference** action. The reference label lookup
-  runs off the UI thread.
+  runs off the UI thread. Fit the editor to the scaled work area so its pinned
+  **Save** and **Cancel** actions remain visible while criteria scroll.
 - Keep the application-level `DataGridSortIconMinWidth` override at zero. The
   Fluent DataGrid theme otherwise reserves 32 px for an absent sort glyph in
   every column header, obscuring labels in compact columns; a visible sort glyph
@@ -1604,7 +1607,8 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   hover and keyboard focus. The Show all views contain up to 100 items. Playable
   Recently Played cards expose a named Play button with a visible keyboard focus
   state. Enter and Space use the same in-place replay path as pointer
-  activation.
+  activation. Interactive favorite buttons expose a checked state and a
+  localized action name with the track title. Refresh the action name on toggle.
 - Dashboard builds write one sanitized phase summary to the bounded rolling
   `logs/dashboard-performance.log`. Keep this persistence off the UI thread and
   never add media names, paths, server URLs, API keys, or other credentials to

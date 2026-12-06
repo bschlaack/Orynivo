@@ -10,6 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Keep **Save** and **Cancel** visible in the smart-playlist editor at high
+  display scaling.
+- Clear stale results and selections as soon as the reference track query
+  changes.
+- Announce the track and favorite action on Dashboard **Recently Played** cards.
+
 - Open folders in the Orynivo Server directory browser with Enter.
 - Keep manual artist-image search results tied to the latest query.
 - Calculate **Tracks** filter counts in the background.

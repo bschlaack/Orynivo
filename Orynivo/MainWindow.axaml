@@ -771,6 +771,12 @@
             <Setter Property="AutomationProperties.Name" Value="{DynamicResource L_BulkUnfavorite}"/>
             <Setter Property="ToolTip.Tip" Value="{DynamicResource L_BulkUnfavorite}"/>
         </Style>
+        <Style Selector="ToggleButton.trackFavoriteAction">
+            <Setter Property="ToolTip.Tip" Value="{DynamicResource L_BulkFavorite}"/>
+        </Style>
+        <Style Selector="ToggleButton.trackFavoriteAction:checked">
+            <Setter Property="ToolTip.Tip" Value="{DynamicResource L_BulkUnfavorite}"/>
+        </Style>
         <!-- Implicit DataGrid styles -->
         <Style Selector="DataGrid">
             <Setter Property="Background" Value="{DynamicResource AppContentBrush}"/>

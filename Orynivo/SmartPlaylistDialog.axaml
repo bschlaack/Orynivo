@@ -83,7 +83,7 @@
         </ControlTheme>
     </Window.Resources>
     <Grid RowDefinitions="*,Auto" Margin="24,20,24,24">
-        <ScrollViewer Grid.Row="0"
+        <ScrollViewer x:Name="CriteriaScrollViewer" Grid.Row="0"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="8">
@@ -355,7 +355,8 @@
             <StackPanel Grid.Column="1"
                         Orientation="Horizontal"
                         HorizontalAlignment="Right">
-                <Button Content="{DynamicResource L_Cancel}"
+                <Button x:Name="CancelButton"
+                        Content="{DynamicResource L_Cancel}"
                         Width="104"
                         Height="34"
                         Margin="0,0,8,0"
