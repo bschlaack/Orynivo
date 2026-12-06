@@ -637,6 +637,24 @@ public partial class MainWindow : Window
         await PlayPodcastEpisodeAsync(_activePodcast, row.Episode);
     }
 
+    private async void PodcastEpisodesDataGrid_OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None ||
+            _activePodcast is not { } podcast ||
+            PodcastEpisodesDataGrid.SelectedItem is not PodcastEpisodeViewModel row)
+            return;
+
+        e.Handled = true;
+        await PlayPodcastEpisodeAsync(podcast, row.Episode);
+    }
+
+    private async void PodcastEpisodePlayButton_OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (_activePodcast is { } podcast &&
+            PodcastEpisodesDataGrid.SelectedItem is PodcastEpisodeViewModel row)
+            await PlayPodcastEpisodeAsync(podcast, row.Episode);
+    }
+
     private void PodcastEpisodesBackButton_OnClick(object? sender, RoutedEventArgs e)
     {
         CancelAndDispose(ref _podcastFeedCts);

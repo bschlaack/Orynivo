@@ -193,19 +193,12 @@ public partial class MainWindow : Window
             var listBox = AlbumArtworkListBox.IsVisible
                 ? AlbumArtworkListBox
                 : ArtistArtworkListBox;
-            EnsureArtworkRowBound(listBox, row);
-            ScrollArtworkRowIntoViewAfterLayout(listBox, row);
+            ScrollArtworkRowIntoViewAfterLayout(listBox, row, alignTop: true);
         }
     }
 
     private void AlphabetTarget_OnScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
-        if (sender is ListBox listBox && (ReferenceEquals(listBox, AlbumArtworkListBox) || ReferenceEquals(listBox, ArtistArtworkListBox)))
-        {
-            AppendArtworkRowsIfNeeded(listBox);
-            QueueHydrateVisibleArtworkRows(listBox);
-        }
-
         if (!AlphabetIndexBorder.IsVisible ||
             _isAlphabetProgrammaticScroll ||
             _alphabetScrollUpdatePending)
@@ -215,7 +208,8 @@ public partial class MainWindow : Window
         Dispatcher.UIThread.Post(() =>
         {
             _alphabetScrollUpdatePending = false;
-            UpdateActiveAlphabetButton();
+            if (!_isAlphabetProgrammaticScroll)
+                UpdateActiveAlphabetButton();
         }, DispatcherPriority.Background);
     }
 
@@ -331,6 +325,11 @@ public partial class MainWindow : Window
             topIndex = Math.Clamp(topIndex, 0, items.Count - 1);
             return items[topIndex] as ContentRow;
         }
+
+        if (targetControl is ListBox artworkList &&
+            artworkList.ItemsPanelRoot is Controls.VirtualizingWrapPanel panel &&
+            panel.FirstVisibleIndex is var index && index >= 0)
+            return artworkList.Items[index] as ContentRow;
 
         Control? bestContainer = null;
         var bestTop = double.PositiveInfinity;

@@ -97,15 +97,6 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, FolderTree> _folderTreesBySource =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly Stack<PlexNavigationState> _plexNavigationStack = [];
-    private const int ArtworkPageSize = 120;
-    private const double AlbumArtworkItemWidth = 196d;
-    private const double AlbumArtworkItemHeight = 292d;
-    private const double ArtistArtworkItemWidth = 216d;
-    private const double ArtistArtworkItemHeight = 272d;
-    private List<ContentRow> _albumArtworkRows = [];
-    private List<ContentRow> _artistArtworkRows = [];
-    private readonly ObservableCollection<ContentRow> _visibleAlbumArtworkRows = [];
-    private readonly ObservableCollection<ContentRow> _visibleArtistArtworkRows = [];
     private readonly Control[] _animatedViewSurfaces = [];
     private int _contentLoadingDepth;
     private int _contentLoadingGeneration;

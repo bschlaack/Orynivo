@@ -150,198 +150,87 @@ public partial class MainWindow : Window
         EnsureThumbnailHydrated(row);
     }
 
+    private readonly HashSet<ListBox> _pendingArtworkHydration = [];
+
+    private void ArtworkListBox_OnContainerPrepared(object? sender, ContainerPreparedEventArgs e)
+    {
+        if (sender is ListBox listBox)
+            QueueHydrateVisibleArtworkRows(listBox);
+    }
+
     private void QueueHydrateVisibleArtworkRows(ListBox listBox)
     {
-        if (!listBox.IsVisible)
+        if (!listBox.IsEffectivelyVisible || !_pendingArtworkHydration.Add(listBox))
             return;
 
-        Dispatcher.UIThread.Post(() => HydrateVisibleArtworkRows(listBox), DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(() =>
+        {
+            _pendingArtworkHydration.Remove(listBox);
+            if (!listBox.IsEffectivelyVisible)
+                return;
+
+            foreach (var container in listBox.GetRealizedContainers())
+            {
+                if (container.DataContext is not ContentRow row)
+                    continue;
+
+                QueueArtworkHydration(row);
+                if (row.EntityType == "Artist")
+                    _ = EnsureArtistProfileAsync(row);
+            }
+        }, DispatcherPriority.Background);
     }
 
     private void BindArtworkRows(string tag, IReadOnlyList<ContentRow> rows)
     {
-        var bindingVersion = ++_artworkBindingVersion;
-        if (tag == "Albums")
+        var listBox = tag switch
         {
-            _albumArtworkRows = rows as List<ContentRow> ?? rows.ToList();
-            ResetVisibleArtworkRows(_visibleAlbumArtworkRows, _albumArtworkRows);
-            AlbumArtworkListBox.ItemsSource = _visibleAlbumArtworkRows;
-            ResetArtworkScrollPositionAfterLayout(AlbumArtworkListBox, bindingVersion);
-            QueueHydrateVisibleArtworkRows(AlbumArtworkListBox);
-        }
-        else if (tag == "Artists")
-        {
-            _artistArtworkRows = rows as List<ContentRow> ?? rows.ToList();
-            ResetVisibleArtworkRows(_visibleArtistArtworkRows, _artistArtworkRows);
-            ArtistArtworkListBox.ItemsSource = _visibleArtistArtworkRows;
-            ResetArtworkScrollPositionAfterLayout(ArtistArtworkListBox, bindingVersion);
-            QueueHydrateVisibleArtworkRows(ArtistArtworkListBox);
-        }
-    }
+            "Albums" => AlbumArtworkListBox,
+            "Artists" => ArtistArtworkListBox,
+            _ => null
+        };
+        if (listBox is null)
+            return;
 
-    private void ResetArtworkScrollPositionAfterLayout(ListBox listBox, int bindingVersion)
-    {
+        var bindingVersion = ++_artworkBindingVersion;
+        listBox.ItemsSource = rows;
         Dispatcher.UIThread.Post(() =>
         {
-            if (bindingVersion != _artworkBindingVersion)
+            if (bindingVersion != _artworkBindingVersion || !listBox.IsEffectivelyVisible)
                 return;
 
-            var scrollViewer = listBox.GetVisualDescendants()
-                .OfType<ScrollViewer>()
-                .FirstOrDefault();
-            if (scrollViewer is not null)
-                scrollViewer.Offset = new Vector(0, 0);
+            if (listBox.Scroll is ScrollViewer scrollViewer)
+                scrollViewer.Offset = default;
             UpdateActiveAlphabetButton();
         }, DispatcherPriority.Loaded);
-    }
-
-    private static void ResetVisibleArtworkRows(
-        ObservableCollection<ContentRow> visibleRows,
-        IReadOnlyList<ContentRow> allRows)
-    {
-        visibleRows.Clear();
-        var count = Math.Min(ArtworkPageSize, allRows.Count);
-        for (var i = 0; i < count; i++)
-            visibleRows.Add(allRows[i]);
-    }
-
-    private double GetArtworkItemWidth(ListBox listBox) =>
-        ReferenceEquals(listBox, AlbumArtworkListBox)
-            ? AlbumArtworkItemWidth
-            : ArtistArtworkItemWidth;
-
-    private double GetArtworkItemHeight(ListBox listBox) =>
-        ReferenceEquals(listBox, AlbumArtworkListBox)
-            ? AlbumArtworkItemHeight
-            : ArtistArtworkItemHeight;
-
-    private void AppendArtworkRowsIfNeeded(ListBox listBox)
-    {
-        var scrollViewer = listBox.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
-        if (scrollViewer is null)
-            return;
-
-        var itemHeight = GetArtworkItemHeight(listBox);
-        if (scrollViewer.Offset.Y + scrollViewer.Viewport.Height < scrollViewer.Extent.Height - itemHeight * 3)
-            return;
-
-        if (AppendArtworkRows(listBox))
-            QueueHydrateVisibleArtworkRows(listBox);
-    }
-
-    private bool AppendArtworkRows(ListBox listBox)
-    {
-        var allRows = ReferenceEquals(listBox, AlbumArtworkListBox)
-            ? _albumArtworkRows
-            : _artistArtworkRows;
-        var visibleRows = ReferenceEquals(listBox, AlbumArtworkListBox)
-            ? _visibleAlbumArtworkRows
-            : _visibleArtistArtworkRows;
-
-        if (visibleRows.Count >= allRows.Count)
-            return false;
-
-        var end = Math.Min(visibleRows.Count + ArtworkPageSize, allRows.Count);
-        for (var i = visibleRows.Count; i < end; i++)
-            visibleRows.Add(allRows[i]);
-        return true;
-    }
-
-    private void EnsureArtworkRowBound(ListBox listBox, ContentRow row)
-    {
-        var allRows = ReferenceEquals(listBox, AlbumArtworkListBox)
-            ? _albumArtworkRows
-            : _artistArtworkRows;
-        var visibleRows = ReferenceEquals(listBox, AlbumArtworkListBox)
-            ? _visibleAlbumArtworkRows
-            : _visibleArtistArtworkRows;
-        var index = allRows.IndexOf(row);
-        if (index < 0)
-            return;
-        while (visibleRows.Count <= index && AppendArtworkRows(listBox))
-        {
-        }
+        QueueHydrateVisibleArtworkRows(listBox);
     }
 
     /// <summary>Scrolls an artwork row after layout while its binding and optional load guard remain current.</summary>
     /// <param name="listBox">Active artwork list.</param>
     /// <param name="row">Content row to reveal.</param>
     /// <param name="canRestore">Optional guard rejecting scroll callbacks after navigation or invalidation.</param>
-    private void ScrollArtworkRowIntoViewAfterLayout(ListBox listBox, ContentRow row, Func<bool>? canRestore = null)
+    /// <param name="alignTop">Whether the artwork row should align to the top when space permits.</param>
+    private void ScrollArtworkRowIntoViewAfterLayout(
+        ListBox listBox,
+        ContentRow row,
+        Func<bool>? canRestore = null,
+        bool alignTop = false)
     {
         var bindingVersion = _artworkBindingVersion;
         Dispatcher.UIThread.Post(() =>
         {
-            if (bindingVersion != _artworkBindingVersion || (canRestore is not null && !canRestore()) ||
-                (listBox.ItemsSource as System.Collections.IList)?.Contains(row) != true)
+            if (bindingVersion == _artworkBindingVersion && listBox.IsEffectivelyVisible &&
+                (canRestore is null || canRestore()) &&
+                listBox.ItemsPanelRoot is VirtualizingWrapPanel panel)
             {
-                _isAlphabetProgrammaticScroll = false;
-                return;
+                var index = listBox.Items.IndexOf(row);
+                panel.ScrollRowIntoView(index, alignTop);
             }
 
-            listBox.ScrollIntoView(row);
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (bindingVersion == _artworkBindingVersion && (canRestore is null || canRestore()))
-                {
-                    listBox.ScrollIntoView(row);
-                    QueueHydrateVisibleArtworkRows(listBox);
-                }
+            if (alignTop)
                 _isAlphabetProgrammaticScroll = false;
-            }, DispatcherPriority.Background);
         }, DispatcherPriority.Loaded);
-    }
-
-    private void HydrateVisibleArtworkRows(ListBox listBox)
-    {
-        if (!listBox.IsVisible)
-            return;
-
-        var rows = listBox.ItemsSource as IReadOnlyList<ContentRow>
-            ?? (listBox.ItemsSource as IEnumerable<ContentRow>)?.ToList();
-        if (rows is null || rows.Count == 0)
-            return;
-
-        var scrollViewer = listBox.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
-        if (scrollViewer is null)
-        {
-            HydrateInitialArtworkRows(rows);
-            Dispatcher.UIThread.Post(() => QueueHydrateVisibleArtworkRows(listBox), DispatcherPriority.Loaded);
-            return;
-        }
-
-        var itemWidth = GetArtworkItemWidth(listBox);
-        var itemHeight = GetArtworkItemHeight(listBox);
-        if (scrollViewer.Viewport.Width <= 0 || scrollViewer.Viewport.Height <= 0)
-        {
-            HydrateInitialArtworkRows(rows);
-            Dispatcher.UIThread.Post(() => QueueHydrateVisibleArtworkRows(listBox), DispatcherPriority.Loaded);
-            return;
-        }
-
-        var perRow = Math.Max(1, (int)Math.Floor(scrollViewer.Viewport.Width / itemWidth));
-        var firstRow = Math.Max(0, (int)Math.Floor(scrollViewer.Offset.Y / itemHeight) - 1);
-        var lastRow = Math.Min(
-            (int)Math.Ceiling(rows.Count / (double)perRow) - 1,
-            (int)Math.Ceiling((scrollViewer.Offset.Y + scrollViewer.Viewport.Height) / itemHeight) + 1);
-
-        for (var index = firstRow * perRow; index < rows.Count && index <= ((lastRow + 1) * perRow) - 1; index++)
-        {
-            QueueArtworkHydration(rows[index]);
-            if (rows[index].EntityType == "Artist")
-                _ = EnsureArtistProfileAsync(rows[index]);
-        }
-    }
-
-    private void HydrateInitialArtworkRows(IReadOnlyList<ContentRow> rows)
-    {
-        var count = Math.Min(ArtworkPageSize, rows.Count);
-        for (var index = 0; index < count; index++)
-        {
-            QueueArtworkHydration(rows[index]);
-            if (rows[index].EntityType == "Artist")
-                _ = EnsureArtistProfileAsync(rows[index]);
-        }
     }
 
     private static void QueueArtworkHydration(ContentRow row)

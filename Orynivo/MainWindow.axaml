@@ -81,12 +81,16 @@
                                    Stretch="UniformToFill"/>
                             <Border Classes="coverOverlay"
                                     Background="#5F000000">
-                                <TextBlock Text="↗"
-                                           HorizontalAlignment="Right"
-                                           VerticalAlignment="Top"
-                                           Margin="0,8,8,0"
-                                           FontSize="{DynamicResource FontSizeSubtitle}"
-                                           Foreground="{DynamicResource AppAccentTextBrush}"/>
+                                <Border HorizontalAlignment="Right"
+                                        VerticalAlignment="Top"
+                                        Margin="0,8,8,0"
+                                        Padding="5,1"
+                                        CornerRadius="4"
+                                        Background="#CC000000">
+                                    <TextBlock Text="↗"
+                                               FontSize="{DynamicResource FontSizeSubtitle}"
+                                               Foreground="White"/>
+                                </Border>
                             </Border>
                             <Border IsVisible="{Binding Artwork, Converter={x:Static conv:ObjectConverters.IsNull}}"
                                     VerticalAlignment="Bottom"
@@ -1045,7 +1049,7 @@
         </Grid.RowDefinitions>
 
         <!-- ═══ SIDEBAR ═══ -->
-        <Grid Grid.Column="0" Grid.Row="0" Background="{DynamicResource AppSidebarBrush}">
+        <Grid x:Name="MainSidebar" Grid.Column="0" Grid.Row="0" Background="{DynamicResource AppSidebarBrush}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
@@ -2649,8 +2653,17 @@
                         </Grid>
                     </Border>
 
-                    <Grid Grid.Row="1" Margin="28,0,28,24">
+                    <Grid Grid.Row="1" Margin="28,0,28,24" RowDefinitions="Auto,*">
+                        <Button x:Name="PodcastEpisodePlayButton"
+                                Margin="0,0,0,8"
+                                Padding="16,0"
+                                HorizontalAlignment="Left"
+                                Theme="{StaticResource HeaderFilterButtonTheme}"
+                                Content="{DynamicResource L_PlayRadio}"
+                                IsEnabled="{ReflectionBinding #PodcastEpisodesDataGrid.SelectedItem, Converter={x:Static conv:ObjectConverters.IsNotNull}}"
+                                Click="PodcastEpisodePlayButton_OnClick"/>
                         <DataGrid x:Name="PodcastEpisodesDataGrid"
+                                  Grid.Row="1"
                                   x:DataType="local:PodcastEpisodeViewModel"
                                   Background="{DynamicResource AppContentBrush}"
                                   BorderThickness="0"
@@ -2663,7 +2676,8 @@
                                   IsReadOnly="True"
                                   SelectionMode="Single"
                                   LoadingRow="TrackDataGrid_OnLoadingRow"
-                            DoubleTapped="PodcastEpisodesDataGrid_OnMouseDoubleClick">
+                                  KeyDown="PodcastEpisodesDataGrid_OnKeyDown"
+                                  DoubleTapped="PodcastEpisodesDataGrid_OnMouseDoubleClick">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="{DynamicResource L_PodcastStatus}"
                                                     Binding="{Binding Status}"
@@ -2691,6 +2705,7 @@
                             </DataGrid.Columns>
                         </DataGrid>
                         <TextBlock x:Name="PodcastEpisodesStatusTextBlock"
+                                   Grid.Row="1"
                                    Margin="12"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
@@ -3037,12 +3052,14 @@
                      Background="{DynamicResource AppContentBrush}"
                      BorderThickness="0"
                      ItemTemplate="{StaticResource AlbumArtworkCardTemplate}"
+                     AutoScrollToSelectedItem="False"
+                     ContainerPrepared="ArtworkListBox_OnContainerPrepared"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      KeyDown="AlbumArtworkListBox_OnKeyDown"
                      DoubleTapped="AlbumArtworkListBox_OnMouseDoubleClick">
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
                         <controls:VirtualizingWrapPanel Margin="16"
-                                                        HorizontalAlignment="Left"
                                                         VerticalAlignment="Top"
                                                         ItemWidth="196"
                                                         ItemHeight="292"/>
@@ -3065,12 +3082,14 @@
                      IsVisible="False"
                      Background="{DynamicResource AppContentBrush}"
                      BorderThickness="0"
+                     AutoScrollToSelectedItem="False"
+                     ContainerPrepared="ArtworkListBox_OnContainerPrepared"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      KeyDown="ArtistArtworkListBox_OnKeyDown"
                      DoubleTapped="ArtistArtworkListBox_OnMouseDoubleClick">
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
                         <controls:VirtualizingWrapPanel Margin="16"
-                                                        HorizontalAlignment="Left"
                                                         VerticalAlignment="Top"
                                                         ItemWidth="216"
                                                         ItemHeight="272"/>
@@ -3111,12 +3130,16 @@
                                                    Stretch="UniformToFill"/>
                                             <Border Classes="coverOverlay"
                                                     Background="#52000000">
-                                                <TextBlock Text="↗"
-                                                           HorizontalAlignment="Right"
-                                                           VerticalAlignment="Top"
-                                                           Margin="0,8,8,0"
-                                                           FontSize="{DynamicResource FontSizeSubtitle}"
-                                                           Foreground="{DynamicResource AppAccentTextBrush}"/>
+                                                <Border HorizontalAlignment="Right"
+                                                        VerticalAlignment="Top"
+                                                        Margin="0,8,8,0"
+                                                        Padding="5,1"
+                                                        CornerRadius="4"
+                                                        Background="#CC000000">
+                                                    <TextBlock Text="↗"
+                                                               FontSize="{DynamicResource FontSizeSubtitle}"
+                                                               Foreground="White"/>
+                                                </Border>
                                             </Border>
                                         </Grid>
                                     </Border>
@@ -3688,9 +3711,6 @@
             </Grid>
 
           </Grid>
-            <ContentControl x:Name="SettingsViewHost"
-                            IsVisible="False"
-                            Background="{DynamicResource AppContentBrush}"/>
         </Grid>
 
         <!-- ═══ TRANSPORT BAR ═══ -->
@@ -4238,6 +4258,11 @@
                 </StackPanel>
             </Grid>
         </Border>
+
+        <ContentControl x:Name="SettingsViewHost"
+                        Grid.Column="1"
+                        IsVisible="False"
+                        Background="{DynamicResource AppContentBrush}"/>
 
     </Grid>
 </Window>

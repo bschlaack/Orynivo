@@ -973,6 +973,10 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   vendored cwASIO
 - `third_party/cwasio/`: pinned MIT-licensed cwASIO host and compatibility
   sources
+- Embedded **Settings** uses the full window when the available client area is
+  short or narrow, keeping section navigation and the form usable. The Orynivo
+  Server dialog presents its connection status beside the action buttons in a
+  polite live region.
 - `Orynivo/SettingsView.*`: two-column settings view embedded in the main
   content area, with navigation on the left and the selected section on the
   right; the output-profile dropdown shows a compact `Backend  ·  Device`
@@ -2181,10 +2185,10 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   the captured target. Do not restore an old unified name or run an
   uncancellable album reload after profile completion; profile refresh already
   preserves the unified strip.
-- Artwork A-Z navigation indexes the complete lightweight artist/album result,
-  but binds rows to the virtualized wrap panels in pages. A jump must append
-  through the target row and defer `ScrollIntoView` until layout has processed
-  the collection changes; rebinding an artwork view resets its old offset.
+- Album and artist artwork panels bind the complete lightweight result and
+  realize and recycle card containers around the visible rows. A-Z jumps and the
+  active letter use the panel's measured geometry, and cover loading uses
+  realized containers. Rebinding a grid resets its old offset.
 - The artist information view can search Wikimedia Commons using editable text
   and assign the selected image without replacing the cached biography or its
   source URL.
@@ -3119,8 +3123,8 @@ responsiveness, not a measured portable first-frame deadline.
   without credentials and reads playable episodes from the selected podcast's
   RSS/Atom feed.
 - Double-clicking a podcast search result or selecting a pinned podcast opens
-  its complete episode list, sorted from newest to oldest. Playback starts only
-  when an episode is double-clicked.
+  its complete episode list, sorted from newest to oldest. Play an episode by
+  double-clicking its row or by selecting it and pressing Enter or **Play**.
 - Podcast search results support combinable multi-select category and language
   filters. Categories come from Apple's complete regional podcast genre taxonomy
   and are available before a search. Languages are detected from RSS/Atom
@@ -3415,14 +3419,13 @@ responsiveness, not a measured portable first-frame deadline.
   library views. It is hidden on the initial view until a real return target
   exists. Plex child browsing may additionally use its existing intra-Plex stack
   before returning through the global stack. Album and artist table/artwork
-  states retain both the selected entity and exact vertical offset; artwork
-  restoration appends virtualized pages through the saved viewport and applies
-  the offset only after the normal rebind reset and layout pass have completed.
-  Because local and remote numeric IDs can overlap, saved selection also carries
-  the row's stable source key. Restoring top-level Artists or Albums must call
-  the regular unified local/server view path and must never bind local
-  `QueryRows` directly; search restoration likewise preserves its selected
-  result source and outer result-page offset.
+  states retain both the selected entity and exact vertical offset. Artwork
+  restoration applies the saved offset after the rebind and layout pass set the
+  full scroll extent. Because local and remote numeric IDs can overlap, saved
+  selection also carries the row's stable source key. Restoring top-level
+  Artists or Albums must call the regular unified local/server view path and
+  must never bind local `QueryRows` directly; search restoration likewise
+  preserves its selected result source and outer result-page offset.
 - Visible artist and album names act as links across tables, search results,
   artwork cards, album headers, artist profiles, dashboard cards, and Now
   Playing; artist links open the artist's albums and album links open the
@@ -3472,6 +3475,8 @@ responsiveness, not a measured portable first-frame deadline.
   by category/source/ID plus outer scroll offset, with a deferred navigation
   guard. A selection requesting no sources completes empty without entering the
   source-backed catalog cache.
+- Filtered local search reads track facets only for Lucene's candidate IDs
+  through `AudioDatabase.GetTrackFacetsByIds` and retains their ranking.
 - **Folder structure**: configured library roots start expanded; child folders
   load lazily; double-clicking a track queues its direct folder sorted by disc,
   track number, and file name

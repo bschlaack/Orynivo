@@ -363,6 +363,8 @@ public partial class MainWindow : Window
         SettingsViewHost.Content = view;
         SettingsViewHost.IsVisible = true;
         MainContentView.IsVisible = false;
+        SizeChanged += OnEmbeddedSettingsWindowSizeChanged;
+        UpdateEmbeddedSettingsLayout();
         Dispatcher.UIThread.Post(() =>
         {
             if (ReferenceEquals(SettingsViewHost.Content, view) && SettingsViewHost.IsEnabled)
@@ -482,6 +484,24 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Updates the embedded Settings layout when the client area changes.</summary>
+    /// <param name="sender">The main window.</param>
+    /// <param name="e">The change in available client size.</param>
+    private void OnEmbeddedSettingsWindowSizeChanged(object? sender, SizeChangedEventArgs e) =>
+        UpdateEmbeddedSettingsLayout();
+
+    /// <summary>Gives Settings the full client area when the shell would crowd its controls.</summary>
+    private void UpdateEmbeddedSettingsLayout()
+    {
+        var fullClient = SettingsViewHost.IsVisible &&
+            (ClientSize.Width < 700 || ClientSize.Height <= 360);
+        Grid.SetColumn(SettingsViewHost, fullClient ? 0 : 1);
+        Grid.SetColumnSpan(SettingsViewHost, fullClient ? 2 : 1);
+        Grid.SetRowSpan(SettingsViewHost, fullClient ? 2 : 1);
+        MainSidebar.IsVisible = !fullClient;
+        TransportBar.IsVisible = !fullClient;
+    }
+
     /// <summary>Closes embedded Settings and reveals the previously active view.</summary>
     /// <param name="restoreFocus">Whether to return focus to the control that opened Settings.</param>
     private void CloseEmbeddedSettings(bool restoreFocus = false)
@@ -495,6 +515,8 @@ public partial class MainWindow : Window
         SettingsViewHost.Content = null;
         SettingsViewHost.IsVisible = false;
         MainContentView.IsVisible = true;
+        SizeChanged -= OnEmbeddedSettingsWindowSizeChanged;
+        UpdateEmbeddedSettingsLayout();
 
         if (restoreFocus && returnTarget?.Focus(NavigationMethod.Tab) != true)
             SidebarSettingsButton.Focus(NavigationMethod.Tab);

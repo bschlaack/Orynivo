@@ -47,7 +47,7 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
 - Keep Orynivo Server and duplicate review actions outside their scrollable
   content and fit the windows with `WindowWorkArea`. Allow server action groups
   to wrap within narrow work areas. Setup inputs need localized automation names
-  and connection status needs a polite live region.
+  and connection status needs a polite live region beside the action buttons.
 - When embedded Settings opens, hide the covered content from keyboard
   navigation and focus the selected section. On completion, restore focus to the
   opener or the sidebar Settings button. Equalizer filter inputs must wrap
@@ -59,6 +59,10 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   Bind table favorite action names to the row state and current language.
 - Load local table thumbnails off the UI thread, deduplicate pending work per
   row, and accept a result only for the current thumbnail request.
+- Album and artist artwork grids virtualize card containers around the viewport.
+  Use the wrap panel's measured geometry for A-Z navigation, and hydrate covers
+  from its realized containers. Restore Back selection and offset against the
+  full logical result.
 
 - Shuffle changes must refresh prepared gapless output through the existing
   coordinator, preserving position, pause and start ownership. Automatic queue
@@ -475,7 +479,8 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   closes.
 - The embedded Settings host must span the complete bounded main-content grid.
   Its active section scrolls inside that bound while the bottom Save and Cancel
-  action row remains visible; do not place the host only in auto-sized rows.
+  action row remains visible. In short or narrow clients, let Settings use the
+  full client and fit audio controls to the section width.
 - At a client height of 640 logical pixels or less, compact sidebar spacing and
   the transport. Narrow the sidebar in short, narrow windows while keeping
   navigation labels and keyboard access. Restore regular dimensions as space
@@ -1365,7 +1370,8 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   `PodcastDownloadCache.SelectForEviction` (least recently used first, newest
   always kept). The limit is `AppSettings.PodcastDownloadLimitMb`. Episode rows
   carry a download marker and their own context flyout, attached from
-  `TrackDataGrid_OnLoadingRow` when the row data context is an episode.
+  `TrackDataGrid_OnLoadingRow` when the row data context is an episode. Enter
+  and **Play** on the selected row must share the double-click playback path.
 - `ReferenceTrackPickerDialog` is the shared search dialog for picking a
   similarity reference track. It never touches the database or the network
   itself: the caller supplies the search through `Search` (the editor receives

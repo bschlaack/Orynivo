@@ -1117,12 +1117,7 @@ public partial class MainWindow
         ArtistArtworkListBox.IsVisible = false;
         if (showAlbums)
         {
-            _albumArtworkRows = _genreCloudAlbumRows;
-            _visibleAlbumArtworkRows.Clear();
-            foreach (var album in _genreCloudAlbumRows)
-                _visibleAlbumArtworkRows.Add(album);
-            AlbumArtworkListBox.ItemsSource = _visibleAlbumArtworkRows;
-            QueueHydrateVisibleArtworkRows(AlbumArtworkListBox);
+            BindArtworkRows("Albums", _genreCloudAlbumRows);
             ContentCountTextBlock.Text = LocalizationManager.FormatEntryCount(_genreCloudAlbumRows.Count);
         }
         else

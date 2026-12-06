@@ -166,10 +166,7 @@ public partial class MainWindow : Window
         ContentDataGrid.ItemsSource = null;
         AlbumArtworkListBox.ItemsSource = null;
         ArtistArtworkListBox.ItemsSource = null;
-        _albumArtworkRows = [];
-        _artistArtworkRows = [];
-        _visibleAlbumArtworkRows.Clear();
-        _visibleArtistArtworkRows.Clear();
+        ++_artworkBindingVersion;
         UpdateAlphabetIndex(null, false);
         SearchResultsScrollViewer.IsVisible = false;
         DashboardScrollViewer.IsVisible = false;

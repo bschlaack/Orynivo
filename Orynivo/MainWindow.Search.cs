@@ -235,10 +235,10 @@ public partial class MainWindow : Window
         token.ThrowIfCancellationRequested();
         using var db = AudioDatabase.OpenDefault();
 
-        var trackIds = ids.Tracks.Ids.ToList();
-        if (filters.HasTrackFilters)
+        var trackIds = ids.Tracks.Ids;
+        if (filters.HasTrackFilters && trackIds.Count > 0)
         {
-            var allowed = db.GetTrackFacets()
+            var allowed = db.GetTrackFacetsByIds(trackIds)
                 .Where(facet => filters.Matches(facet))
                 .Select(facet => facet.Id)
                 .ToHashSet();

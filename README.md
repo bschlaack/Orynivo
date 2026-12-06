@@ -1047,7 +1047,8 @@ FFmpeg.
   episode lists sorted newest first, persistent pinned podcasts in the sidebar,
   downloadable episodes for offline playback with a size-limited local cache,
   category and feed-language filters, played/in-progress state, and automatic
-  resume from the saved position
+  resume from the saved position. Select an episode and press Enter or choose
+  **Play** to start it.
 - Podcast detail cards with large artwork, feed description and metadata, and
   total, unheard, and started episode statistics
 - A transport info view for the currently playing podcast episode with centered

@@ -163,7 +163,8 @@ This file applies to `Orynivo.Core/` and supplements `../AGENTS.md`.
   directory, carry the previous album's artwork and favorite flag to the target.
   Existing target artwork wins; favorites are combined rather than cleared.
 - Keep compact query models compact; do not add artwork BLOBs, lyrics, or full
-  records to list/facet/folder queries.
+  records to list/facet/folder queries. Filtered desktop search reads track
+  facets by candidate ID through the same projection as the catalog facet view.
 - Free-text Lucene queries are term-centric across their supplied fields: every
   analysed term is required, but different terms may match different fields.
   Preserve this behavior so combined artist/title searches work identically in

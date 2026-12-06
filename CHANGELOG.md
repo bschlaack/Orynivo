@@ -10,6 +10,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Keep **Settings** usable at high display scaling and show connection test
+  feedback in a separate footer above the Orynivo Server dialog actions.
+- Start the selected podcast episode with Enter or the padded **Play** button.
+- Keep cover arrows readable on album and artist artwork, load the right covers
+  when grid columns change, and recycle cards while scrolling or jumping.
+- Apply **Search** filters to matching local tracks without reading the full
+  catalog's track facets.
+
 - Wrap Orynivo Server actions when the dialog narrows and give **Infinite Mix**
   genre removal buttons a localized name for screen readers.
 - Keep the Orynivo Server and duplicate review actions visible at high display
