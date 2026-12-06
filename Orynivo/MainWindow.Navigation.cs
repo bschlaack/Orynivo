@@ -244,11 +244,7 @@ public partial class MainWindow : Window
             : ArtistArtworkListBox.IsVisible
                 ? ArtistArtworkListBox
                 : null;
-        return listBox?
-            .GetVisualDescendants()
-            .OfType<ScrollViewer>()
-            .FirstOrDefault()?
-            .Offset.Y;
+        return (listBox?.Scroll as ScrollViewer)?.Offset.Y;
     }
 
     /// <summary>Gets the active content selection without borrowing rows hidden by artist detail.</summary>
@@ -674,11 +670,12 @@ public partial class MainWindow : Window
             RestoreArtistInfoPositionAfterLayout(verticalOffset, canRestore);
             return;
         }
-        var rows = (ContentDataGrid.ItemsSource as IEnumerable<ContentRow>)?.ToList()
-                   ?? (AlbumArtworkListBox.ItemsSource as IEnumerable<ContentRow>)?.ToList()
-                   ?? (ArtistArtworkListBox.ItemsSource as IEnumerable<ContentRow>)?.ToList()
-                   ?? [];
-        RestoreSelection(rows, selectedId, verticalOffset, selectedSourceKey, canRestore);
+        var items = ContentDataGrid.IsVisible
+            ? ContentDataGrid.ItemsSource
+            : AlbumArtworkListBox.IsVisible
+                ? AlbumArtworkListBox.ItemsSource
+                : ArtistArtworkListBox.ItemsSource;
+        RestoreSelection(items as IEnumerable<ContentRow> ?? [], selectedId, verticalOffset, selectedSourceKey, canRestore);
     }
 
     /// <summary>Restores a source-aware selection using the existing table or artwork controls.</summary>
@@ -688,7 +685,7 @@ public partial class MainWindow : Window
     /// <param name="selectedSourceKey">Source identity disambiguating matching IDs.</param>
     /// <param name="canRestore">Optional guard rejecting stale restoration.</param>
     private void RestoreSelection(
-        List<ContentRow> rows,
+        IEnumerable<ContentRow> rows,
         long? selectedId,
         double? verticalOffset = null,
         string? selectedSourceKey = null,
@@ -718,11 +715,7 @@ public partial class MainWindow : Window
         if (listBox is null)
             return;
 
-        if (row is not null)
-        {
-            EnsureArtworkRowBound(listBox, row);
-            listBox.SelectedItem = row;
-        }
+        listBox.SelectedItem = row;
         RestoreArtworkPositionAfterLayout(listBox, row, verticalOffset, canRestore);
     }
 
@@ -830,53 +823,22 @@ public partial class MainWindow : Window
         double? verticalOffset,
         Func<bool>? canRestore = null)
     {
+        if (verticalOffset is not double offset)
+        {
+            if (row is not null)
+                ScrollArtworkRowIntoViewAfterLayout(listBox, row, canRestore);
+            return;
+        }
+
         var bindingVersion = _artworkBindingVersion;
         Dispatcher.UIThread.Post(() =>
         {
-            if (bindingVersion != _artworkBindingVersion || (canRestore is not null && !canRestore()))
+            if (bindingVersion != _artworkBindingVersion || !listBox.IsEffectivelyVisible ||
+                (canRestore is not null && !canRestore()) || listBox.Scroll is not ScrollViewer scrollViewer)
                 return;
 
-            var scrollViewer = listBox.GetVisualDescendants()
-                .OfType<ScrollViewer>()
-                .FirstOrDefault();
-            if (scrollViewer is null)
-                return;
-
-            if (verticalOffset is double offset)
-            {
-                var itemWidth = GetArtworkItemWidth(listBox);
-                var itemHeight = GetArtworkItemHeight(listBox);
-                var perRow = Math.Max(1, (int)Math.Floor(scrollViewer.Viewport.Width / itemWidth));
-                var requiredItems = Math.Max(
-                    ArtworkPageSize,
-                    ((int)Math.Ceiling((offset + scrollViewer.Viewport.Height) / itemHeight) + 1) * perRow);
-                var visibleRows = ReferenceEquals(listBox, AlbumArtworkListBox)
-                    ? _visibleAlbumArtworkRows
-                    : _visibleArtistArtworkRows;
-                while (visibleRows.Count < requiredItems && AppendArtworkRows(listBox))
-                {
-                }
-
-                Dispatcher.UIThread.Post(() =>
-                {
-                    if (bindingVersion != _artworkBindingVersion || (canRestore is not null && !canRestore()))
-                        return;
-                    var restoredViewer = listBox.GetVisualDescendants()
-                        .OfType<ScrollViewer>()
-                        .FirstOrDefault();
-                    if (restoredViewer is null)
-                        return;
-                    restoredViewer.Offset = new Vector(
-                        restoredViewer.Offset.X,
-                        Math.Clamp(offset, 0, Math.Max(0, restoredViewer.Extent.Height - restoredViewer.Viewport.Height)));
-                    QueueHydrateVisibleArtworkRows(listBox);
-                    UpdateActiveAlphabetButton();
-                }, DispatcherPriority.Background);
-            }
-            else if (row is not null)
-            {
-                ScrollArtworkRowIntoViewAfterLayout(listBox, row, canRestore);
-            }
+            scrollViewer.Offset = scrollViewer.Offset.WithY(
+                Math.Clamp(offset, 0, Math.Max(0, scrollViewer.Extent.Height - scrollViewer.Viewport.Height)));
         }, DispatcherPriority.Loaded);
     }
 }

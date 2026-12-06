@@ -45,6 +45,7 @@ public partial class MainWindow : Window
 {
     private readonly QueueEditOwnership _queueEdits = new();
     private GaplessQueueRefreshCoordinator? _gaplessQueueRefresh;
+    private bool _queueClearConfirmationPending;
 
     /// <summary>Owns original-reference resolution before an independent queue insertion.</summary>
     /// <param name="path">Local path or opaque remote reference.</param>
@@ -564,17 +565,37 @@ public partial class MainWindow : Window
     /// <param name="e">The click event data.</param>
     private async void ClearQueueButton_OnClick(object? sender, RoutedEventArgs e)
     {
-        var clearing = ClearPlaybackQueueAsync();
-        var intent = _playbackStarts.Current;
+        if (_queueClearConfirmationPending || _queue.Count == 0)
+            return;
+
+        _queueClearConfirmationPending = true;
         try
         {
-            await clearing;
-            if (!_playbackShuttingDown && _playbackStarts.IsCurrent(intent))
-                StatusTextBlock.Text = LocalizationManager.Current.QueueCleared;
+            if (!await AppMessageBox.ConfirmAsync(
+                    LocalizationManager.Current.QueueClearConfirm,
+                    LocalizationManager.Current.ClearQueue,
+                    this,
+                    LocalizationManager.Current.ClearQueue))
+            {
+                return;
+            }
+
+            var clearing = ClearPlaybackQueueAsync();
+            var intent = _playbackStarts.Current;
+            try
+            {
+                await clearing;
+                if (!_playbackShuttingDown && _playbackStarts.IsCurrent(intent))
+                    StatusTextBlock.Text = LocalizationManager.Current.QueueCleared;
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception) when (_playbackShuttingDown || !_playbackStarts.IsCurrent(intent)) { }
+            catch (Exception) { StatusTextBlock.Text = LocalizationManager.Current.PlaybackStopped; }
         }
-        catch (OperationCanceledException) { }
-        catch (Exception) when (_playbackShuttingDown || !_playbackStarts.IsCurrent(intent)) { }
-        catch (Exception) { StatusTextBlock.Text = LocalizationManager.Current.PlaybackStopped; }
+        finally
+        {
+            _queueClearConfirmationPending = false;
+        }
     }
 
     /// <summary>Clears the queue and prepares current-track-only gapless output at its position and pause state.</summary>

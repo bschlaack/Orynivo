@@ -45,7 +45,8 @@ public static class ThemeManager
         resources["AppNavSelectedTextBrush"]     = Brush(dark ? "#FFFFFF" : "#102033");
         resources["AppPrimaryTextBrush"]         = Brush(dark ? "#F4F7FA" : "#111827");
         resources["AppSecondaryTextBrush"]       = Brush(dark ? "#AAB4C3" : "#566374");
-        resources["AppMutedTextBrush"]           = Brush(dark ? "#6F7B8B" : "#8A96A8");
+        var mutedTextBrush = Brush(dark ? "#A3AFBF" : "#59677B");
+        resources["AppMutedTextBrush"]           = mutedTextBrush;
         resources["AppGridLineBrush"]            = Brush(dark ? "#203247" : "#E3E8EF");
         resources["AppColumnHeaderBrush"]        = Brush(dark ? "#101F2F" : "#F1F5F9");
         resources["AppTransportBrush"]           = Brush(dark ? "#08131F" : "#FFFFFF");
@@ -81,9 +82,9 @@ public static class ThemeManager
         resources["TextControlBorderBrush"]      = Brush(dark ? "#344150" : "#CBD5E1");
         resources["TextControlBorderBrushPointerOver"] = Brush(dark ? "#465568" : "#94A3B8");
         resources["TextControlBorderBrushFocused"] = Brush(dark ? "#20D9E8" : "#2563EB");
-        resources["TextControlPlaceholderForeground"] = Brush(dark ? "#6F7B8B" : "#8A96A8");
-        resources["TextControlPlaceholderForegroundPointerOver"] = Brush(dark ? "#6F7B8B" : "#8A96A8");
-        resources["TextControlPlaceholderForegroundFocused"] = Brush(dark ? "#6F7B8B" : "#8A96A8");
+        resources["TextControlPlaceholderForeground"] = mutedTextBrush;
+        resources["TextControlPlaceholderForegroundPointerOver"] = mutedTextBrush;
+        resources["TextControlPlaceholderForegroundFocused"] = mutedTextBrush;
         resources["AppDsdSupportedBrush"]        = Brush(dark ? "#F4F7FA" : "#111827");
         resources["AppDsdUnsupportedBrush"]      = Brush(dark ? "#566374" : "#AAB4C3");
         resources["TreeViewItemForeground"] = Brush(dark ? "#AAB4C3" : "#566374");
