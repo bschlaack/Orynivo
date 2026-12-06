@@ -130,28 +130,17 @@ public partial class MainWindow : Window
         return scroll;
     }
 
+    /// <summary>Builds stable album content with an independently refreshed history host.</summary>
+    /// <param name="recentlyPlayed">Recent distinct playback entries.</param>
+    /// <param name="recentThumbs">Local history thumbnail paths.</param>
+    /// <param name="recentFavorites">Favorite local history track identities.</param>
+    /// <param name="recentAlbums">Recent albums retained during history refreshes.</param>
     private void DashboardBuildMediaOverview(
         List<DailyHistoryEntry> recentlyPlayed,
         Dictionary<long, string> recentThumbs,
         HashSet<long> recentFavorites,
         List<DashboardAlbum> recentAlbums)
     {
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var playedContent = recentlyPlayed.Count == 0
-            ? DashboardNoDataText()
-            : DashboardCreateRecentlyPlayedStrip(recentlyPlayed, recentThumbs, recentFavorites);
-        var playedCard = DashboardBuildMediaSectionCard(
-            LocalizationManager.Current.RecentlyPlayed,
-            () => _ = ShowAllRecentlyPlayedAsync(),
-            playedContent,
-            playedContent as ScrollViewer);
-        Grid.SetColumn(playedCard, 0);
-        grid.Children.Add(playedCard);
-
         var albumsContent = recentAlbums.Count == 0
             ? DashboardNoDataText()
             : DashboardCreateRecentAlbumsStrip(recentAlbums);
@@ -160,9 +149,96 @@ public partial class MainWindow : Window
             () => _ = ShowAllRecentAlbumsAsync(),
             albumsContent,
             albumsContent as ScrollViewer);
-        Grid.SetColumn(albumsCard, 2);
+
+        var grid = new Grid();
+        var historyHost = new ContentControl
+        {
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch
+        };
+        grid.Children.Add(historyHost);
         grid.Children.Add(albumsCard);
         DashboardPanel.Children.Add(grid);
+
+        var historyRefreshPending = false;
+        string? historyFingerprint = null;
+        ScrollViewer? historyCarousel = null;
+        historyHost.LostFocus += (_, _) =>
+        {
+            if (!historyRefreshPending) return;
+            historyRefreshPending = false;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = RefreshOpenDashboardHistoryAsync());
+        };
+
+        void UpdateHistory(List<DailyHistoryEntry> entries,
+            Dictionary<long, string> thumbs, HashSet<long> favorites)
+        {
+            var fingerprint = ViewPreviewStore.Fingerprint(new { entries, thumbs, favorites });
+            if (historyFingerprint == fingerprint) return;
+            if (TopLevel.GetTopLevel(historyHost)?.FocusManager?.GetFocusedElement() is Control focused &&
+                (ReferenceEquals(focused, historyHost) || historyHost.IsVisualAncestorOf(focused)))
+            {
+                // Leave the active replay control alive until keyboard focus moves away.
+                historyRefreshPending = true;
+                return;
+            }
+            historyFingerprint = fingerprint;
+            var offset = DashboardScrollViewer.Offset;
+            var carouselOffset = historyCarousel?.Offset ?? default;
+            var hasHistory = entries.Count > 0;
+            grid.ColumnDefinitions.Clear();
+            grid.RowDefinitions.Clear();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            if (hasHistory)
+            {
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            }
+            else
+            {
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            }
+            Grid.SetColumn(albumsCard, hasHistory ? 2 : 0);
+            Grid.SetRow(albumsCard, hasHistory ? 0 : 1);
+            Control content = hasHistory
+                ? DashboardCreateRecentlyPlayedStrip(entries, thumbs, favorites)
+                : new TextBlock
+                {
+                    Text = LocalizationManager.Current.DashboardRecentlyPlayedEmpty,
+                    FontSize = ResolveFontSize("FontSizeMeta"),
+                    Foreground = FindResource<IBrush>("AppSecondaryTextBrush"),
+                    TextWrapping = TextWrapping.Wrap
+                };
+            historyCarousel = content as ScrollViewer;
+            historyHost.Content = DashboardBuildMediaSectionCard(
+                LocalizationManager.Current.RecentlyPlayed,
+                hasHistory ? () => _ = ShowAllRecentlyPlayedAsync() : null,
+                content, content as ScrollViewer);
+            var version = _dashboardBuildVersion;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (version == _dashboardBuildVersion && historyFingerprint == fingerprint &&
+                    _currentTopLevelTag == "Dashboard" && DashboardScrollViewer.IsVisible &&
+                    ReferenceEquals(_dashboardUpdateHistory, (Action<List<DailyHistoryEntry>, Dictionary<long, string>, HashSet<long>>)UpdateHistory))
+                {
+                    DashboardScrollViewer.Offset = offset;
+                    if (historyCarousel is not null) historyCarousel.Offset = carouselOffset;
+                }
+            }, Avalonia.Threading.DispatcherPriority.Loaded);
+            // Retain current inputs for a later resize or language change.
+            var inputs = new
+            {
+                history = (Entries: entries, Thumbs: thumbs, FavoriteTrackIds: favorites),
+                Albums = DashboardAlbumDisplayInputs(recentAlbums)
+            };
+            _dashboardSectionInputs[DashboardMediaSection] = inputs;
+            _dashboardSectionFingerprints[DashboardMediaSection] = DashboardSectionFingerprint(inputs);
+            _dashboardSectionBuilders[DashboardMediaSection] = () =>
+                DashboardBuildMediaOverview(entries, thumbs, favorites, recentAlbums);
+        }
+        UpdateHistory(recentlyPlayed, recentThumbs, recentFavorites);
+        _dashboardUpdateHistory = UpdateHistory;
     }
 
     private Border DashboardBuildMediaSectionCard(

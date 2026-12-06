@@ -870,9 +870,10 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
 
 - After an ordinary Tracks load completes with zero displayed rows and no local
   folders or Orynivo Server sources, show the setup actions in the Tracks body
-  and hide its editorial, search, filters, and grid. The sidebar hint remains
-  available in other views. Closing Settings after adding the first source or
-  removing the last source refreshes ordinary Tracks.
+  and hide its editorial, search, filters, and grid. **Add music folders** is
+  the primary action, with Orynivo Server and output setup available beside it.
+  The sidebar hint remains available in other views. Closing Settings after
+  adding the first source or removing the last source refreshes ordinary Tracks.
 - The first profile dialog checks the catalog for legacy track, artist, and
   album favorites or personal track ratings before offering migration. Existing
   profile-scoped values and play history follow their original ownership rules.
@@ -2976,8 +2977,12 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   placement. Track contexts additionally expose file name, album artist, year,
   track/disc numbers, genre, bitrate, sample rate, bit depth, channels,
   composer, BPM, file size, added date, and ReplayGain values. Radio and podcast
-  tables expose only metadata appropriate to those catalogs. Artwork and action
-  columns stay fixed, and at least one selectable data column remains visible.
+  tables expose only metadata appropriate to those catalogs. Tracks hides Genre,
+  Duration, and Format by default to give the identity columns more room. Its
+  saved visibility, order, and widths still apply. Artist and album links in
+  Tracks use two lines and expose their full names in tooltips. Artwork and
+  action columns stay fixed, and at least one selectable data column remains
+  visible.
 - Identified data columns can be reordered by dragging their headers. The order
   is restored independently for each table/view; fixed artwork and action
   columns cannot be dragged.
@@ -3004,7 +3009,10 @@ build.
 
 The Dashboard greeting uses the hero’s available inner width to place its four
 library counters on the right. When the greeting and all four counters need more
-space, the counters wrap below the greeting actions.
+space, the counters wrap below the greeting actions. A short populated Dashboard
+viewport uses a more compact greeting with the same actions and counters. With
+no listening history, the media section shows a brief **Recently played** hint
+and gives **Recently added albums** the full width.
 
 Genre Cloud separates stable cache identity from completed-load generation.
 Ordinary invalidation rejects old source work while keeping up to sixteen stale
@@ -3134,7 +3142,9 @@ responsiveness, not a measured portable first-frame deadline.
   Next** entries, order, and position when the track starts. **Play again** uses
   the first playable entry in the current Recently Played list. The action
   appears below the greeting as soon as history is ready and uses the same
-  in-place replay path as the history cards.
+  in-place replay path as the history cards. Successful playback-history writes
+  refresh the open Dashboard replay action and history carousel without a whole
+  page rebuild.
 
   1. **Recently played** (`DashboardBuildRecentlyPlayed`, when history exists):
      a horizontal carousel of up to 20 cards from `GetRecentHistory` (deduped by

@@ -67,11 +67,13 @@ If the embedded video does not play in your browser,
   sources, Infinite Mix that keeps a queue replenished from your listening
   habits, internet radio, podcasts, and lyrics. Use **Play again** near the top
   of Dashboard for the latest playable track or choose a track from **Recently
-  Played** using Tab and Enter or Space. **Random playback** starts a local
-  track while preserving the **Up Next** queue. With no music source configured,
-  Dashboard focuses on music folder, Orynivo Server, and output setup. The
-  library sections appear once a music source is configured. **Add music
-  folders** opens the folder picker and shows scan progress in Settings.
+  Played** using Tab and Enter or Space. The open Dashboard updates as playback
+  history is saved. **Random playback** starts a local track while preserving
+  the **Up Next** queue. With no music source configured, Dashboard focuses on
+  music folder, Orynivo Server, and output setup. The library sections appear
+  once a music source is configured. **Add music folders** is the primary setup
+  action in Dashboard and **Tracks**. It opens the folder picker and shows scan
+  progress in Settings.
 - **AirPlay to your Hi-Fi.** RAOP receiver discovery on every platform plus a
   native AirPlay 2 bridge, verified with clean audible playback on a Sonos
   stereo pair.
@@ -1003,7 +1005,9 @@ FFmpeg.
   analytics, history-based album recommendations with period and mood selectors
   plus a persisted List/animated cover-stage view, quick access, and a clickable
   playback calendar. Album rankings retain artwork, and linked genres open the
-  matching filtered track list.
+  matching filtered track list. In short windows the greeting uses less vertical
+  space. Before tracks have been played, a brief **Recently played** hint leaves
+  the full width for **Recently added albums**.
 - Dashboard performance investigations can use the bounded rolling
   `logs/dashboard-performance.log` beneath the Orynivo data directory. It
   contains only phase names, elapsed times, build outcome, and server count;
@@ -1833,13 +1837,16 @@ interleave between roots or make the reported foreground scan appear stalled.
 Desktop tables can be sorted ascending or descending by clicking their data
 column headers. Formatted numeric, date, duration, source, favorite, and rating
 columns sort by their underlying values rather than their rendered labels.
-Right-clicking the artist-detail track table header opens the same complete
-track-column chooser used by the main track views; its selection, order, and
-widths are stored independently for that detail table. Each local directory also
-offers **Re-read metadata** in Settings. This explicit maintenance scan
-processes timestamp-unchanged files again and is useful when a database contains
-stale tags from an older scan. It preserves track favorites and artist profiles,
-and carries downloaded album artwork plus album favorites to a corrected album
+**Tracks** gives title, artist, and album priority by default. **Genre**,
+**Duration**, and **Format** can be enabled in the column chooser. Artist and
+album names wrap to two lines and are shown in full on hover. Right-clicking the
+artist-detail track table header opens the same complete track-column chooser
+used by the main track views; its selection, order, and widths are stored
+independently for that detail table. Each local directory also offers **Re-read
+metadata** in Settings. This explicit maintenance scan processes
+timestamp-unchanged files again and is useful when a database contains stale
+tags from an older scan. It preserves track favorites and artist profiles, and
+carries downloaded album artwork plus album favorites to a corrected album
 identity within the same physical directory. Transient metadata-read failures
 are retried and reported as failed files; they never replace an existing track's
 tags with empty values. The Library Doctor also highlights conservatively

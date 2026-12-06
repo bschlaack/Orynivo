@@ -137,13 +137,23 @@ public partial class MainWindow : Window
         return column;
     }
 
+    /// <summary>Creates a sortable artist or album navigation column.</summary>
+    /// <param name="header">The localized column heading.</param>
+    /// <param name="property">The bound content-row property.</param>
+    /// <param name="width">The default fixed width in pixels.</param>
+    /// <param name="star">Whether the column shares remaining width.</param>
+    /// <param name="entityType">The artist or album navigation target.</param>
+    /// <param name="starWeight">The proportional width allocation.</param>
+    /// <param name="wrapIdentity">Whether identity text uses two compact lines.</param>
+    /// <returns>The configured navigation column.</returns>
     private DataGridTemplateColumn CreateEntityLinkColumn(
         string header,
         string property,
         double width,
         bool star,
         string entityType,
-        double starWeight = 1)
+        double starWeight = 1,
+        bool wrapIdentity = false)
     {
         EventHandler<RoutedEventArgs> clickHandler = entityType == "Artist"
             ? ArtistLinkButton_OnClick
@@ -156,12 +166,32 @@ public partial class MainWindow : Window
             Width = star
                 ? new DataGridLength(starWeight, DataGridLengthUnitType.Star)
                 : new DataGridLength(width),
-            CellTemplate = new FuncDataTemplate<ContentRow>((row, _) =>
+            CellTemplate = new FuncDataTemplate<ContentRow>((_, _) =>
             {
                 var button = new Button
                 {
                     Theme = FindResource<ControlTheme>("EntityLinkButtonTheme")
                 };
+                if (wrapIdentity)
+                {
+                    button.Classes.Add("trackIdentity");
+                    var fullName = new TextBlock
+                    {
+                        TextWrapping = TextWrapping.Wrap,
+                        MaxWidth = 360,
+                        Foreground = FindResource<IBrush>("AppPrimaryTextBrush")
+                    };
+                    fullName.Bind(TextBlock.TextProperty, new Binding(nameof(Button.Content)) { Source = button });
+                    ToolTip.SetTip(button, new ToolTip
+                    {
+                        Background = FindResource<IBrush>("AppSurfaceBrush"),
+                        Foreground = FindResource<IBrush>("AppPrimaryTextBrush"),
+                        BorderBrush = FindResource<IBrush>("AppGridLineBrush"),
+                        BorderThickness = new Thickness(1),
+                        Padding = new Thickness(8, 4),
+                        Content = fullName
+                    });
+                }
                 button.Bind(Button.ContentProperty, new Binding(property));
                 button.Bind(Button.TagProperty, new Binding("."));
                 button.Click += clickHandler;
@@ -578,7 +608,10 @@ public partial class MainWindow : Window
                 AddTrackColumns(includeFavorite: true, includeSource: true, includeGenreByDefault: true);
                 AddQueueActions();
                 break;
-            default: // Tracks
+            case "Tracks":
+                AddTrackColumns(includeFavorite: true, includeSource: true, includeGenreByDefault: false, includeDurationAndFormatByDefault: false);
+                break;
+            default:
                 AddTrackColumns(includeFavorite: true, includeSource: true, includeGenreByDefault: true);
                 break;
         }
@@ -602,7 +635,8 @@ public partial class MainWindow : Window
             double starWeight = 1,
             bool defaultVisible = true)
         {
-            var column = CreateEntityLinkColumn(header, prop, width, star, entityType, starWeight);
+            var column = CreateEntityLinkColumn(header, prop, width, star, entityType, starWeight,
+                wrapIdentity: view == "Tracks");
             column.Tag = key;
             column.IsVisible = defaultVisible;
             grid.Columns.Add(column);
@@ -683,18 +717,22 @@ public partial class MainWindow : Window
             grid.Columns.Add(column);
         }
 
-        void AddTrackColumns(bool includeFavorite, bool includeSource, bool includeGenreByDefault)
+        void AddTrackColumns(
+            bool includeFavorite,
+            bool includeSource,
+            bool includeGenreByDefault,
+            bool includeDurationAndFormatByDefault = true)
         {
             if (includeFavorite)
                 AddFavorite();
             if (includeSource)
                 AddSourceBadge();
-            Add(LocalizationManager.Current.Title, nameof(ContentRow.Title), 0, "title", star: true, starWeight: 2.3);
-            AddEntityLink(LocalizationManager.Current.Artist, nameof(ContentRow.Artist), 0, "artist", true, "Artist", 1.05);
-            AddEntityLink(LocalizationManager.Current.Album, nameof(ContentRow.Album), 0, "album", true, "Album", 1.05);
+            Add(LocalizationManager.Current.Title, nameof(ContentRow.Title), 0, "title", star: true, starWeight: view == "Tracks" ? 1.5 : 2.3);
+            AddEntityLink(LocalizationManager.Current.Artist, nameof(ContentRow.Artist), 0, "artist", true, "Artist", view == "Tracks" ? 1.25 : 1.05);
+            AddEntityLink(LocalizationManager.Current.Album, nameof(ContentRow.Album), 0, "album", true, "Album", view == "Tracks" ? 1.25 : 1.05);
             Add(LocalizationManager.Current.Genre, nameof(ContentRow.Genre), 120, "genre", defaultVisible: includeGenreByDefault);
-            Add(LocalizationManager.Current.Duration, nameof(ContentRow.Duration), 80, "duration", right: true);
-            Add(LocalizationManager.Current.Format, nameof(ContentRow.Format), 80, "format");
+            Add(LocalizationManager.Current.Duration, nameof(ContentRow.Duration), 80, "duration", right: true, defaultVisible: includeDurationAndFormatByDefault);
+            Add(LocalizationManager.Current.Format, nameof(ContentRow.Format), 80, "format", defaultVisible: includeDurationAndFormatByDefault);
             Add(LocalizationManager.Current.AlbumArtist, nameof(ContentRow.AlbumArtist), 180, "albumArtist", defaultVisible: false);
             Add(LocalizationManager.Current.Year, nameof(ContentRow.Year), 80, "year", right: true, defaultVisible: false);
             Add(LocalizationManager.Current.TrackNumber, nameof(ContentRow.TrackNumber), 90, "trackNumber", right: true, defaultVisible: false);

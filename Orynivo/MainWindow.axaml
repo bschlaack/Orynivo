@@ -453,6 +453,23 @@
             <Style Selector="^.setupAction">
                 <Setter Property="FocusAdorner" Value="{x:Null}"/>
             </Style>
+            <Style Selector="^.setupPrimary">
+                <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}"/>
+            </Style>
+            <Style Selector="^.setupPrimary:pointerover /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AppAccentTextBrush}"/>
+            </Style>
+            <Style Selector="^.setupPrimary:pressed /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AppAccentTextBrush}"/>
+            </Style>
+            <Style Selector="^.setupPrimary:focus-visible /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AppAccentTextBrush}"/>
+            </Style>
             <Style Selector="^:disabled /template/ Border#Bd">
                 <Setter Property="Opacity" Value="0.38"/>
             </Style>
@@ -694,6 +711,10 @@
                                TextTrimming="CharacterEllipsis"/>
                 </ControlTemplate>
             </Setter>
+            <Style Selector="^.trackIdentity /template/ TextBlock#Text">
+                <Setter Property="TextWrapping" Value="Wrap"/>
+                <Setter Property="MaxLines" Value="2"/>
+            </Style>
             <Style Selector="^:pointerover /template/ TextBlock#Text">
                 <Setter Property="Foreground" Value="{DynamicResource AppAccentBrush}"/>
                 <Setter Property="TextDecorations" Value="Underline"/>
@@ -1711,7 +1732,7 @@
                                FontSize="{DynamicResource FontSizeBody}" TextWrapping="Wrap"/>
                     <WrapPanel Orientation="Horizontal">
                         <Button x:Name="TracksSetupDirectoriesButton"
-                                Classes="setupAction" Margin="0,0,8,6" Padding="14,8"
+                                Classes="setupAction setupPrimary" Margin="0,0,8,6" Padding="14,8"
                                 AutomationProperties.Name="{DynamicResource L_LibrarySetupAddFolders}"
                                 Theme="{StaticResource HeaderFilterButtonTheme}"
                                 Click="LibrarySetupButton_OnClick">

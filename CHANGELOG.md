@@ -17,11 +17,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   windows.
 - Show library setup on the Dashboard until a local folder or Orynivo Server is
   configured.
-- Keep title, artist, and album readable in **Tracks** at narrow widths.
+- Give title, artist, and album more room in **Tracks** by making **Genre**,
+  **Duration**, and **Format** optional in the default view.
 - Ask for confirmation before removing upcoming tracks with **Clear queue**.
 - Name unavailable sources in library and search retry notices while keeping
   results from sources that responded.
 - Open the folder picker directly from **Add music folders** in library setup.
+- Condense the Dashboard greeting in short windows so the music sections appear
+  sooner.
+- Show a compact **Recently played** hint until listening history exists, and
+  give **Recently added albums** the full available width.
+- Highlight **Add music folders** when **Tracks** opens before a library source
+  is configured.
+- Wrap artist and album names in **Tracks** and show their full text on hover.
+- Refresh **Recently played** and **Play again** on the open Dashboard after
+  saving playback history.
 
 ## [0.50.1] - 2026-12-05
 

@@ -95,7 +95,9 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
 - Ordinary Tracks shows primary setup after a complete zero-row load with no
   configured local or Orynivo Server source. Hide its editorial and filtering
   controls during setup. Refresh Tracks when Settings adds the first source or
-  removes the last one. Keep the sidebar action as a fallback in other views.
+  removes the last one. Emphasize **Add music folders** in Tracks and keep the
+  Orynivo Server and output actions visible as secondary options. Keep the
+  sidebar action as a fallback in other views.
 - The first profile prompt offers migration only when the catalog contains
   legacy favorites or personal ratings. Profile creation and history retain
   their existing ownership rules.
@@ -1434,10 +1436,13 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   persist its authenticated playback URL or API key.
 - The Up Next table uses the same selectable track-column set as the Tracks
   view. By default, title, artist, and album come first in Tracks and follow the
-  position in Up Next. Both tables keep readable minimum widths for them and
-  allow horizontal scrolling. The desktop clear action confirms before changing
-  the queue. Album and artist cells remain navigation links, and queue refreshes
-  during track transitions must restore the prior pixel scroll offset.
+  position in Up Next. Tracks defaults Genre, Duration, and Format to hidden;
+  the column chooser still offers them and restores saved user selections. Both
+  tables keep readable minimum widths for the identity columns and allow
+  horizontal scrolling. Tracks artist and album links wrap to two lines and
+  offer the full name on hover. The desktop clear action confirms before
+  changing the queue. Album and artist cells remain navigation links, and queue
+  refreshes during track transitions must restore the prior pixel scroll offset.
 - In the shared view header, keep primary navigation, wrapping actions, and
   search readable at the minimum window width.
 - Interface languages include German, English, French, Spanish, Russian, and
@@ -1535,16 +1540,22 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   process `PATH`.
 - Dashboard greeting actions precede the four library counters in reading and
   keyboard order. Let the greeting grow and its groups reflow with available
-  width so no action or counter is covered or clipped. With no configured
-  library source, surface the existing music folder, Orynivo Server, and output
-  setup actions in the greeting, with music folder setup first. Hide the other
-  Dashboard sections and skip their refresh until a source is configured. The
-  shared music folder setup action opens the Settings folder picker and uses the
-  existing directory scan flow.
+  width so no action or counter is covered or clipped. Condense spacing and omit
+  the welcome overline and invitation in short populated Dashboard viewports.
+  With no configured library source, surface music folder, Orynivo Server, and
+  output setup actions in the greeting, with music folder setup first. Hide the
+  other Dashboard sections and skip their refresh until a source is configured.
+  The shared music folder setup action opens the Settings folder picker and uses
+  the existing directory scan flow.
 - Dashboard **Random playback** selects an available local track and starts it
   through the shared playback coordinator. Preserve the active **Up Next**
   entries, their order, and the queue position at random-play admission. Discard
   stale random selections when a newer playback action owns the transport.
+- With empty listening history, the Dashboard uses a compact Recently Played
+  hint and gives Recently Added the full width. Once history is available, the
+  media section shows both carousels side by side. Persisting a completed or
+  interrupted play refreshes Recently Played and Play again in place on an open
+  Dashboard. Guard updates against navigation and profile changes.
 - Dashboard Recently Played and Recently Added use 20-item horizontal carousels
   with smoothly animated vector previous/next controls placed in the header
   immediately before Show all; controls must never overlay the cards or change

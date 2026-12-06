@@ -763,6 +763,8 @@ public sealed record LocalizedStrings(
     public string DashboardWelcomeBack { get; init; } = "";
     /// <summary>Gets the longer dashboard hero invitation.</summary>
     public string DashboardHeroHint { get; init; } = "";
+    /// <summary>Gets the empty-state message shown before any tracks have been played.</summary>
+    public string DashboardRecentlyPlayedEmpty { get; init; } = "";
     /// <summary>Gets the dashboard random-play action label.</summary>
     public string DashboardRandomPlayback { get; init; } = "";
     /// <summary>Gets the dashboard action for replaying a recent track.</summary>

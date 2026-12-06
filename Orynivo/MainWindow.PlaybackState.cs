@@ -394,6 +394,9 @@ public partial class MainWindow : Window
         current.Dispose();
     }
 
+    /// <summary>Finalizes playback history and refreshes the visible Dashboard after persistence.</summary>
+    /// <param name="completed">Whether the track reached its natural end.</param>
+    /// <param name="positionSeconds">The final position, or the player position when omitted.</param>
     private void RecordPlaybackEnd(bool completed, double? positionSeconds = null)
     {
         _lastFmScrobbler.Complete(
@@ -402,6 +405,7 @@ public partial class MainWindow : Window
 
         if (_currentPlayHistoryId is not long historyId)
             return;
+        var historySaved = false;
         try
         {
             using var db = AudioDatabase.OpenDefault();
@@ -409,12 +413,15 @@ public partial class MainWindow : Window
                 historyId,
                 positionSeconds ?? _player?.Position.TotalSeconds ?? 0,
                 completed);
+            historySaved = true;
         }
         catch { }
         finally
         {
             _currentPlayHistoryId = null;
             InvalidateDashboardCatalogCache();
+            if (historySaved)
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = RefreshOpenDashboardHistoryAsync());
             _ = SyncProfileHistoryInBackgroundAsync();
         }
     }

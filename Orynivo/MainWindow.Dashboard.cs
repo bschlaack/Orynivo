@@ -90,6 +90,7 @@ public partial class MainWindow : Window
     private RecommendationPeriod _dashboardRecommendationPeriod = RecommendationPeriod.LastMonth;
     private RecommendationMood _dashboardRecommendationMood;
     private int _dashboardRecommendationStageIndex;
+    private Action? _dashboardGreetingDensityUpdate;
 
     private sealed record DashboardRecommendationCandidate(
         DashboardAlbum Album,
@@ -189,6 +190,7 @@ public partial class MainWindow : Window
         // full-page "show all" views share this surface but must not be replaced.
         if (!DashboardScrollViewer.IsVisible || _currentTopLevelTag != "Dashboard")
             return;
+        _dashboardGreetingDensityUpdate?.Invoke();
         if (ComputeDashboardTwoColumn() == _dashboardTwoColumnLayout)
             return;
         await BuildDashboardAsync();
@@ -500,6 +502,7 @@ public partial class MainWindow : Window
     /// <summary>Builds the personal greeting hero shown at the top of the dashboard.</summary>
     private void DashboardBuildGreeting(DashboardLibrarySummary summary)
     {
+        _dashboardGreetingDensityUpdate = null;
         var hour = DateTime.Now.Hour;
         var greeting = hour switch
         {
@@ -536,16 +539,18 @@ public partial class MainWindow : Window
         var content = new StackPanel { Spacing = groupGap, VerticalAlignment = VerticalAlignment.Center };
         var hasSources = HasConfiguredLibrarySources;
         var intro = new StackPanel { Spacing = 5 };
+        TextBlock? welcomeOverline = null;
         if (hasSources)
         {
-            intro.Children.Add(new TextBlock
+            welcomeOverline = new TextBlock
             {
                 Text = LocalizationManager.Current.DashboardWelcomeBack,
                 FontSize = ResolveFontSize("FontSizeMeta"),
                 FontWeight = FontWeight.Bold,
                 LetterSpacing = 1.8,
                 Foreground = new SolidColorBrush(Color.Parse("#78A8EA"))
-            });
+            };
+            intro.Children.Add(welcomeOverline);
         }
         intro.Children.Add(new TextBlock
         {
@@ -555,7 +560,7 @@ public partial class MainWindow : Window
             Foreground = Brushes.White,
             TextWrapping = TextWrapping.Wrap
         });
-        intro.Children.Add(new TextBlock
+        var greetingHint = new TextBlock
         {
             Text = hasSources ? LocalizationManager.Current.DashboardHeroHint : LocalizationManager.Current.LibraryEmptyHint,
             FontSize = ResolveFontSize("FontSizeBody"),
@@ -564,7 +569,8 @@ public partial class MainWindow : Window
             MaxWidth = greetingWidth,
             HorizontalAlignment = HorizontalAlignment.Left,
             TextAlignment = TextAlignment.Left
-        });
+        };
+        intro.Children.Add(greetingHint);
         content.Children.Add(intro);
 
         if (!hasSources)
@@ -659,6 +665,24 @@ public partial class MainWindow : Window
             // Use the hero's inner width, after sidebar, scrollbar and padding.
             var sideBySideWidth = greetingWidth + groupGap
                 + values.Length * DashboardHeroStatTileWidth + (values.Length - 1) * statGap;
+            var compact = false;
+            void ApplyDensity()
+            {
+                compact = DashboardScrollViewer.Bounds.Height is > 0 and < 510;
+                heroContent.Padding = compact
+                    ? new Thickness(24, 12)
+                    : new Thickness(24, 20);
+                content.Spacing = compact ? 10 : groupGap;
+                greetingHint.IsVisible = !compact;
+                if (welcomeOverline is not null)
+                    welcomeOverline.IsVisible = !compact;
+
+                if (Grid.GetRow(stats) != 0)
+                    stats.Margin = new Thickness(0, compact ? 10 : groupGap, 0, 0);
+            }
+
+            _dashboardGreetingDensityUpdate = ApplyDensity;
+            ApplyDensity();
             layout.SizeChanged += (_, e) =>
             {
                 var sideBySide = e.NewSize.Width >= sideBySideWidth;
@@ -669,7 +693,9 @@ public partial class MainWindow : Window
                 Grid.SetColumnSpan(stats, sideBySide ? 1 : 2);
                 Grid.SetColumn(stats, sideBySide ? 1 : 0);
                 Grid.SetRow(stats, sideBySide ? 0 : 1);
-                stats.Margin = sideBySide ? default : new Thickness(0, groupGap, 0, 0);
+                stats.Margin = sideBySide
+                    ? default
+                    : new Thickness(0, compact ? 10 : groupGap, 0, 0);
             };
             heroContent.Child = layout;
         }
