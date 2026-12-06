@@ -908,7 +908,8 @@ FFmpeg.
   cards expose a lightweight hover overlay, and longer content loads use a
   compact skeleton/progress state instead of a static blank/loading view.
 - Linked artist and album names for direct navigation to artist albums and album
-  tracks
+  tracks. Player metadata without a library link remains readable with the
+  keyboard.
 - Session-wide Back navigation across sidebar views, search results, dashboard
   links, artist/album drill-downs, playlists, podcasts, radio, folders, and Plex
   library views. Mixed local/Orynivo Server artist and album views remain

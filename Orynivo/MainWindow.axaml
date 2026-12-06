@@ -3753,7 +3753,29 @@
                                            TextWrapping="Wrap" MaxWidth="270"/>
                             </ToolTip.Tip>
                         </Button>
-                        <TextBlock x:Name="NowPlayingAlbumBlock" IsVisible="False"/>
+                        <TextBlock x:Name="NowPlayingAlbumBlock"
+                                   Classes="fullTitleOnFocus"
+                                   Focusable="True"
+                                   AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                   ToolTip.IsOpen="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}"
+                                   ToolTip.Placement="TopEdgeAlignedLeft"
+                                   Foreground="{DynamicResource AppSecondaryTextBrush}"
+                                   FontSize="{DynamicResource FontSizeMeta}"
+                                   Margin="0,2,0,0"
+                                   TextTrimming="CharacterEllipsis">
+                            <TextBlock.IsVisible>
+                                <MultiBinding Converter="{x:Static conv:BoolConverters.And}">
+                                    <Binding Path="IsEnabled" ElementName="NowPlayingAlbumButton"
+                                             Converter="{x:Static conv:BoolConverters.Not}"/>
+                                    <Binding Path="Text" RelativeSource="{RelativeSource Self}"
+                                             Converter="{x:Static conv:StringConverters.IsNotNullOrEmpty}"/>
+                                </MultiBinding>
+                            </TextBlock.IsVisible>
+                            <ToolTip.Tip>
+                                <TextBlock Text="{Binding Text, ElementName=NowPlayingAlbumBlock}"
+                                           TextWrapping="Wrap" MaxWidth="270"/>
+                            </ToolTip.Tip>
+                        </TextBlock>
                         <Button x:Name="NowPlayingArtistButton"
                                 Content="{Binding Text, ElementName=NowPlayingArtistBlock}"
                                 ToolTip.IsOpen="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}"
@@ -3763,6 +3785,7 @@
                                 FontSize="{DynamicResource FontSizeMeta}"
                                 Margin="0,2,0,0"
                                 IsEnabled="False"
+                                IsVisible="{Binding IsEnabled, RelativeSource={RelativeSource Self}}"
                                 Theme="{StaticResource EntityLinkButtonTheme}"
                                 Click="NowPlayingArtistButton_OnClick">
                             <ToolTip.Tip>
@@ -3770,7 +3793,29 @@
                                            TextWrapping="Wrap" MaxWidth="270"/>
                             </ToolTip.Tip>
                         </Button>
-                        <TextBlock x:Name="NowPlayingArtistBlock" IsVisible="False"/>
+                        <TextBlock x:Name="NowPlayingArtistBlock"
+                                   Classes="fullTitleOnFocus"
+                                   Focusable="True"
+                                   AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                   ToolTip.IsOpen="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}"
+                                   ToolTip.Placement="TopEdgeAlignedLeft"
+                                   Foreground="{DynamicResource AppSecondaryTextBrush}"
+                                   FontSize="{DynamicResource FontSizeMeta}"
+                                   Margin="0,2,0,0"
+                                   TextTrimming="CharacterEllipsis">
+                            <TextBlock.IsVisible>
+                                <MultiBinding Converter="{x:Static conv:BoolConverters.And}">
+                                    <Binding Path="IsEnabled" ElementName="NowPlayingArtistButton"
+                                             Converter="{x:Static conv:BoolConverters.Not}"/>
+                                    <Binding Path="Text" RelativeSource="{RelativeSource Self}"
+                                             Converter="{x:Static conv:StringConverters.IsNotNullOrEmpty}"/>
+                                </MultiBinding>
+                            </TextBlock.IsVisible>
+                            <ToolTip.Tip>
+                                <TextBlock Text="{Binding Text, ElementName=NowPlayingArtistBlock}"
+                                           TextWrapping="Wrap" MaxWidth="270"/>
+                            </ToolTip.Tip>
+                        </TextBlock>
                         <Grid ColumnDefinitions="Auto,*" Margin="0,2,0,0">
                             <Border x:Name="ReplayGainBadgeBorder"
                                     IsVisible="False"

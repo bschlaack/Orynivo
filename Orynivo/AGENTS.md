@@ -307,10 +307,10 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   leading default track columns, preserve custom arrangements, and collapse
   empty result groups. Track search wraps the title and places artist and album
   underneath it. In **Tracks**, allow two title lines. Show full track, artist,
-  and album names on keyboard focus in **Tracks** and the player. Name
-  unavailable sources in the shared retry notice using configured or localized
-  display labels. Show no-match guidance only after a complete search with no
-  results.
+  and album names on keyboard focus in **Tracks** and the player. Keep player
+  metadata focusable when there is no linked library entry. Name unavailable
+  sources in the shared retry notice using configured or localized display
+  labels. Show no-match guidance only after a complete search with no results.
 - The mobile web remote is a separate opt-in LAN endpoint with its own port and
   generated bearer token; never reuse MCP enablement, permissions, or tokens.
   Its public page may be loaded without authentication so a user can enter the

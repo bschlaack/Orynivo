@@ -52,7 +52,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Share a row between the **Dashboard** title and **Search** when space allows
   in short windows.
 - Keep the alphabet index scrollable in short library views and show full artist
-  and album names on keyboard focus in **Tracks** and the player.
+  and album names on keyboard focus in **Tracks** and the player, including
+  player metadata without a linked library entry.
 
 ## [0.50.1] - 2026-12-05
 

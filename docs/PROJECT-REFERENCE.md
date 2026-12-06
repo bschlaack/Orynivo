@@ -1577,7 +1577,8 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   track columns. Track search gives the wrapping title the remaining width and
   shows artist and album beneath it. **Tracks** uses a two-line title with a
   full-title tooltip. Artist and album names also show their full text on
-  keyboard focus in Tracks and the player. The facet rows live in
+  keyboard focus in **Tracks** and the player. Player metadata without a linked
+  entry is displayed as focusable text. The facet rows live in
   `_orynivoTrackFacets` while a remote Tracks view is active and are cleared
   otherwise. Remote folder tree file nodes must register the same `ContentRow`
   metadata as remote Tracks rows before queuing playback. This is required so
