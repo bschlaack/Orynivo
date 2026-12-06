@@ -150,7 +150,7 @@
         </Style>
     </Window.Styles>
 
-    <Grid Margin="20">
+    <Grid Margin="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -161,13 +161,18 @@
         <TextBlock Text="{Binding DialogTitle}"
                    FontSize="{DynamicResource FontSizeTitle}"
                    FontWeight="SemiBold"
+                   TextWrapping="Wrap"
                    Foreground="{DynamicResource AppPrimaryTextBrush}"
-                   Margin="0,0,0,16"/>
+                   Margin="0,0,0,8"/>
 
-        <WrapPanel x:Name="FilterPanel"
-                   Grid.Row="1"
-                   Orientation="Horizontal"
-                   Margin="0,0,0,14"/>
+        <ScrollViewer Grid.Row="1"
+                      MaxHeight="60"
+                      Margin="0,0,0,8"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto">
+            <WrapPanel x:Name="FilterPanel"
+                       Orientation="Horizontal"/>
+        </ScrollViewer>
 
         <Grid Grid.Row="2">
             <TextBlock Text="{DynamicResource L_DailyHistoryNoEntries}"
@@ -278,7 +283,7 @@
                 Content="{DynamicResource L_Close}"
                 Width="100"
                 Height="34"
-                Margin="0,16,0,0"
+                Margin="0,8,0,0"
                 HorizontalAlignment="Right"
                 Click="CloseButton_OnClick"/>
     </Grid>

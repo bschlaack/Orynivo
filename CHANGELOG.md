@@ -10,6 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Fit **Track information** and the **Listening history** dialog to small work
+  areas at high display scaling so **Close** remains visible.
+- Improve the contrast of **Save** in the dark Orynivo Server dialog.
+- Include matching local tracks in filtered **Search** when they rank beyond the
+  first 500 unfiltered candidates.
+
 - Keep **Settings** usable at high display scaling and show connection test
   feedback in a separate footer above the Orynivo Server dialog actions.
 - Start the selected podcast episode with Enter or the padded **Play** button.

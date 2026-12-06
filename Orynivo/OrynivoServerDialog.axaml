@@ -49,7 +49,7 @@
                       TargetType="Button"
                       BasedOn="{StaticResource ServerDialogButtonTheme}">
             <Setter Property="Background" Value="{DynamicResource AppTransportPlayBrush}"/>
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Style Selector="^:pointerover /template/ Border#ButtonBorder">
                 <Setter Property="Background" Value="{DynamicResource AppTransportPlayHoverBrush}"/>

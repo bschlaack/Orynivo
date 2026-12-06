@@ -236,13 +236,31 @@ public partial class MainWindow : Window
         using var db = AudioDatabase.OpenDefault();
 
         var trackIds = ids.Tracks.Ids;
-        if (filters.HasTrackFilters && trackIds.Count > 0)
+        IReadOnlyDictionary<long, float> trackScores = ids.Tracks.Scores;
+        if (filters.HasTrackFilters)
         {
-            var allowed = db.GetTrackFacetsByIds(trackIds)
-                .Where(facet => filters.Matches(facet))
-                .Select(facet => facet.Id)
-                .ToHashSet();
-            trackIds = trackIds.Where(allowed.Contains).ToList();
+            trackIds = [];
+            var filteredScores = new Dictionary<long, float>();
+            foreach (var batch in TrackSearchIndex.SearchTrackBatches(query, cancellationToken: token))
+            {
+                token.ThrowIfCancellationRequested();
+                var allowed = db.GetTrackFacetsByIds(batch.Ids)
+                    .Where(filters.Matches)
+                    .Select(facet => facet.Id)
+                    .ToHashSet();
+                foreach (var id in batch.Ids)
+                {
+                    if (!allowed.Contains(id))
+                        continue;
+                    trackIds.Add(id);
+                    filteredScores[id] = batch.Scores[id];
+                    if (trackIds.Count == 500)
+                        break;
+                }
+                if (trackIds.Count == 500)
+                    break;
+            }
+            trackScores = filteredScores;
         }
 
         var albumScores = BuildEntityScores(db.GetAlbumIdsByTrackIds(ids.Albums.Ids), ids.Albums.Scores);
@@ -252,7 +270,7 @@ public partial class MainWindow : Window
         return new LibrarySearchRows(
             Tracks: SortBySearchScore(
                 db.GetTrackListByIds(trackIds).Select(ToTrackContentRow),
-                ids.Tracks.Scores),
+                trackScores),
             Albums: SortBySearchScore(
                 db.GetAlbumsByTrackIds(ids.Albums.Ids).Select(ToAlbumContentRow),
                 albumScores),

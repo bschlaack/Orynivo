@@ -846,10 +846,10 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   **Settings** button as the fallback. The equalizer groups each filter's
   labeled numeric fields so they wrap within the available width.
 - `Orynivo/WindowWorkArea.cs` constrains the Orynivo Server, duplicate review,
-  and **Infinite Mix** dialogs to the scaled work area. Their action rows stay
-  outside the scrollable content. Server actions wrap within narrow work areas.
-  Setup fields expose localized automation names and the server connection
-  status is a polite live region.
+  **Track information**, **Listening history**, and **Infinite Mix** dialogs to
+  the scaled work area. Their action rows stay outside the scrollable content.
+  Server actions wrap within narrow work areas. Setup fields expose localized
+  automation names and the server connection status is a polite live region.
 - Dashboard totals use the compact Orynivo Server summary when available. Full
   track facets and album lists are fallback requests for older servers. The
   favorite count validates only track IDs marked in the active profile.
@@ -3475,8 +3475,9 @@ responsiveness, not a measured portable first-frame deadline.
   by category/source/ID plus outer scroll offset, with a deferred navigation
   guard. A selection requesting no sources completes empty without entering the
   source-backed catalog cache.
-- Filtered local search reads track facets only for Lucene's candidate IDs
-  through `AudioDatabase.GetTrackFacetsByIds` and retains their ranking.
+- Filtered local search reads track facets for ranked Lucene candidate pages
+  through `AudioDatabase.GetTrackFacetsByIds`. It applies the track result limit
+  after filtering and retains Lucene's ranking.
 - **Folder structure**: configured library roots start expanded; child folders
   load lazily; double-clicking a track queues its direct folder sorted by disc,
   track number, and file name
