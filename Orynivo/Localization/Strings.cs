@@ -1231,9 +1231,9 @@ public sealed record LocalizedStrings(
     public string LibraryLoadRetry { get; init; } = "";
     /// <summary>Gets the busy label while retrying the current catalog.</summary>
     public string LibraryLoadRetrying { get; init; } = "";
-    /// <summary>Gets the incomplete search notice with an unavailable-source count.</summary>
+    /// <summary>Gets the incomplete search notice with the unavailable sources’ display names.</summary>
     public string SearchLoadPartial { get; init; } = "";
-    /// <summary>Gets the failed search notice with an unavailable-source count.</summary>
+    /// <summary>Gets the failed search notice with the unavailable sources’ display names.</summary>
     public string SearchLoadFailed { get; init; } = "";
     /// <summary>Gets the label for searches across the local library and configured Orynivo Servers.</summary>
     public string SearchScopeFullLibrary { get; init; } = "";

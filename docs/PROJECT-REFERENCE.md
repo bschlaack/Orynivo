@@ -1349,6 +1349,10 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   `GetAlbumArtworkUrl`, `GetArtistArtworkUrl`, and `GetTrackArtworkUrl` are pure
   URL builders that include `?key=` so the URLs can be passed directly to FFmpeg
   or Avalonia's image loader
+- The shared content header gives navigation and the title their own row.
+  Actions wrap, and search has a dedicated field below them. Up Next defaults to
+  position, title, artist, and album before secondary metadata. Its identity
+  columns retain minimum widths and scroll horizontally when needed.
 - The main sidebar library accordion is labelled **Library**/**Bibliothek**. Its
   shared Genre Cloud view merges compact snapshots from the local library and
   every configured Orynivo Server; remote recommendations retain their server
@@ -1564,7 +1568,9 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   accent-bordered card style as the library headline/intro card for local and
   remote results. Only categories with rows are shown. A complete search with no
   rows shows one no-match message, and an incomplete search uses the shared
-  retry notice while retaining any successful rows. The **Source** column
+  retry notice with the unavailable sources' display names while retaining any
+  successful rows. The notice uses localized fallback labels for unnamed or
+  removed sources and keeps connection details private. The **Source** column
   displays readable provenance, and **Duration** is among the leading default
   track columns. The facet rows live in `_orynivoTrackFacets` while a remote
   Tracks view is active and are cleared otherwise. Remote folder tree file nodes
@@ -2985,6 +2991,11 @@ media, recommendations and listening statistics refresh independently. Display
 fingerprints retain unchanged controls. Expensive in-flight phases are shared;
 publication retains build/root navigation, catalog generation and outer Back
 ownership. Show all pages retain their separate ownership of the shared panel.
+
+With no local folders or Orynivo Servers configured, the Dashboard displays only
+the setup hero and skips the media, history, recommendations, and statistics
+refreshes. Configuring a library source restores the full Dashboard on the next
+build.
 
 The Dashboard greeting uses the hero’s available inner width to place its four
 library counters on the right. When the greeting and all four counters need more

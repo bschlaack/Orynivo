@@ -1298,15 +1298,12 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <Button x:Name="BackButton"
@@ -1330,7 +1327,9 @@
                         <TextBlock x:Name="ContentTitleTextBlock"
                                    Grid.Column="1"
                                    FontSize="{DynamicResource FontSizeTitleLarge}" FontWeight="SemiBold" Foreground="{DynamicResource AppPrimaryTextBrush}"
-                                   VerticalAlignment="Top"/>
+                                   VerticalAlignment="Top"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                         <StackPanel Grid.Column="2"
                                     Orientation="Horizontal"
                                     VerticalAlignment="Center">
@@ -1358,17 +1357,19 @@
                                 </StackPanel>
                             </Button>
                         </StackPanel>
+                        <WrapPanel Grid.Row="1" Grid.ColumnSpan="3"
+                                   Margin="0,12,0,0"
+                                   Orientation="Horizontal"
+                                   HorizontalAlignment="Stretch">
                         <CheckBox x:Name="EntityFavoritesOnlyCheckBox"
-                                Grid.Column="3"
-                                Margin="14,0,0,0"
+                                Margin="0,0,8,8"
                                 VerticalAlignment="Center"
                                 IsVisible="False"
                                 Theme="{StaticResource HeaderCheckBoxTheme}"
                                 Content="{DynamicResource L_Favorites}"
                                 IsCheckedChanged="EntityFavoritesOnlyCheckBox_OnChanged"/>
                         <Button x:Name="TrackFilterButton"
-                                Grid.Column="4"
-                                Margin="14,0,0,0"
+                                Margin="0,0,8,8"
                                 Padding="12,5"
                                 VerticalAlignment="Center"
                                 IsVisible="False"
@@ -1377,8 +1378,7 @@
                                 ToolTip.Tip="{DynamicResource L_TracksIntroHint}"
                                 Click="TrackFilterButton_OnClick"/>
                         <Button x:Name="SaveSmartPlaylistButton"
-                                Grid.Column="5"
-                                Margin="8,0,0,0"
+                                Margin="0,0,8,8"
                                 Padding="12,5"
                                 VerticalAlignment="Center"
                                 IsVisible="False"
@@ -1392,8 +1392,7 @@
                             </StackPanel>
                         </Button>
                         <Button x:Name="RestoreQueueButton"
-                                Grid.Column="4"
-                                Margin="8,0,0,0"
+                                Margin="0,0,8,8"
                                 Padding="12,5"
                                 VerticalAlignment="Center"
                                 IsVisible="False"
@@ -1402,35 +1401,31 @@
                                 Content="{DynamicResource L_RestoreQueue}"
                                 Click="RestoreQueueButton_OnClick"/>
                         <Button x:Name="InfiniteMixButton"
-                                Grid.Column="3"
-                                Margin="8,0,0,0"
+                                Margin="0,0,8,8"
                                 Padding="12,5"
                                 VerticalAlignment="Center"
                                 IsVisible="False"
                                 Theme="{StaticResource HeaderFilterButtonTheme}"
                                 Content="{DynamicResource L_InfiniteMixStart}"
                                 Click="InfiniteMixButton_OnClick"/>
-                        <StackPanel x:Name="InfiniteMixActionsPanel"
-                                    Grid.Column="4"
-                                    Orientation="Horizontal"
-                                    VerticalAlignment="Center"
+                        <WrapPanel x:Name="InfiniteMixActionsPanel"
+                                   Orientation="Horizontal"
                                     IsVisible="False">
                             <Button x:Name="InfiniteMixAdjustButton"
-                                    Margin="8,0,0,0"
+                                    Margin="0,0,8,8"
                                     Padding="12,5"
                                     Theme="{StaticResource HeaderFilterButtonTheme}"
                                     Content="{DynamicResource L_InfiniteMixAdjust}"
                                     Click="InfiniteMixAdjustButton_OnClick"/>
                             <Button x:Name="InfiniteMixReplaceNextButton"
-                                    Margin="8,0,0,0"
+                                    Margin="0,0,8,8"
                                     Padding="12,5"
                                     Theme="{StaticResource HeaderFilterButtonTheme}"
                                     Content="{DynamicResource L_InfiniteMixReplaceNext}"
                                     Click="InfiniteMixReplaceNextButton_OnClick"/>
-                        </StackPanel>
+                        </WrapPanel>
                         <Button x:Name="ClearQueueButton"
-                                Grid.Column="5"
-                                Margin="8,0,0,0"
+                                Margin="0,0,8,8"
                                 Padding="12,5"
                                 VerticalAlignment="Center"
                                 IsVisible="False"
@@ -1438,43 +1433,15 @@
                                 Content="{DynamicResource L_ClearQueue}"
                                 Click="ClearQueueButton_OnClick"/>
                         <Button x:Name="SaveQueueAsPlaylistButton"
-                                Grid.Column="6"
-                                Margin="8,0,0,0"
+                                Margin="0,0,8,8"
                                 Padding="12,5"
                                 VerticalAlignment="Center"
                                 IsVisible="False"
                                 Theme="{StaticResource HeaderFilterButtonTheme}"
                                 Content="{DynamicResource L_SaveQueueAsPlaylist}"
                                 Click="SaveQueueAsPlaylistButton_OnClick"/>
-                        <StackPanel x:Name="SearchScopePanel"
-                                    Grid.Column="6"
-                                    Orientation="Vertical"
-                                    VerticalAlignment="Center"
-                                    IsVisible="{Binding IsVisible, ElementName=SearchTextBox}">
-                            <TextBox x:Name="SearchTextBox"
-                                     Width="250"
-                                     Height="36"
-                                     Margin="20,0,0,0"
-                                     VerticalContentAlignment="Center"
-                                     Background="{DynamicResource AppInputBrush}"
-                                     Foreground="{DynamicResource AppPrimaryTextBrush}"
-                                     BorderBrush="{DynamicResource AppHeaderBorderBrush}"
-                                     CornerRadius="18"
-                                     PlaceholderText="{DynamicResource L_Search}"
-                                     ToolTip.Tip="{DynamicResource L_Search}"
-                                     TextChanged="SearchTextBox_OnTextChanged"/>
-                            <TextBlock x:Name="SearchScopeTextBlock"
-                                       Margin="26,1,0,0"
-                                       MaxWidth="244"
-                                       VerticalAlignment="Center"
-                                       Foreground="{DynamicResource AppSecondaryTextBrush}"
-                                       FontSize="{DynamicResource FontSizeCaption}"
-                                       TextTrimming="CharacterEllipsis"
-                                       ToolTip.Tip="{Binding Text, ElementName=SearchScopeTextBlock}"/>
-                        </StackPanel>
                         <Border x:Name="AlbumViewModeBorder"
-                                Grid.Column="7"
-                                Margin="20,0,0,0"
+                                Margin="0,0,8,8"
                                 Padding="3"
                                 Background="{DynamicResource AppButtonBrush}"
                                 BorderBrush="{DynamicResource AppButtonBorderBrush}"
@@ -1503,8 +1470,7 @@
                             </StackPanel>
                         </Border>
                         <Border x:Name="PlexViewModeBorder"
-                                Grid.Column="7"
-                                Margin="20,0,0,0"
+                                Margin="0,0,8,8"
                                 Padding="3"
                                 Background="{DynamicResource AppButtonBrush}"
                                 BorderBrush="{DynamicResource AppButtonBorderBrush}"
@@ -1548,8 +1514,7 @@
                             </StackPanel>
                         </Border>
                         <Border x:Name="OrynivoServerViewModeBorder"
-                                Grid.Column="7"
-                                Margin="20,0,0,0"
+                                Margin="0,0,8,8"
                                 Padding="3"
                                 Background="{DynamicResource AppButtonBrush}"
                                 BorderBrush="{DynamicResource AppButtonBorderBrush}"
@@ -1579,31 +1544,64 @@
                                              IsCheckedChanged="OrynivoServerViewModeRadioButton_OnChecked"/>
                             </StackPanel>
                         </Border>
-                        <StackPanel x:Name="BulkEditBar"
-                                    Grid.Row="1"
-                                    Grid.ColumnSpan="8"
-                                    Margin="0,14,0,0"
-                                    Orientation="Horizontal"
-                                    Spacing="10"
-                                    VerticalAlignment="Center"
-                                    IsVisible="False">
+                        </WrapPanel>
+                        <StackPanel x:Name="SearchScopePanel"
+                                    Grid.Row="2"
+                                    Grid.ColumnSpan="3"
+                                    Margin="0,12,0,0"
+                                    Orientation="Vertical"
+                                    HorizontalAlignment="Stretch"
+                                    VerticalAlignment="Top"
+                                    IsVisible="{Binding IsVisible, ElementName=SearchTextBox}">
+                            <TextBox x:Name="SearchTextBox"
+                                     MaxWidth="560"
+                                     Height="36"
+                                     HorizontalAlignment="Stretch"
+                                     VerticalContentAlignment="Center"
+                                     Background="{DynamicResource AppInputBrush}"
+                                     Foreground="{DynamicResource AppPrimaryTextBrush}"
+                                     BorderBrush="{DynamicResource AppHeaderBorderBrush}"
+                                     CornerRadius="18"
+                                     PlaceholderText="{DynamicResource L_Search}"
+                                     ToolTip.Tip="{DynamicResource L_Search}"
+                                     TextChanged="SearchTextBox_OnTextChanged"/>
+                            <TextBlock x:Name="SearchScopeTextBlock"
+                                       Margin="26,1,0,0"
+                                       MaxWidth="244"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AppSecondaryTextBrush}"
+                                       FontSize="{DynamicResource FontSizeCaption}"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding Text, ElementName=SearchScopeTextBlock}"/>
+                        </StackPanel>
+                        <WrapPanel x:Name="BulkEditBar"
+                                   Grid.Row="3"
+                                   Grid.ColumnSpan="3"
+                                   Margin="0,14,0,0"
+                                   Orientation="Horizontal"
+                                   VerticalAlignment="Center"
+                                   IsVisible="False">
                             <TextBlock x:Name="BulkSelectionTextBlock"
+                                       Margin="0,0,10,8"
                                        VerticalAlignment="Center"
                                        FontSize="{DynamicResource FontSizeCaption}"
                                        Foreground="{DynamicResource AppMutedTextBrush}"/>
                             <Button x:Name="BulkFavoriteButton"
+                                    Margin="0,0,10,8"
                                     Padding="12,5"
                                     VerticalAlignment="Center"
                                     Theme="{StaticResource HeaderFilterButtonTheme}"
                                     Content="{DynamicResource L_BulkFavorite}"
                                     Click="BulkFavoriteButton_OnClick"/>
                             <Button x:Name="BulkUnfavoriteButton"
+                                    Margin="0,0,10,8"
                                     Padding="12,5"
                                     VerticalAlignment="Center"
                                     Theme="{StaticResource HeaderFilterButtonTheme}"
                                     Content="{DynamicResource L_BulkUnfavorite}"
                                     Click="BulkUnfavoriteButton_OnClick"/>
                             <ComboBox x:Name="BulkRatingComboBox"
+                                      Margin="0,0,10,8"
                                       Width="190"
                                       Height="30"
                                       VerticalAlignment="Center"
@@ -1613,6 +1611,7 @@
                                       ToolTip.Tip="{DynamicResource L_BulkRating}"
                                       SelectionChanged="BulkRatingComboBox_OnSelectionChanged"/>
                             <TextBox x:Name="BulkGenreTextBox"
+                                     Margin="0,0,10,8"
                                      Width="170"
                                      Height="30"
                                      VerticalAlignment="Center"
@@ -1622,14 +1621,15 @@
                                      PlaceholderText="{DynamicResource L_BulkGenre}"
                                      ToolTip.Tip="{DynamicResource L_BulkGenreTooltip}"/>
                             <Button x:Name="BulkGenreApplyButton"
+                                    Margin="0,0,10,8"
                                     Padding="12,5"
                                     VerticalAlignment="Center"
                                     Theme="{StaticResource HeaderFilterButtonTheme}"
                                     Content="{DynamicResource L_BulkGenreApply}"
                                     Click="BulkGenreApplyButton_OnClick"/>
-                        </StackPanel>
-                        <Border x:Name="LibraryLoadNotice" Grid.Row="2"
-                                Grid.ColumnSpan="8" Margin="0,12,0,0" Padding="12"
+                        </WrapPanel>
+                        <Border x:Name="LibraryLoadNotice" Grid.Row="4"
+                                Grid.ColumnSpan="3" Margin="0,12,0,0" Padding="12"
                                 IsVisible="False" CornerRadius="8"
                                 Background="{DynamicResource AppInputBrush}"
                                 BorderBrush="{DynamicResource AppHeaderBorderBrush}"
@@ -1649,8 +1649,8 @@
                                            FontSize="{DynamicResource FontSizeBody}"/>
                             </DockPanel>
                         </Border>
-                        <Border x:Name="LibraryEmptyNotice" Grid.Row="2"
-                                Grid.ColumnSpan="8" Margin="0,12,0,0" Padding="12"
+                        <Border x:Name="LibraryEmptyNotice" Grid.Row="4"
+                                Grid.ColumnSpan="3" Margin="0,12,0,0" Padding="12"
                                 IsVisible="False" CornerRadius="8"
                                 Background="{DynamicResource AppInputBrush}"
                                 BorderBrush="{DynamicResource AppHeaderBorderBrush}"

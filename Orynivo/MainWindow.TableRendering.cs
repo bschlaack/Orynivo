@@ -583,7 +583,10 @@ public partial class MainWindow : Window
                 break;
         }
 
+        var useDefaultQueueOrder = view == "Queue" && !_settings.DataGridColumnOrders.ContainsKey(widthKey);
         DataGridColumnChooser.Apply(grid, widthKey, _settings);
+        if (view == "Queue")
+            SetQueueIdentityColumns(grid, useDefaultQueueOrder);
         RestoreColumnWidths(widthKey, grid);
 
         void AddEntityLink(
@@ -760,6 +763,23 @@ public partial class MainWindow : Window
                     return panel;
                 })
             });
+        }
+    }
+
+    /// <summary>Keeps queue titles, artists and albums readable when metadata overflows.</summary>
+    /// <param name="grid">The queue table.</param>
+    /// <param name="useDefaultOrder">Whether the queue has no saved column order.</param>
+    private static void SetQueueIdentityColumns(DataGrid grid, bool useDefaultOrder)
+    {
+        var identityColumns = new[] { (Key: "title", MinWidth: 144d), (Key: "artist", MinWidth: 104d),
+            (Key: "album", MinWidth: 110d) };
+        for (var index = 0; index < identityColumns.Length; index++)
+        {
+            var (key, minWidth) = identityColumns[index];
+            var column = grid.Columns.Single(column => Equals(column.Tag, key));
+            column.MinWidth = minWidth;
+            if (useDefaultOrder)
+                column.DisplayIndex = index + 1;
         }
     }
 }

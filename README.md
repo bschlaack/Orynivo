@@ -69,7 +69,8 @@ If the embedded video does not play in your browser,
   of Dashboard for the latest playable track or choose a track from **Recently
   Played** using Tab and Enter or Space. **Random playback** starts a local
   track while preserving the **Up Next** queue. With no music source configured,
-  Dashboard offers music folder, Orynivo Server, and output setup.
+  Dashboard focuses on music folder, Orynivo Server, and output setup. The
+  library sections appear once a music source is configured.
 - **AirPlay to your Hi-Fi.** RAOP receiver discovery on every platform plus a
   native AirPlay 2 bridge, verified with clean audible playback on a Sonos
   stereo pair.

@@ -326,15 +326,35 @@ public partial class MainWindow : Window
                 ? LocalizationManager.Current.SearchScopeSelectedSources
                 : LocalizationManager.Current.SearchScopeFullLibrary;
 
-    /// <summary>Formats incomplete search text without exposing raw errors or source identities.</summary>
+    /// <summary>Names unavailable search sources using localized or configured display labels.</summary>
     /// <returns>The localized incomplete-search notice, or an empty string.</returns>
-    private string GetLibrarySearchNoticeText() => _librarySearchLoadResult is not { } result ? string.Empty :
-        string.Format(result.Status switch
-        {
-            LibraryLoadStatus.Partial => LocalizationManager.Current.SearchLoadPartial,
-            LibraryLoadStatus.Failed => LocalizationManager.Current.SearchLoadFailed,
-            _ => string.Empty
-        }, result.Sources.Count(source => source.Status is LibrarySourceLoadStatus.Failed or LibrarySourceLoadStatus.TimedOut));
+    private string GetLibrarySearchNoticeText()
+    {
+        if (_librarySearchLoadResult is not { Status: LibraryLoadStatus.Partial or LibraryLoadStatus.Failed } result)
+            return string.Empty;
+
+        var strings = LocalizationManager.Current;
+        var servers = _settings.OrynivoServers ?? [];
+        var failedSources = result.Sources
+            .Where(source => source.Status is LibrarySourceLoadStatus.Failed or LibrarySourceLoadStatus.TimedOut)
+            .Select(source => string.Equals(source.SourceKey, LocalSourceKey, StringComparison.OrdinalIgnoreCase)
+                ? strings.LocalSource
+                : GetSearchServerLabel(servers.FirstOrDefault(server =>
+                    string.Equals(GetServerSourceKey(server.Id), source.SourceKey, StringComparison.OrdinalIgnoreCase))));
+        var separator = System.Globalization.CultureInfo.CurrentCulture.TextInfo.ListSeparator + " ";
+        var template = result.Status == LibraryLoadStatus.Partial
+            ? strings.SearchLoadPartial
+            : strings.SearchLoadFailed;
+        return string.Format(template, string.Join(separator, failedSources));
+    }
+
+    /// <summary>Uses the configured server name with a localized fallback.</summary>
+    /// <param name="server">The server, if its configuration is available.</param>
+    /// <returns>A display label without connection details.</returns>
+    private static string GetSearchServerLabel(OrynivoServerSettings? server) =>
+        string.IsNullOrWhiteSpace(server?.Name)
+            ? LocalizationManager.Current.OrynivoServerDialogTitle
+            : server.Name;
 
     /// <summary>Uses the same strict outcome and cancellation path for a server-scoped search.</summary>
     /// <param name="query">Search text; empty restores the server track list.</param>
@@ -504,17 +524,14 @@ public partial class MainWindow : Window
             return string.Empty;
 
         var strings = LocalizationManager.Current;
-        string ServerLabel(OrynivoServerSettings server) => string.IsNullOrWhiteSpace(server.Name)
-            ? strings.OrynivoServerDialogTitle : server.Name;
-
         if (row.LogicalAlbumParts is { Count: > 0 } parts)
             return string.Join(" + ", parts.Select(part => part.Server is { } server
-                ? ServerLabel(server) : strings.LocalSource).Distinct(StringComparer.CurrentCultureIgnoreCase));
+                ? GetSearchServerLabel(server) : strings.LocalSource).Distinct(StringComparer.CurrentCultureIgnoreCase));
 
         if (row.EntityType == "UnifiedArtist")
             return row.OrynivoServer is null
                 ? $"{strings.LocalSource} + {strings.OrynivoServerDialogTitle}" : strings.OrynivoServerDialogTitle;
 
-        return row.OrynivoServer is { } owner ? ServerLabel(owner) : strings.LocalSource;
+        return row.OrynivoServer is { } owner ? GetSearchServerLabel(owner) : strings.LocalSource;
     }
 }

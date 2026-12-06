@@ -4,6 +4,19 @@ All notable changes to Orynivo are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+### Fixed
+
+- Keep the window header and **Up Next** track titles readable in narrow
+  windows.
+- Show library setup on the Dashboard until a local folder or Orynivo Server is
+  configured.
+- Name unavailable library sources in the search retry notice while keeping
+  results from sources that responded.
+
 ## [0.50.1] - 2026-12-05
 
 ### Fixed

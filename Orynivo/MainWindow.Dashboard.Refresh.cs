@@ -74,8 +74,7 @@ public partial class MainWindow
         try { build(); }
         finally { DashboardPanel = visible; }
         _dashboardSections[index].Content = staging;
-        if (index == DashboardReplaySection)
-            _dashboardSections[index].IsVisible = staging.Children.Count > 0;
+        _dashboardSections[index].IsVisible = staging.Children.Count > 0;
         _dashboardSectionFingerprints[index] = fingerprint;
         _dashboardSectionInputs[index] = inputs;
         _dashboardSectionBuilders[index] = build;
@@ -101,6 +100,19 @@ public partial class MainWindow
         Array.Clear(_dashboardSectionBuilders);
         _dashboardRefreshTasks.Clear();
         _dashboardLastSummary = new(0, 0, 0, 0);
+    }
+
+    /// <summary>Clears and hides Dashboard panels that need a configured source.</summary>
+    private void ResetDashboardSectionsForSetup()
+    {
+        for (var index = DashboardReplaySection; index < _dashboardSections.Length; index++)
+        {
+            _dashboardSections[index].Content = null;
+            _dashboardSections[index].IsVisible = false;
+            _dashboardSectionFingerprints[index] = null;
+            _dashboardSectionInputs[index] = null;
+            _dashboardSectionBuilders[index] = null;
+        }
     }
 
     /// <summary>Projects album display and source identities for unchanged-section comparison.</summary>

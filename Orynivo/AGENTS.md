@@ -302,8 +302,9 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   only user-facing source names. Preserve query routing and ownership.
 - Search result rows show readable source names. Keep **Duration** among the
   leading default track columns, preserve custom arrangements, and collapse
-  empty result groups. Use the shared retry notice for incomplete searches and
-  show no-match guidance only after a complete search with no results.
+  empty result groups. Name unavailable sources in the shared retry notice using
+  configured or localized display labels. Show no-match guidance only after a
+  complete search with no results.
 - The mobile web remote is a separate opt-in LAN endpoint with its own port and
   generated bearer token; never reuse MCP enablement, permissions, or tokens.
   Its public page may be loaded without authentication so a user can enter the
@@ -1427,8 +1428,12 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   mislabels that queue row as local. Keep this context memory-only and never
   persist its authenticated playback URL or API key.
 - The Up Next table uses the same selectable track-column set as the Tracks
-  view. Album and artist cells remain navigation links, and queue refreshes
-  during track transitions must restore the prior pixel scroll offset.
+  view. Its default order puts title, artist, and album after the position.
+  These three columns keep readable minimum widths and can scroll horizontally.
+  Album and artist cells remain navigation links, and queue refreshes during
+  track transitions must restore the prior pixel scroll offset.
+- In the shared view header, keep primary navigation, wrapping actions, and
+  search readable at the minimum window width.
 - Interface languages include German, English, French, Spanish, Russian, and
   Simplified Chinese (`zh-CN`), and Hindi (`hi-IN`). New visible strings must be
   added to every complete built-in language resource in LocalizationManager.cs.
@@ -1526,7 +1531,8 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   keyboard order. Let the greeting grow and its groups reflow with available
   width so no action or counter is covered or clipped. With no configured
   library source, surface the existing music folder, Orynivo Server, and output
-  setup actions in the greeting, with music folder setup first.
+  setup actions in the greeting, with music folder setup first. Hide the other
+  Dashboard sections and skip their refresh until a source is configured.
 - Dashboard **Random playback** selects an available local track and starts it
   through the shared playback coordinator. Preserve the active **Up Next**
   entries, their order, and the queue position at random-play admission. Discard

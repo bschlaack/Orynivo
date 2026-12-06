@@ -226,7 +226,6 @@ public partial class MainWindow : Window
         DashboardPanel = visiblePanel;
         _dashboardRootPanel = visiblePanel;
         _dashboardTwoColumnLayout = ComputeDashboardTwoColumn();
-        RefreshDashboardPresentation();
         // Show all pages reuse this panel; reattach the retained slots.
         if (visiblePanel.Children.Count != _dashboardSections.Length ||
             !ReferenceEquals(visiblePanel.Children[0], _dashboardSections[DashboardHeroSection]))
@@ -235,9 +234,28 @@ public partial class MainWindow : Window
             foreach (var section in _dashboardSections)
                 visiblePanel.Children.Add(section);
         }
+        var hasConfiguredSources = HasConfiguredLibrarySources;
+        if (hasConfiguredSources)
+        {
+            RefreshDashboardPresentation();
+        }
+        else
+        {
+            ResetDashboardSectionsForSetup();
+            _dashboardLastSummary = new(0, 0, 0, 0);
+        }
         DashboardScrollViewer.Opacity = 1;
-        PublishDashboardSection(DashboardHeroSection, new { Summary = _dashboardLastSummary, Hour = DateTime.Now.Hour },
+        PublishDashboardSection(DashboardHeroSection, new { Summary = _dashboardLastSummary, Hour = DateTime.Now.Hour, HasSources = hasConfiguredSources },
             () => DashboardBuildGreeting(_dashboardLastSummary));
+
+        // A fresh profile has no useful catalog or listening panels to show.
+        // Keep the responsive setup hero interactive without starting empty
+        // local, remote, history, recommendation, or statistics reads.
+        if (!hasConfiguredSources)
+        {
+            metrics.Complete("no-sources", (_settings.OrynivoServers ?? []).Count);
+            return;
+        }
 
         // Yield before source admission so even a cold visit paints its hero.
         await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { },
@@ -314,7 +332,7 @@ public partial class MainWindow : Window
                 ArtistCount = local.Keys.Count,
                 FavoriteCount = local.Summary.FavoriteCount + remote.FavoriteCount
             };
-            PublishDashboardSection(DashboardHeroSection, new { Summary = _dashboardLastSummary, Hour = DateTime.Now.Hour },
+            PublishDashboardSection(DashboardHeroSection, new { Summary = _dashboardLastSummary, Hour = DateTime.Now.Hour, HasSources = hasConfiguredSources },
                 () => DashboardBuildGreeting(_dashboardLastSummary));
             PublishStats();
             SaveViewPreview(previewIdentity, "dashboard-summary", _dashboardLastSummary, previewVersion);
