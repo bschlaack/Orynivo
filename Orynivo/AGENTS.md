@@ -306,10 +306,11 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
 - Search result rows show readable source names. Keep **Duration** among the
   leading default track columns, preserve custom arrangements, and collapse
   empty result groups. Track search wraps the title and places artist and album
-  underneath it. In **Tracks**, allow two title lines and a full-title tooltip.
-  Name unavailable sources in the shared retry notice using configured or
-  localized display labels. Show no-match guidance only after a complete search
-  with no results.
+  underneath it. In **Tracks**, allow two title lines. Show full track, artist,
+  and album names on keyboard focus in **Tracks** and the player. Name
+  unavailable sources in the shared retry notice using configured or localized
+  display labels. Show no-match guidance only after a complete search with no
+  results.
 - The mobile web remote is a separate opt-in LAN endpoint with its own port and
   generated bearer token; never reuse MCP enablement, permissions, or tokens.
   Its public page may be loaded without authentication so a user can enter the
@@ -452,9 +453,11 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
 - The embedded Settings host must span the complete bounded main-content grid.
   Its active section scrolls inside that bound while the bottom Save and Cancel
   action row remains visible; do not place the host only in auto-sized rows.
-- At a client height of 640 logical pixels or less, compact the sidebar header
-  and transport artwork, spacing, and seek control. Preserve the playback button
-  sizes and restore regular dimensions in taller windows.
+- At a client height of 640 logical pixels or less, compact sidebar spacing and
+  the transport. Narrow the sidebar in short, narrow windows while keeping
+  navigation labels and keyboard access. Restore regular dimensions as space
+  increases. Show localized guidance when there is no current media item and
+  Play is unavailable. Keep media metadata visible while playback is paused.
 - The transport output-lock button reflects actual ownership: a closed lock
   means an active player holds the configured device, and an open lock means no
   player owns it. Explicit release snapshots local, remote, radio, or podcast
@@ -1437,13 +1440,16 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   persist its authenticated playback URL or API key.
 - The Up Next table uses the same selectable track-column set as the Tracks
   view. By default, title, artist, and album come first in Tracks and follow the
-  position in Up Next. Tracks defaults Genre, Duration, and Format to hidden;
-  the column chooser still offers them and restores saved user selections. Both
-  tables keep readable minimum widths for the identity columns and allow
-  horizontal scrolling. Tracks artist and album links wrap to two lines and
-  offer the full name on hover. The desktop clear action confirms before
-  changing the queue. Album and artist cells remain navigation links, and queue
-  refreshes during track transitions must restore the prior pixel scroll offset.
+  position in Up Next. Tracks defaults **Genre**, **Duration**, **Format**, and
+  **Personal rating** to hidden and sizes **Source** to its localized heading.
+  The column chooser still offers these columns and restores saved user
+  selections. Both tables keep readable minimum widths for the identity columns
+  and allow horizontal scrolling. Tracks artist and album links wrap to two
+  lines and offer the full name on hover. Reveal the full track title on
+  keyboard focus in the Tracks grid and in the player. The desktop clear action
+  confirms before changing the queue. Album and artist cells remain navigation
+  links, and queue refreshes during track transitions must restore the prior
+  pixel scroll offset.
 - In the shared view header, keep primary navigation, wrapping actions, and
   search readable at the minimum window width.
 - Interface languages include German, English, French, Spanish, Russian, and
@@ -1561,10 +1567,13 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   with smoothly animated vector previous/next controls placed in the header
   immediately before Show all; controls must never overlay the cards or change
   visibility. At either end they remain reserved, disabled, and visually muted
-  so the header layout cannot shift. Keep a clear gap before Show all. Their
-  Show all views contain up to 100 items. Playable Recently Played cards expose
-  a named Play button with a visible keyboard focus state. Enter and Space use
-  the same in-place replay path as pointer activation.
+  so the header layout cannot shift. Keep a clear gap before Show all. In narrow
+  panels, give the heading its own row for localized word wrapping. Album
+  artwork source badges keep their abbreviations and expose the source name on
+  hover and keyboard focus. The Show all views contain up to 100 items. Playable
+  Recently Played cards expose a named Play button with a visible keyboard focus
+  state. Enter and Space use the same in-place replay path as pointer
+  activation.
 - Dashboard builds write one sanitized phase summary to the bounded rolling
   `logs/dashboard-performance.log`. Keep this persistence off the UI thread and
   never add media names, paths, server URLs, API keys, or other credentials to
@@ -1760,7 +1769,12 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   favorite navigation vectors while retaining their individual tinted circles.
 - Lay out the Dashboard library counters to the right of the greeting when the
   hero has room for all four. Keep the greeting actions ahead of wrapping
-  counters in narrow layouts and preserve keyboard access to Up Next.
+  counters in narrow layouts and preserve keyboard access to Up Next. In short
+  windows, share the Dashboard title row with Search when space allows.
+- In short Dashboard viewports, compact the library counters where their labels
+  fit and lay recent media cards out horizontally. Keep playback and card
+  actions available through resizing. Keep the first album card’s source badge
+  visible at the minimum client size.
 - The four Dashboard overview cards use an edge-aligned equal-width/equal-height
   grid. Listening trends use daily points for short/current-month periods,
   monthly points for the year, no more than seven X-axis labels, and a rounded

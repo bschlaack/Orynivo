@@ -374,10 +374,10 @@
             </ControlTheme>
 
             <ControlTheme x:Key="{x:Type ScrollBar}" TargetType="ScrollBar">
-                <Setter Property="Width" Value="16"/>
-                <Setter Property="MinWidth" Value="16"/>
                 <Setter Property="Background" Value="{DynamicResource AppScrollbarTrackBrush}"/>
                 <Style Selector="^:vertical">
+                    <Setter Property="Width" Value="16"/>
+                    <Setter Property="MinWidth" Value="16"/>
                     <Setter Property="Template">
                         <ControlTemplate>
                             <Grid RowDefinitions="18,*,18"
@@ -420,6 +420,58 @@
                                     <Path Width="7"
                                           Height="4"
                                           Data="M 0 0 L 3.5 4 L 7 0"
+                                          Stroke="{DynamicResource AppScrollbarThumbBrush}"
+                                          StrokeThickness="1.5"/>
+                                </RepeatButton>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter>
+                </Style>
+                <Style Selector="^:horizontal">
+                    <Setter Property="Height" Value="16"/>
+                    <Setter Property="MinHeight" Value="16"/>
+                    <Setter Property="Template">
+                        <ControlTemplate>
+                            <Grid ColumnDefinitions="18,*,18"
+                                  Background="{TemplateBinding Background}">
+                                <RepeatButton Name="PART_LineUpButton"
+                                              Grid.Column="0"
+                                              Theme="{StaticResource AppScrollBarLineButton}">
+                                    <Path Width="4"
+                                          Height="7"
+                                          Data="M 4 0 L 0 3.5 L 4 7"
+                                          Stroke="{DynamicResource AppScrollbarThumbBrush}"
+                                          StrokeThickness="1.5"/>
+                                </RepeatButton>
+                                <Track Grid.Column="1"
+                                       Minimum="{TemplateBinding Minimum}"
+                                       Maximum="{TemplateBinding Maximum}"
+                                       Value="{TemplateBinding Value, Mode=TwoWay}"
+                                       DeferThumbDrag="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
+                                       ViewportSize="{TemplateBinding ViewportSize}"
+                                       Orientation="{TemplateBinding Orientation}"
+                                       IsDirectionReversed="False">
+                                    <Track.DecreaseButton>
+                                        <RepeatButton Name="PART_PageUpButton"
+                                                      Classes="largeDecrease"
+                                                      Theme="{StaticResource AppScrollBarPageButton}"/>
+                                    </Track.DecreaseButton>
+                                    <Track.Thumb>
+                                        <Thumb MinWidth="42"
+                                               Theme="{StaticResource AppScrollBarThumb}"/>
+                                    </Track.Thumb>
+                                    <Track.IncreaseButton>
+                                        <RepeatButton Name="PART_PageDownButton"
+                                                      Classes="largeIncrease"
+                                                      Theme="{StaticResource AppScrollBarPageButton}"/>
+                                    </Track.IncreaseButton>
+                                </Track>
+                                <RepeatButton Name="PART_LineDownButton"
+                                              Grid.Column="2"
+                                              Theme="{StaticResource AppScrollBarLineButton}">
+                                    <Path Width="4"
+                                          Height="7"
+                                          Data="M 0 0 L 4 3.5 L 0 7"
                                           Stroke="{DynamicResource AppScrollbarThumbBrush}"
                                           StrokeThickness="1.5"/>
                                 </RepeatButton>

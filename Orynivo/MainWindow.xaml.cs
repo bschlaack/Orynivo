@@ -417,6 +417,7 @@ public partial class MainWindow : Window
         using (StartupTimingLog.Time("MainWindow.InitializeComponent"))
             InitializeComponent();
         UpdateCompactShellLayout();
+        InitializeCompactDashboardHeader();
         StartUiDiagnosticsLog();
         LogUiDiagnostics("MainWindow constructor after InitializeComponent");
         _dashboardRootPanel = DashboardPanel;

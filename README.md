@@ -650,7 +650,8 @@ or a lossy transcode at a chosen bitrate (`Opus` or `AAC`, 64–320 kbps). Lossy
 requests are validated server-side and rejected with HTTP 400 when the format or
 bitrate is unsupported, so the setting is safe to leave on a server that cannot
 transcode. Seeking uses the server-side seek parameter and works for both
-original and transcoded streams.
+original and transcoded streams. On album artwork cards, hover over or tab to
+the source badge to read the source name.
 
 ### Running the server
 
@@ -892,8 +893,12 @@ FFmpeg.
   `Plex Orynivo: /u02/flac/file.flac`).
 - Drag-and-drop table-column ordering persisted independently for each table and
   main-content view
-- Compact sidebar and playback controls in short windows, plus wrapping track
-  titles in **Tracks** and artist and album context in search results.
+- Compact sidebar and playback controls in short windows, with a playback hint
+  when there is no current item and Play is unavailable. Keyboard focus reveals
+  full track, artist, and album names in **Tracks** and the player. **Tracks**
+  wraps long titles, and search results show artist and album context. Enable
+  **Personal rating** and other optional metadata from the Tracks column
+  chooser.
 - Space-saving accordion sections in the main sidebar, with configurable
   visibility and persisted independent expansion for library, personal radio,
   podcast, and playlist sections; the Internet Radio, Podcasts, and **Up Next**

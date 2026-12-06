@@ -191,6 +191,7 @@ public partial class MainWindow : Window
         if (!DashboardScrollViewer.IsVisible || _currentTopLevelTag != "Dashboard")
             return;
         _dashboardGreetingDensityUpdate?.Invoke();
+        _dashboardMediaDensityUpdate?.Invoke();
         if (ComputeDashboardTwoColumn() == _dashboardTwoColumnLayout)
             return;
         await BuildDashboardAsync();
@@ -500,6 +501,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Builds the personal greeting hero shown at the top of the dashboard.</summary>
+    /// <param name="summary">Current source-aware library counter values.</param>
     private void DashboardBuildGreeting(DashboardLibrarySummary summary)
     {
         _dashboardGreetingDensityUpdate = null;
@@ -635,6 +637,7 @@ public partial class MainWindow : Window
                 (FindResource<Geometry>("IconArtist")!, summary.ArtistCount, LocalizationManager.Current.Artists, Color.Parse("#4FD58A")),
                 (FindResource<Geometry>("IconFavorite")!, summary.FavoriteCount, LocalizationManager.Current.Favorites, Color.Parse("#FF806C"))
             ];
+            var statDensityUpdates = new List<Action<bool, double>>();
             for (var i = 0; i < values.Length; i += 2)
             {
                 var pair = new StackPanel
@@ -645,7 +648,9 @@ public partial class MainWindow : Window
                 for (var j = i; j < i + 2; j++)
                 {
                     var (icon, count, label, accent) = values[j];
-                    pair.Children.Add(DashboardBuildHeroStatTile(icon, count, label, accent));
+                    var tile = DashboardBuildHeroStatTile(icon, count, label, accent, out var updateDensity);
+                    statDensityUpdates.Add(updateDensity);
+                    pair.Children.Add(tile);
                 }
                 stats.Children.Add(pair);
             }
@@ -670,21 +675,32 @@ public partial class MainWindow : Window
             {
                 compact = DashboardScrollViewer.Bounds.Height is > 0 and < 510;
                 heroContent.Padding = compact
-                    ? new Thickness(24, 12)
+                    ? new Thickness(24, 6)
                     : new Thickness(24, 20);
-                content.Spacing = compact ? 10 : groupGap;
+                content.Spacing = compact ? 6 : groupGap;
+                // A short viewport prioritizes music over the summary. Four
+                // narrow counters use one row where their labels still fit;
+                // very narrow windows retain the two-pair wrapping fallback.
+                var compactCounters = compact && layout.Bounds.Width >= 380
+                    && layout.Bounds.Width < sideBySideWidth;
+                var tileWidth = compactCounters
+                    ? Math.Floor((layout.Bounds.Width - 16 - (values.Length - 1) * statGap) / values.Length)
+                    : DashboardHeroStatTileWidth;
+                foreach (var updateDensity in statDensityUpdates)
+                    updateDensity(compactCounters, tileWidth);
                 greetingHint.IsVisible = !compact;
                 if (welcomeOverline is not null)
                     welcomeOverline.IsVisible = !compact;
 
                 if (Grid.GetRow(stats) != 0)
-                    stats.Margin = new Thickness(0, compact ? 10 : groupGap, 0, 0);
+                    stats.Margin = new Thickness(0, compact ? 8 : groupGap, 0, 0);
             }
 
             _dashboardGreetingDensityUpdate = ApplyDensity;
             ApplyDensity();
             layout.SizeChanged += (_, e) =>
             {
+                ApplyDensity();
                 var sideBySide = e.NewSize.Width >= sideBySideWidth;
                 if (sideBySide == (Grid.GetRow(stats) == 0))
                     return;
@@ -695,7 +711,7 @@ public partial class MainWindow : Window
                 Grid.SetRow(stats, sideBySide ? 0 : 1);
                 stats.Margin = sideBySide
                     ? default
-                    : new Thickness(0, compact ? 10 : groupGap, 0, 0);
+                    : new Thickness(0, compact ? 8 : groupGap, 0, 0);
             };
             heroContent.Child = layout;
         }
@@ -729,11 +745,21 @@ public partial class MainWindow : Window
 
     private const double DashboardHeroStatTileWidth = 148;
 
-    private Border DashboardBuildHeroStatTile(Geometry icon, int value, string label, Color accent)
+    /// <summary>Builds a library counter with a tinted navigation icon and localized category.</summary>
+    /// <param name="icon">Shared navigation geometry for the library category.</param>
+    /// <param name="value">Current number of matching library entries.</param>
+    /// <param name="label">Localized category name.</param>
+    /// <param name="accent">Category-specific icon and badge color.</param>
+    /// <param name="updateDensity">Receives the typed callback for compact mode and tile width.</param>
+    /// <returns>The counter tile, whose layout can adapt to a short viewport.</returns>
+    private Border DashboardBuildHeroStatTile(
+        Geometry icon, int value, string label, Color accent,
+        out Action<bool, double> updateDensity)
     {
         var tileContent = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            RowDefinitions = new RowDefinitions("Auto,Auto"),
             ColumnSpacing = 8
         };
         var stack = new StackPanel
@@ -742,7 +768,7 @@ public partial class MainWindow : Window
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center
         };
-        tileContent.Children.Add(new Border
+        var iconBadge = new Border
         {
             Width = 32,
             Height = 32,
@@ -764,24 +790,27 @@ public partial class MainWindow : Window
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             }
-        });
-        stack.Children.Add(new TextBlock
+        };
+        tileContent.Children.Add(iconBadge);
+        var countText = new TextBlock
         {
             Text = value.ToString("N0", CultureInfo.CurrentCulture),
             FontSize = ResolveFontSize("FontSizeTitle"),
             FontWeight = FontWeight.Bold,
             Foreground = Brushes.White
-        });
-        stack.Children.Add(new TextBlock
+        };
+        stack.Children.Add(countText);
+        var categoryText = new TextBlock
         {
             Text = label,
             FontSize = ResolveFontSize("FontSizeCaption"),
             Foreground = new SolidColorBrush(Color.Parse("#AFC0D8")),
             TextWrapping = TextWrapping.Wrap
-        });
+        };
+        stack.Children.Add(categoryText);
         Grid.SetColumn(stack, 1);
         tileContent.Children.Add(stack);
-        return new Border
+        var tile = new Border
         {
             Width = DashboardHeroStatTileWidth,
             MinHeight = 64,
@@ -792,6 +821,39 @@ public partial class MainWindow : Window
             BorderThickness = new Thickness(1),
             Child = tileContent
         };
+        updateDensity = (compactCounters, tileWidth) =>
+        {
+            tile.Width = tileWidth;
+            tile.MinHeight = compactCounters ? 52 : 64;
+            tile.Padding = compactCounters ? new Thickness(8, 4) : new Thickness(10, 8);
+            if (compactCounters && stack.Children.Contains(countText))
+            {
+                stack.Children.Remove(countText);
+                tileContent.Children.Add(countText);
+            }
+            else if (!compactCounters && tileContent.Children.Contains(countText))
+            {
+                tileContent.Children.Remove(countText);
+                stack.Children.Insert(0, countText);
+            }
+            iconBadge.Width = iconBadge.Height = compactCounters ? 24 : 32;
+            iconBadge.HorizontalAlignment = compactCounters
+                ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+            Grid.SetColumn(countText, 1);
+            Grid.SetRow(countText, 0);
+            countText.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(stack, compactCounters ? 0 : 1);
+            Grid.SetRow(stack, compactCounters ? 1 : 0);
+            Grid.SetColumnSpan(stack, compactCounters ? 2 : 1);
+            stack.HorizontalAlignment = compactCounters
+                ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+            stack.Spacing = compactCounters ? 0 : 3;
+            countText.FontSize = ResolveFontSize(
+                compactCounters ? "FontSizeBodyStrong" : "FontSizeTitle");
+            categoryText.TextAlignment = compactCounters ? TextAlignment.Center : TextAlignment.Left;
+            countText.TextAlignment = TextAlignment.Left;
+        };
+        return tile;
     }
 
     private void DashboardAddSectionHeader(string title, bool calendarNav = false) =>

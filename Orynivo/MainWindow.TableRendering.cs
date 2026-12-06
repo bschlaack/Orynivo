@@ -77,6 +77,8 @@ public partial class MainWindow : Window
             })
         };
 
+    /// <summary>Creates a sortable source badge column with a localized heading.</summary>
+    /// <returns>The source badge column.</returns>
     private DataGridColumn CreateSourceBadgeColumn()
     {
         var column = new DataGridTemplateColumn
@@ -182,6 +184,9 @@ public partial class MainWindow : Window
                         Foreground = FindResource<IBrush>("AppPrimaryTextBrush")
                     };
                     fullName.Bind(TextBlock.TextProperty, new Binding(nameof(Button.Content)) { Source = button });
+                    button.Bind(ToolTip.IsOpenProperty,
+                        new Binding(nameof(IsKeyboardFocusWithin)) { Source = button });
+                    ToolTip.SetPlacement(button, PlacementMode.BottomEdgeAlignedLeft);
                     ToolTip.SetTip(button, new ToolTip
                     {
                         Background = FindResource<IBrush>("AppSurfaceBrush"),
@@ -684,6 +689,7 @@ public partial class MainWindow : Window
                     {
                         var title = new TextBlock
                         {
+                            Focusable = true,
                             TextWrapping = TextWrapping.Wrap,
                             MaxLines = 2,
                             TextTrimming = TextTrimming.CharacterEllipsis
@@ -698,6 +704,12 @@ public partial class MainWindow : Window
                         };
                         fullTitle.Bind(TextBlock.TextProperty, new Binding(prop) { Source = row });
                         ToolTip.SetTip(title, fullTitle);
+                        title.Bind(Avalonia.Automation.AutomationProperties.NameProperty,
+                            new Binding(prop));
+                        title.Bind(ToolTip.IsOpenProperty,
+                            new Binding(nameof(IsKeyboardFocusWithin)) { Source = title });
+                        title.Classes.Add("fullTitleOnFocus");
+                        ToolTip.SetPlacement(title, PlacementMode.BottomEdgeAlignedLeft);
                         return title;
                     }, supportsRecycling: false)
                 };
@@ -749,7 +761,9 @@ public partial class MainWindow : Window
             Add(LocalizationManager.Current.AddedAt, nameof(ContentRow.AddedAt), 110, "addedAt", defaultVisible: false);
             Add(LocalizationManager.Current.ReplayGainTrackColumn, nameof(ContentRow.ReplayGainTrack), 120, "replayGainTrack", right: true, defaultVisible: false);
             Add(LocalizationManager.Current.ReplayGainAlbumColumn, nameof(ContentRow.ReplayGainAlbum), 120, "replayGainAlbum", right: true, defaultVisible: false);
-            grid.Columns.Add(CreatePersonalRatingColumn());
+            var personalRatingColumn = CreatePersonalRatingColumn();
+            personalRatingColumn.IsVisible = view != "Tracks";
+            grid.Columns.Add(personalRatingColumn);
             var musicBrainzRatingColumn = CreateMusicBrainzRatingColumn();
             musicBrainzRatingColumn.IsVisible = false;
             grid.Columns.Add(musicBrainzRatingColumn);
@@ -844,12 +858,16 @@ public partial class MainWindow : Window
         SetIdentityColumnMinimums(grid, useDefaultOrder, 1);
     }
 
-    /// <summary>Keeps the primary Tracks identity columns readable at narrow widths.</summary>
+    /// <summary>Fits the default Tracks identities and source heading at compact widths.</summary>
     /// <param name="grid">The Tracks table.</param>
     /// <param name="useDefaultOrder">Whether the user has not saved a column order.</param>
     private static void SetTrackIdentityColumns(DataGrid grid, bool useDefaultOrder)
     {
         SetIdentityColumnMinimums(grid, useDefaultOrder, 0);
+        // Size the localized source heading before restoring any user-set width.
+        // Extra metadata remains available through the column chooser and scroll bar.
+        var sourceColumn = grid.Columns.Single(column => Equals(column.Tag, "source"));
+        sourceColumn.Width = DataGridLength.SizeToHeader;
     }
 
     /// <summary>Applies readable minimum widths and an optional default identity order.</summary>

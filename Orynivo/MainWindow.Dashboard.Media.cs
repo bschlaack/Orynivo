@@ -141,14 +141,28 @@ public partial class MainWindow : Window
         HashSet<long> recentFavorites,
         List<DashboardAlbum> recentAlbums)
     {
+        var albumDensityUpdates = new List<Action>();
+        var historyDensityUpdates = new List<Action>();
+        void RegisterCards(Control strip, List<Action> updates)
+        {
+            if (strip is ScrollViewer { Content: StackPanel cards })
+                foreach (var card in cards.Children)
+                    updates.Add(DashboardCreateMediaCardDensityUpdate(card));
+        }
+        _dashboardMediaDensityUpdate = () =>
+        {
+            foreach (var update in albumDensityUpdates) update();
+            foreach (var update in historyDensityUpdates) update();
+        };
         var albumsContent = recentAlbums.Count == 0
             ? DashboardNoDataText()
             : DashboardCreateRecentAlbumsStrip(recentAlbums);
+        RegisterCards(albumsContent, albumDensityUpdates);
         var albumsCard = DashboardBuildMediaSectionCard(
             LocalizationManager.Current.RecentAlbums,
             () => _ = ShowAllRecentAlbumsAsync(),
             albumsContent,
-            albumsContent as ScrollViewer);
+            albumsContent as ScrollViewer, densityUpdates: albumDensityUpdates);
 
         var grid = new Grid();
         var historyHost = new ContentControl
@@ -210,11 +224,14 @@ public partial class MainWindow : Window
                     Foreground = FindResource<IBrush>("AppSecondaryTextBrush"),
                     TextWrapping = TextWrapping.Wrap
                 };
+            historyDensityUpdates.Clear();
+            RegisterCards(content, historyDensityUpdates);
+            _dashboardMediaDensityUpdate?.Invoke();
             historyCarousel = content as ScrollViewer;
             historyHost.Content = DashboardBuildMediaSectionCard(
                 LocalizationManager.Current.RecentlyPlayed,
                 hasHistory ? () => _ = ShowAllRecentlyPlayedAsync() : null,
-                content, content as ScrollViewer);
+                content, content as ScrollViewer, densityUpdates: historyDensityUpdates);
             var version = _dashboardBuildVersion;
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
@@ -241,13 +258,148 @@ public partial class MainWindow : Window
         _dashboardUpdateHistory = UpdateHistory;
     }
 
+    /// <summary>Retains the in-place density update for the visible Dashboard media strips.</summary>
+    private Action? _dashboardMediaDensityUpdate;
+
+    /// <summary>
+    /// Adapts an existing media card without replacing its interactive controls,
+    /// keeping album metadata and source actions beside the cover in short viewports.
+    /// </summary>
+    /// <param name="control">Realized album or playback-history card.</param>
+    /// <returns>An action that restores the wide layout or applies the compact layout.</returns>
+    private Action DashboardCreateMediaCardDensityUpdate(Control control)
+    {
+        if (control is not Border { Child: StackPanel stack } card ||
+            stack.Children.FirstOrDefault() is not Border artwork)
+            return () => { };
+        // Album metadata shares one line in the short layout so its source and
+        // favorite controls fit beside the cover above the transport.
+        var albumTitle = stack.Children.ElementAtOrDefault(1) as Button;
+        var albumArtist = stack.Children.ElementAtOrDefault(2) as Button;
+        var albumYear = stack.Children.ElementAtOrDefault(3) as TextBlock;
+        var albumMargins = stack.Children.Select(child => (Child: child, child.Margin)).ToArray();
+        var albumDetails = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto")
+        };
+        var originalMinimumHeight = card.MinHeight;
+        var originalMargin = card.Margin;
+        var originalPadding = card.Padding;
+        var coverActions = artwork.GetVisualDescendants().OfType<Button>()
+            .Where(button => button.Width > 64)
+            .Select(button => (Button: button, button.Width, button.Height, button.MinHeight, button.ContentTemplate))
+            .ToArray();
+        var originalArtworkWidth = artwork.Width;
+        var originalArtworkHeight = artwork.Height;
+        var imageSizes = artwork.GetVisualDescendants().OfType<Image>()
+            .Select(image => (Image: image, image.Width, image.Height)).ToArray();
+        var compactLayout = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("64,*"),
+            ColumnSpacing = 8
+        };
+        var compact = false;
+        void ApplyDensity()
+        {
+            var nextCompact = DashboardScrollViewer.Bounds.Height is > 0 and < 510;
+            if (nextCompact == compact) return;
+            compact = nextCompact;
+            card.Child = null;
+            if (compact)
+            {
+                stack.Children.Remove(artwork);
+                if (albumTitle is not null && albumArtist is not null && albumYear is not null)
+                {
+                    albumTitle.Margin = default;
+                    stack.Children.Remove(albumArtist);
+                    stack.Children.Remove(albumYear);
+                    albumArtist.Margin = default;
+                    albumYear.Margin = new Thickness(4, 0, 0, 0);
+                    Grid.SetColumn(albumYear, 1);
+                    albumDetails.Children.Add(albumArtist);
+                    albumDetails.Children.Add(albumYear);
+                    stack.Children.Insert(1, albumDetails);
+                }
+                artwork.Width = artwork.Height = 64;
+                artwork.VerticalAlignment = VerticalAlignment.Top;
+                foreach (var image in imageSizes)
+                    image.Image.Width = image.Image.Height = 64;
+                Grid.SetColumn(stack, 1);
+                compactLayout.Children.Add(artwork);
+                compactLayout.Children.Add(stack);
+                card.MinHeight = 0;
+                card.Margin = new Thickness(2);
+                card.Padding = new Thickness(6);
+                foreach (var action in coverActions)
+                {
+                    action.Button.Width = 64;
+                    action.Button.Height = double.NaN;
+                    action.Button.MinHeight = 28;
+                    action.Button.ContentTemplate = new FuncDataTemplate<object>((value, _) => new TextBlock
+                    {
+                        Text = value?.ToString(),
+                        TextWrapping = TextWrapping.Wrap,
+                        TextAlignment = TextAlignment.Center,
+                        MaxWidth = 60
+                    });
+                }
+                card.Child = compactLayout;
+            }
+            else
+            {
+                compactLayout.Children.Clear();
+                if (albumDetails.Children.Count > 0)
+                {
+                    stack.Children.Remove(albumDetails);
+                    albumDetails.Children.Clear();
+                    stack.Children.Insert(1, albumArtist!);
+                    stack.Children.Insert(2, albumYear!);
+                    foreach (var original in albumMargins)
+                        original.Child.Margin = original.Margin;
+                }
+                artwork.Width = originalArtworkWidth;
+                artwork.Height = originalArtworkHeight;
+                artwork.VerticalAlignment = VerticalAlignment.Stretch;
+                foreach (var image in imageSizes)
+                {
+                    image.Image.Width = image.Width;
+                    image.Image.Height = image.Height;
+                }
+                stack.Children.Insert(0, artwork);
+                card.MinHeight = originalMinimumHeight;
+                card.Margin = originalMargin;
+                card.Padding = originalPadding;
+                foreach (var action in coverActions)
+                {
+                    action.Button.Width = action.Width;
+                    action.Button.Height = action.Height;
+                    action.Button.MinHeight = action.MinHeight;
+                    action.Button.ContentTemplate = action.ContentTemplate;
+                }
+                card.Child = stack;
+            }
+        }
+        ApplyDensity();
+        return ApplyDensity;
+    }
+
+    /// <summary>Builds a titled media surface whose actions move below headings when space is limited.</summary>
+    /// <param name="title">Localized section heading.</param>
+    /// <param name="showAllAction">Optional action opening the complete section.</param>
+    /// <param name="content">Section content retained below its heading.</param>
+    /// <param name="carousel">Optional horizontally scrolling media strip.</param>
+    /// <param name="headerContent">Optional replacement for the Show all action.</param>
+    /// <param name="densityUpdates">Optional owner of responsive header callbacks.</param>
+    /// <returns>The media surface with its retained controls.</returns>
     private Border DashboardBuildMediaSectionCard(
         string title,
         Action? showAllAction,
         Control content,
         ScrollViewer? carousel = null,
-        Control? headerContent = null)
+        Control? headerContent = null,
+        List<Action>? densityUpdates = null)
     {
+        Action? refreshCarouselButtons = null;
         var layout = new Grid();
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -256,14 +408,18 @@ public partial class MainWindow : Window
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.Children.Add(new TextBlock
+        header.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        header.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var heading = new TextBlock
         {
             Text = title,
             FontSize = ResolveFontSize("FontSizeBodyStrong"),
             FontWeight = FontWeight.SemiBold,
             Foreground = FindResource<IBrush>("AppPrimaryTextBrush"),
-            VerticalAlignment = VerticalAlignment.Center
-        });
+            VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap
+        };
+        header.Children.Add(heading);
         if (carousel is not null)
         {
             var previous = DashboardCreateCarouselButton(forward: false);
@@ -274,6 +430,10 @@ public partial class MainWindow : Window
 
             void UpdateButtons()
             {
+                var compactHeader = densityUpdates is not null &&
+                    DashboardScrollViewer.Bounds.Height is > 0 and < 510;
+                previous.IsVisible = next.IsVisible = !compactHeader ||
+                    carousel.Extent.Width > carousel.Viewport.Width + 1;
                 previous.IsEnabled = !isAnimating && carousel.Offset.X > 1;
                 next.IsEnabled = !isAnimating &&
                                  carousel.Offset.X + carousel.Viewport.Width < carousel.Extent.Width - 1;
@@ -299,6 +459,7 @@ public partial class MainWindow : Window
                 isAnimating = false;
                 UpdateButtons();
             };
+            refreshCarouselButtons = UpdateButtons;
             carousel.ScrollChanged += (_, _) => UpdateButtons();
             carousel.SizeChanged += (_, _) => UpdateButtons();
             Grid.SetColumn(previous, 1);
@@ -333,7 +494,7 @@ public partial class MainWindow : Window
         layout.Children.Add(header);
         Grid.SetRow(content, 1);
         layout.Children.Add(content);
-        return new Border
+        var section = new Border
         {
             Padding = new Thickness(12, 12, 12, 10),
             Background = FindResource<IBrush>("AppSurfaceBrush"),
@@ -342,6 +503,41 @@ public partial class MainWindow : Window
             CornerRadius = new CornerRadius(14),
             Child = layout
         };
+        void UpdateHeaderLayout()
+        {
+            if (header.Bounds.Width <= 0) return;
+            var titleMeasure = new TextBlock
+            {
+                Text = title,
+                FontFamily = heading.FontFamily,
+                FontSize = heading.FontSize,
+                FontWeight = heading.FontWeight
+            };
+            titleMeasure.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var actionWidth = header.Children
+                .Where(child => !ReferenceEquals(child, heading) && child.IsVisible)
+                .Sum(child => child.DesiredSize.Width);
+            var separateHeading = titleMeasure.DesiredSize.Width + actionWidth + 12 > header.Bounds.Width;
+            Grid.SetColumnSpan(heading, separateHeading ? 4 : 1);
+            foreach (var action in header.Children.Where(child => !ReferenceEquals(child, heading)))
+                Grid.SetRow(action, separateHeading ? 1 : 0);
+        }
+        header.SizeChanged += (_, _) => UpdateHeaderLayout();
+        void UpdateHeaderDensity()
+        {
+            var compactHeader = DashboardScrollViewer.Bounds.Height is > 0 and < 510;
+            header.Margin = new Thickness(2, 0, 2, compactHeader ? 4 : 10);
+            section.Padding = compactHeader
+                ? new Thickness(8, 6, 8, 6) : new Thickness(12, 12, 12, 10);
+            refreshCarouselButtons?.Invoke();
+            UpdateHeaderLayout();
+        }
+        if (densityUpdates is not null)
+        {
+            densityUpdates.Add(UpdateHeaderDensity);
+            UpdateHeaderDensity();
+        }
+        return section;
     }
 
     /// <summary>

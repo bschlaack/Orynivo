@@ -43,30 +43,37 @@ namespace Orynivo;
 /// </summary>
 public partial class MainWindow : Window
 {
+    /// <summary>Adapts shell spacing to short windows while preserving all controls.</summary>
     private void UpdateCompactShellLayout()
     {
         var compact = ClientSize.Height <= 640;
         NavListBox.Classes.Set("compact-shell", compact);
+        if (TransportBar.Parent is Grid shellGrid)
+            shellGrid.ColumnDefinitions[0].Width =
+                new GridLength(compact && ClientSize.Width <= 900 ? 220 : 260);
         SidebarHeader.Padding = compact
-            ? new Thickness(20, 10, 20, 8)
+            ? new Thickness(20, 8, 20, 6)
             : new Thickness(20, 18, 20, 16);
-        SidebarLogo.Height = compact ? 48 : 58;
+        SidebarLogo.Height = compact ? 40 : 58;
         NavListBox.Padding = compact
             ? new Thickness(0, 4, 10, 4)
             : new Thickness(0, 10, 10, 10);
         TransportBar.Padding = compact
-            ? new Thickness(18, 8, 18, 8)
+            ? new Thickness(18, 6, 18, 6)
             : new Thickness(22, 12);
         NowPlayingPanel.Margin = compact
             ? new Thickness(0, 0, 10, 0)
             : new Thickness(0, 0, 16, 0);
-        NowPlayingPanel.ColumnDefinitions[0].Width = new GridLength(compact ? 66 : 84);
-        NowPlayingArtworkBorder.Width = compact ? 54 : 72;
-        NowPlayingArtworkBorder.Height = compact ? 54 : 72;
+        NowPlayingPanel.ColumnDefinitions[0].Width = new GridLength(compact ? 58 : 84);
+        NowPlayingArtworkBorder.Width = compact ? 48 : 72;
+        NowPlayingArtworkBorder.Height = compact ? 48 : 72;
         TransportControlsHeaderGrid.Margin = compact
-            ? new Thickness(0, 0, 0, 4)
+            ? new Thickness(0, 0, 0, 2)
             : new Thickness(0, 0, 0, 10);
-        PositionSlider.Height = compact ? 34 : 42;
+        PlayButton.Width = compact ? 44 : 50;
+        PlayButton.Height = compact ? 44 : 50;
+        PositionSlider.Height = compact ? 28 : 42;
+        VolumeSlider.Width = compact ? 82 : 100;
     }
 
     private void TransportControlsHeaderGrid_OnLayoutChanged(object? sender, RoutedEventArgs e) =>

@@ -1576,15 +1576,16 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   displays readable provenance, and **Duration** is among the leading default
   track columns. Track search gives the wrapping title the remaining width and
   shows artist and album beneath it. **Tracks** uses a two-line title with a
-  full-title tooltip. The facet rows live in `_orynivoTrackFacets` while a
-  remote Tracks view is active and are cleared otherwise. Remote folder tree
-  file nodes must register the same `ContentRow` metadata as remote Tracks rows
-  before queuing playback. This is required so the transport shows
-  title/artist/artwork instead of authenticated stream URLs and enables lyrics,
-  artist-info, favorite, and mixed-playlist actions. Remote folder playlist
-  persistence must convert registered server track IDs to stable `orynivo://`
-  references in local SQLite, never credential-bearing stream URLs. When
-  `/api/folders/tracks` lacks the newer playback metadata because an older
+  full-title tooltip. Artist and album names also show their full text on
+  keyboard focus in Tracks and the player. The facet rows live in
+  `_orynivoTrackFacets` while a remote Tracks view is active and are cleared
+  otherwise. Remote folder tree file nodes must register the same `ContentRow`
+  metadata as remote Tracks rows before queuing playback. This is required so
+  the transport shows title/artist/artwork instead of authenticated stream URLs
+  and enables lyrics, artist-info, favorite, and mixed-playlist actions. Remote
+  folder playlist persistence must convert registered server track IDs to stable
+  `orynivo://` references in local SQLite, never credential-bearing stream URLs.
+  When `/api/folders/tracks` lacks the newer playback metadata because an older
   server is connected, the client may batch-hydrate folder track metadata
   through `/api/tracks/by-ids` before registering the folder rows. Before
   loading remote folder data, clear any existing local folder nodes and show the
@@ -2826,18 +2827,22 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   floating card) showing 72 × 72 px rounded album artwork, track information,
   favorite state, playback controls, position, volume, two quick-pick buttons
   (EQ and Output), and an output-device lock toggle below the volume control. At
-  a client height of 640 logical pixels or less, the sidebar header and
-  transport use compact spacing, 54 × 54 px artwork, and a shorter waveform. The
-  EQ popup contains a profile ComboBox, a vector settings button, and a themed
-  enable/disable checkbox (`PopupCheckBoxTheme`). The Output popup contains a
-  profile ComboBox and a vector settings button. All three buttons use vector
-  path icons and tooltips. The lock is closed only while an active player owns
-  the configured output; selecting it snapshots playback context and position,
-  disposes the player to release an exclusive device, and changes to an open
-  lock that can reacquire the device and resume. A normal pause does not release
-  the device. Right-clicking the now-playing cover opens a compact themed menu
-  for opening the current album or artist, searching album artwork, and toggling
-  the current track favorite.
+  a client height of 640 logical pixels or less, the sidebar and transport use
+  compact spacing, smaller artwork, and a shorter waveform. The sidebar also
+  narrows when the client is both short and narrow. The now-playing area shows
+  localized playback guidance when there is no current item and Play is
+  unavailable. It retains track information during pause and shows the full
+  title when it receives keyboard focus. The EQ popup contains a profile
+  ComboBox, a vector settings button, and a themed enable/disable checkbox
+  (`PopupCheckBoxTheme`). The Output popup contains a profile ComboBox and a
+  vector settings button. All three buttons use vector path icons and tooltips.
+  The lock is closed only while an active player owns the configured output;
+  selecting it snapshots playback context and position, disposes the player to
+  release an exclusive device, and changes to an open lock that can reacquire
+  the device and resume. A normal pause does not release the device.
+  Right-clicking the now-playing cover opens a compact themed menu for opening
+  the current album or artist, searching album artwork, and toggling the current
+  track favorite.
 - The transport uses a cover-derived accent brush (`AppTransportAccentBrush`,
   default `#20D9E8`) for the position-slider progress fill/thumb and the
   play/pause button background. `UpdateTransportAccentFromArtwork` recomputes it
@@ -2977,12 +2982,13 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   placement. Track contexts additionally expose file name, album artist, year,
   track/disc numbers, genre, bitrate, sample rate, bit depth, channels,
   composer, BPM, file size, added date, and ReplayGain values. Radio and podcast
-  tables expose only metadata appropriate to those catalogs. Tracks hides Genre,
-  Duration, and Format by default to give the identity columns more room. Its
-  saved visibility, order, and widths still apply. Artist and album links in
-  Tracks use two lines and expose their full names in tooltips. Artwork and
-  action columns stay fixed, and at least one selectable data column remains
-  visible.
+  tables expose only metadata appropriate to those catalogs. Tracks hides
+  **Genre**, **Duration**, **Format**, and **Personal rating** by default.
+  **Source** fits its localized header. Saved visibility, order, and widths
+  still apply, and extra columns remain reachable through horizontal scrolling.
+  Artist and album links in Tracks use two lines and expose their full names in
+  tooltips. Artwork and action columns stay fixed, and at least one selectable
+  data column remains visible.
 - Identified data columns can be reordered by dragging their headers. The order
   is restored independently for each table/view; fixed artwork and action
   columns cannot be dragged.
@@ -3265,7 +3271,9 @@ responsiveness, not a measured portable first-frame deadline.
   or hide any artwork card, and their layout slots remain visible at both ends:
   unavailable directions are disabled and muted rather than hidden. Keep their
   compact size aligned with the **Show all** link and leave a clear gap before
-  that link.
+  that link. Narrow panels give the heading its own row so translations can wrap
+  at word boundaries. Album artwork source badges keep their abbreviated labels
+  and expose the source name on hover and keyboard focus.
 - Clicking a calendar day with playback opens a modal history table with
   playback time, media type, title, artist, album, listened duration, and total
   duration
@@ -3294,6 +3302,11 @@ responsiveness, not a measured portable first-frame deadline.
 - `_dashboardYear`, `_dashboardMonth`, `_calendarInner`, and `_genreColors` hold
   dashboard state
 - Month navigation rebuilds the dashboard so the section title changes
+- Short Dashboard viewports can share the title row with Search. They use a
+  compact library summary where space allows and horizontal recent-media cards.
+  Resizing reflows the existing media card controls and restores their stacked
+  layout at normal viewport heights. Keep the first album card’s source badge
+  visible at the minimum client size.
 - Dashboard code uses `HorizontalAlignment` and `Brushes` from `Avalonia.Layout`
   and `Avalonia.Media`; no WPF namespaces are present
 
@@ -3374,7 +3387,8 @@ responsiveness, not a measured portable first-frame deadline.
 - Alphabetically sorted artist, album, and track views show an A-Z/# index
   immediately left of the right-aligned scrollbar; unavailable letters are
   disabled, dragging across letters scrolls live, and the highlighted letter
-  follows the top visible entry
+  follows the top visible entry. The rail scrolls when the window is too short
+  to show all letter targets at a readable size.
 - The A-Z/# index uses trimmed `sort_title` where available and otherwise the
   displayed title; programmatic jumps use `DataGrid.ScrollIntoView`, while
   manual DataGrid scrolling updates the active letter from the top visible row.

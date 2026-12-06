@@ -154,6 +154,11 @@
                                 Background="{DynamicResource AppSurfaceHoverBrush}"
                                 BorderBrush="{DynamicResource AppAccentBrush}"
                                 BorderThickness="1"
+                                Classes="sourceBadge"
+                                Focusable="True"
+                                AutomationProperties.Name="{Binding SourceName}"
+                                ToolTip.Placement="TopEdgeAlignedLeft"
+                                ToolTip.IsOpen="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}, Mode=OneWay}"
                                 ToolTip.Tip="{Binding SourceName}">
                             <TextBlock Text="{Binding SourceBadge}"
                                        FontSize="10"
@@ -688,7 +693,7 @@
             </Style>
             <Style Selector="^:disabled">
                 <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
-                <Setter Property="Opacity" Value="0.3"/>
+                <Setter Property="Opacity" Value="0.65"/>
                 <Setter Property="Cursor" Value="Arrow"/>
             </Style>
         </ControlTheme>
@@ -784,8 +789,14 @@
             <Setter Property="FontSize" Value="11"/>
         </Style>
         <Style Selector="ListBox#NavListBox.compact-shell ListBoxItem /template/ Border#Bd">
-            <Setter Property="Padding" Value="12,5,10,5"/>
+            <Setter Property="Padding" Value="12,3,10,3"/>
             <Setter Property="Margin" Value="8,1"/>
+        </Style>
+        <Style Selector="Border.sourceBadge:focus-visible">
+            <Setter Property="Background" Value="{DynamicResource AppAccentSoftBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.fullTitleOnFocus:focus-visible">
+            <Setter Property="Background" Value="{DynamicResource AppAccentSoftBrush}"/>
         </Style>
         <Style Selector="DataGridColumnHeader">
             <Setter Property="Background" Value="{DynamicResource AppColumnHeaderBrush}"/>
@@ -998,8 +1009,10 @@
                            Source="avares://Orynivo/Assets/DashboardLogo.png"
                            Stretch="Uniform"/>
                     <TextBlock x:Name="SelectedDriverTextBlock"
-                               Foreground="{DynamicResource AppMutedTextBrush}" FontSize="{DynamicResource FontSizeMeta}" Margin="4,8,4,0"
+                               Foreground="{DynamicResource AppSecondaryTextBrush}" FontSize="{DynamicResource FontSizeCaption}" Margin="4,8,4,0"
                                Text="{DynamicResource L_NoDeviceSelected}"
+                               ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                               TextWrapping="Wrap" MaxLines="2"
                                TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
             </Border>
@@ -1268,7 +1281,7 @@
                 </StackPanel>
                 <TextBlock x:Name="StatusTextBlock"
                            Padding="24,4,24,8"
-                           Foreground="{DynamicResource AppMutedTextBrush}" FontSize="{DynamicResource FontSizeMeta}"
+                           Foreground="{DynamicResource AppSecondaryTextBrush}" FontSize="{DynamicResource FontSizeCaption}"
                            TextWrapping="Wrap"/>
             </StackPanel>
 
@@ -1315,7 +1328,7 @@
             </Grid.RowDefinitions>
 
             <!-- Header -->
-            <Border Background="{DynamicResource AppHeaderBrush}"
+            <Border x:Name="ContentHeaderBorder" Background="{DynamicResource AppHeaderBrush}"
                     BorderThickness="0,0,0,1" BorderBrush="{DynamicResource AppHeaderBorderBrush}"
                     Padding="28,19">
                 <Grid>
@@ -1381,7 +1394,7 @@
                                 </StackPanel>
                             </Button>
                         </StackPanel>
-                        <WrapPanel Grid.Row="1" Grid.ColumnSpan="3"
+                        <WrapPanel x:Name="ContentHeaderControls" Grid.Row="1" Grid.ColumnSpan="3"
                                    Margin="0,12,0,0"
                                    Orientation="Horizontal"
                                    HorizontalAlignment="Stretch">
@@ -2816,6 +2829,7 @@
 
                 <!-- Content DataGrid -->
                 <DataGrid x:Name="ContentDataGrid"
+                          HorizontalScrollBarVisibility="Auto"
                           Classes="viewSurface"
                           Grid.Row="1"
                           Background="{DynamicResource AppContentBrush}"
@@ -3085,6 +3099,11 @@
                                                 Background="{DynamicResource AppSurfaceHoverBrush}"
                                                 BorderBrush="{DynamicResource AppAccentBrush}"
                                                 BorderThickness="1"
+                                                Classes="sourceBadge"
+                                                Focusable="True"
+                                                AutomationProperties.Name="{Binding SourceName}"
+                                                ToolTip.Placement="TopEdgeAlignedLeft"
+                                                ToolTip.IsOpen="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}, Mode=OneWay}"
                                                 ToolTip.Tip="{Binding SourceName}">
                                             <TextBlock Text="{Binding SourceBadge}"
                                                        FontSize="10"
@@ -3114,10 +3133,14 @@
                     PointerReleased="AlphabetIndexBorder_OnPreviewMouseLeftButtonUp"
                     PointerMoved="AlphabetIndexBorder_OnPreviewMouseMove"
                     ZIndex="10">
-                <UniformGrid x:Name="AlphabetIndexPanel"
-                             Rows="27"
-                             Columns="1"
-                             Margin="0,4"/>
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Hidden">
+                    <UniformGrid x:Name="AlphabetIndexPanel"
+                                 Rows="27"
+                                 Columns="1"
+                                 MinHeight="540"
+                                 Margin="0,4"/>
+                </ScrollViewer>
             </Border>
 
             <Border x:Name="ContentLoadingOverlay"
@@ -3684,27 +3707,69 @@
                         <Image x:Name="NowPlayingArtworkImage" Stretch="UniformToFill"/>
                     </Border>
                     <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="TransportIdleHintTextBlock"
+                                   Text="{DynamicResource L_TransportIdleHint}"
+                                   AutomationProperties.Name="{DynamicResource L_TransportIdleHint}"
+                                   Foreground="{DynamicResource AppTransportPrimaryTextBrush}"
+                                   FontSize="{DynamicResource FontSizeBody}"
+                                   TextWrapping="Wrap">
+                            <TextBlock.IsVisible>
+                                <MultiBinding Converter="{x:Static conv:BoolConverters.And}">
+                                    <Binding Path="Text" ElementName="NowPlayingTitleBlock"
+                                             Converter="{x:Static conv:StringConverters.IsNullOrEmpty}"/>
+                                    <Binding Path="IsEnabled" ElementName="PlayButton"
+                                             Converter="{x:Static conv:BoolConverters.Not}"/>
+                                </MultiBinding>
+                            </TextBlock.IsVisible>
+                        </TextBlock>
                         <TextBlock x:Name="NowPlayingTitleBlock"
+                                   Classes="fullTitleOnFocus"
+                                   ToolTip.Placement="TopEdgeAlignedLeft"
+                                   Focusable="True"
+                                   IsVisible="{Binding Text, RelativeSource={RelativeSource Self}, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"
+                                   AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                   ToolTip.IsOpen="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}"
                                    Foreground="{DynamicResource AppTransportPrimaryTextBrush}" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold"
-                                   TextTrimming="CharacterEllipsis"/>
+                                   TextTrimming="CharacterEllipsis">
+                            <ToolTip.Tip>
+                                <TextBlock Text="{Binding Text, ElementName=NowPlayingTitleBlock}"
+                                           TextWrapping="Wrap" MaxWidth="270"/>
+                            </ToolTip.Tip>
+                        </TextBlock>
                         <Button x:Name="NowPlayingAlbumButton"
                                 Content="{Binding Text, ElementName=NowPlayingAlbumBlock}"
+                                ToolTip.IsOpen="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}"
+                                ToolTip.Placement="TopEdgeAlignedLeft"
+                                ToolTip.ShowOnDisabled="True"
                                 Foreground="{DynamicResource AppSecondaryTextBrush}"
                                 FontSize="{DynamicResource FontSizeMeta}"
                                 Margin="0,2,0,0"
                                 IsEnabled="False"
                                 IsVisible="False"
                                 Theme="{StaticResource EntityLinkButtonTheme}"
-                                Click="NowPlayingAlbumButton_OnClick"/>
+                                Click="NowPlayingAlbumButton_OnClick">
+                            <ToolTip.Tip>
+                                <TextBlock Text="{Binding Text, ElementName=NowPlayingAlbumBlock}"
+                                           TextWrapping="Wrap" MaxWidth="270"/>
+                            </ToolTip.Tip>
+                        </Button>
                         <TextBlock x:Name="NowPlayingAlbumBlock" IsVisible="False"/>
                         <Button x:Name="NowPlayingArtistButton"
                                 Content="{Binding Text, ElementName=NowPlayingArtistBlock}"
+                                ToolTip.IsOpen="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}"
+                                ToolTip.Placement="TopEdgeAlignedLeft"
+                                ToolTip.ShowOnDisabled="True"
                                 Foreground="{DynamicResource AppSecondaryTextBrush}"
                                 FontSize="{DynamicResource FontSizeMeta}"
                                 Margin="0,2,0,0"
                                 IsEnabled="False"
                                 Theme="{StaticResource EntityLinkButtonTheme}"
-                                Click="NowPlayingArtistButton_OnClick"/>
+                                Click="NowPlayingArtistButton_OnClick">
+                            <ToolTip.Tip>
+                                <TextBlock Text="{Binding Text, ElementName=NowPlayingArtistBlock}"
+                                           TextWrapping="Wrap" MaxWidth="270"/>
+                            </ToolTip.Tip>
+                        </Button>
                         <TextBlock x:Name="NowPlayingArtistBlock" IsVisible="False"/>
                         <Grid ColumnDefinitions="Auto,*" Margin="0,2,0,0">
                             <Border x:Name="ReplayGainBadgeBorder"

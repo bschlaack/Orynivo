@@ -262,6 +262,8 @@ public partial class MainWindow : Window
         {
             var isActive = string.Equals(button.Content as string, activeKey, StringComparison.Ordinal);
             button.Classes.Set("active", isActive);
+            if (isActive)
+                button.BringIntoView();
         }
     }
 

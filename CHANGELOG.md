@@ -34,6 +34,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   saving playback history.
 - Place a wider **Search** field beside the library filters when space allows
   and show a scope label only when the search is restricted to specific sources.
+- Use compact counters and media cards in short **Dashboard** windows to bring
+  recent music into view sooner.
+- Fit the **Source** heading and favorite action in narrow **Tracks** windows.
+  **Personal rating** remains available from the column chooser. Restore
+  horizontal scrolling when selected columns exceed the available width.
+- Give the **Dashboard** more room in short windows with a smaller sidebar and
+  transport. Show playback guidance when no item is playing and playback cannot
+  be started from the transport.
+- Keep the first album card’s source badge visible in compact **Dashboard**
+  layouts and make long titles readable by keyboard in **Tracks** and the
+  player.
+- Give **Recently added albums** room to wrap at word boundaries in narrow
+  windows, reveal the source name on album badge hover or keyboard focus, and
+  improve the readability of the output status in the sidebar.
+
+- Share a row between the **Dashboard** title and **Search** when space allows
+  in short windows.
+- Keep the alphabet index scrollable in short library views and show full artist
+  and album names on keyboard focus in **Tracks** and the player.
 
 ## [0.50.1] - 2026-12-05
 

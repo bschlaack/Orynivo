@@ -1539,6 +1539,8 @@ public sealed record LocalizedStrings(
 
     /// <summary>Shown when a saved-position seek fails while playback remains active.</summary>
     public string ResumeOnThisDeviceFailed { get; init; } = "";
+    /// <summary>Gets the prompt shown when no now-playing item is displayed.</summary>
+    public string TransportIdleHint { get; init; } = "";
     public string TransportPrevious { get; init; } = "";
     public string TransportPlayPause { get; init; } = "";
     public string TransportNext { get; init; } = "";
