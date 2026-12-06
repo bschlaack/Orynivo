@@ -975,7 +975,7 @@ FFmpeg.
   thread at reduced priority, and never delays playback or the current action.
   Failed sources are retried no sooner than seven days later.
 - Live A-Z/# quick navigation beside alphabetically sorted artist, album, and
-  track lists
+  track lists, with a scrollbar when the letters exceed the available height
 - Artist and album views with table and virtualized artwork modes, including
   Favorites-only filtering in both modes
 - Interactive count-scaled genre cloud with hierarchical drill-down and

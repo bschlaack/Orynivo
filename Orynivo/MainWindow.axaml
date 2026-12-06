@@ -3122,24 +3122,26 @@
 
             <Border x:Name="AlphabetIndexBorder"
                     Grid.Row="3"
-                    Width="30"
+                    Width="42"
                     Margin="0,0,8,0"
                     HorizontalAlignment="Right"
                     IsVisible="False"
                     Background="{DynamicResource AppContentBrush}"
                     BorderBrush="{DynamicResource AppGridLineBrush}"
                     BorderThickness="1,0,0,0"
-                    PointerPressed="AlphabetIndexBorder_OnPreviewMouseLeftButtonDown"
-                    PointerReleased="AlphabetIndexBorder_OnPreviewMouseLeftButtonUp"
-                    PointerMoved="AlphabetIndexBorder_OnPreviewMouseMove"
                     ZIndex="10">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                              VerticalScrollBarVisibility="Hidden">
+                              VerticalScrollBarVisibility="Auto"
+                              AllowAutoHide="False">
                     <UniformGrid x:Name="AlphabetIndexPanel"
                                  Rows="27"
                                  Columns="1"
                                  MinHeight="540"
-                                 Margin="0,4"/>
+                                 Margin="0,4"
+                                 Background="Transparent"
+                                 PointerPressed="AlphabetIndexPanel_OnPointerPressed"
+                                 PointerReleased="AlphabetIndexPanel_OnPointerReleased"
+                                 PointerMoved="AlphabetIndexPanel_OnPointerMoved"/>
                 </ScrollViewer>
             </Border>
 

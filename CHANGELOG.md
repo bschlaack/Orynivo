@@ -54,6 +54,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Keep the alphabet index scrollable in short library views and show full artist
   and album names on keyboard focus in **Tracks** and the player, including
   player metadata without a linked library entry.
+- Show a scrollbar on the alphabet index when the window is too short to fit
+  every letter.
 
 ## [0.50.1] - 2026-12-05
 

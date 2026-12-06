@@ -3389,7 +3389,8 @@ responsiveness, not a measured portable first-frame deadline.
   immediately left of the right-aligned scrollbar; unavailable letters are
   disabled, dragging across letters scrolls live, and the highlighted letter
   follows the top visible entry. The rail scrolls when the window is too short
-  to show all letter targets at a readable size.
+  to show all letter targets at a readable size and keeps a visible scrollbar
+  while there is overflow. Dragging its thumb scrolls only the letter rail.
 - The A-Z/# index uses trimmed `sort_title` where available and otherwise the
   displayed title; programmatic jumps use `DataGrid.ScrollIntoView`, while
   manual DataGrid scrolling updates the active letter from the top visible row.

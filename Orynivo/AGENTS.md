@@ -303,6 +303,8 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   the field only when sources are restricted, and preserve the captured scope on
   the results view, including empty and failed queries. Expose only user-facing
   source names. Preserve query routing and ownership.
+- Keep the A-Z/# scrollbar visible whenever the letter rail overflows. Handle
+  letter dragging within the letter panel so the scrollbar remains independent.
 - Search result rows show readable source names. Keep **Duration** among the
   leading default track columns, preserve custom arrangements, and collapse
   empty result groups. Track search wraps the title and places artist and album
