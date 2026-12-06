@@ -776,14 +776,18 @@ public partial class MainWindow : Window
     private async Task LoadPodcastArtworkAsync(string? artworkUrl, CancellationToken cancellationToken)
     {
         var image = await DownloadPodcastImageAsync(artworkUrl, 400, cancellationToken);
-        if (image is not null && !cancellationToken.IsCancellationRequested)
+        if (cancellationToken.IsCancellationRequested)
+            image?.Dispose();
+        else if (image is not null)
             NowPlayingArtworkImage.Source = image;
     }
 
     private async Task LoadPodcastHeaderArtworkAsync(string? artworkUrl, CancellationToken cancellationToken)
     {
         var image = await DownloadPodcastImageAsync(artworkUrl, 160, cancellationToken);
-        if (image is not null && !cancellationToken.IsCancellationRequested)
+        if (cancellationToken.IsCancellationRequested)
+            image?.Dispose();
+        else if (image is not null)
             PodcastEpisodesArtwork.Source = image;
     }
 
@@ -796,10 +800,13 @@ public partial class MainWindow : Window
             return null;
         try
         {
-            var bytes = await RadioImageHttpClient.GetByteArrayAsync(uri, cancellationToken);
-            await using var stream = new MemoryStream(bytes);
-            var image = new Bitmap(stream);
-            return image;
+            var bytes = await RadioImageHttpClient.GetByteArrayAsync(uri, cancellationToken)
+                .ConfigureAwait(false);
+            return await Task.Run(() =>
+            {
+                using var stream = new MemoryStream(bytes);
+                return Bitmap.DecodeToWidth(stream, decodePixelWidth);
+            }, cancellationToken).ConfigureAwait(false);
         }
         catch
         {

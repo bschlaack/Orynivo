@@ -34,7 +34,9 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   Progress in Settings and the preview includes a remaining-time estimate based
   only on completed provider-search durations. Manual artist-image searches use
   an editable query, try Fanart.tv first when a key exists, and use Wikimedia
-  Commons only as the fallback.
+  Commons only as the fallback. Only the latest search may update results,
+  status, or progress. Closing the dialog cancels the active search. Release
+  preview bitmaps when their results are cleared.
 - Add or update English XML documentation for affected public/internal members.
 
 ## Client Invariants
@@ -1405,9 +1407,16 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
 - Keep Tracks search beside its filters when the localized controls leave room
   for a readable search field. Let the field wrap on narrower windows.
 - Anchor the Tracks filter to its trigger and retain the focused option when
-  counts refresh after a selection.
+  counts refresh after a selection. Keep the count column aligned and expose
+  full option names to tooltips and assistive technology.
 - Open the Tracks filter before loading counts. Closing the popup or leaving its
   view cancels pending requests and revokes their right to update the popup.
+  Calculate counts from a selection snapshot off the dispatcher and show only
+  the current request's counts.
+- In the server directory browser, Enter on the list opens its selected entry.
+  The Select button confirms the displayed folder.
+- Decode podcast covers off the dispatcher at the requested width. Discard
+  results from cancelled view or playback requests.
 - Keep keyboard and screen-reader access to the playback timeline on the same
   guarded seek path used by pointer input.
 - Fit the Infinite Mix editor to the scaled work area so its pinned actions

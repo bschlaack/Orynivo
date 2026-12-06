@@ -491,12 +491,13 @@
             <Setter Property="Padding" Value="0"/>
             <Setter Property="Template">
                 <ControlTemplate>
-                    <StackPanel Orientation="Horizontal"
-                                Spacing="7"
-                                VerticalAlignment="Center">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7"
+                          Margin="{TemplateBinding Padding}"
+                          VerticalAlignment="Center">
                         <Border x:Name="Box"
                                 Width="16"
                                 Height="16"
+                                VerticalAlignment="Center"
                                 Background="{DynamicResource AppInputBrush}"
                                 BorderBrush="{DynamicResource AppAccentBrush}"
                                 BorderThickness="1.2"
@@ -509,9 +510,11 @@
                                   StrokeJoin="Round"
                                   IsVisible="False"/>
                         </Border>
-                        <ContentPresenter Content="{TemplateBinding Content}"
+                        <ContentPresenter Grid.Column="1"
+                                          Content="{TemplateBinding Content}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="Center"/>
-                    </StackPanel>
+                    </Grid>
                 </ControlTemplate>
             </Setter>
             <Style Selector="^:pointerover">

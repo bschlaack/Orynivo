@@ -1834,21 +1834,24 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
 - `Orynivo.Core/Library/ArtistImageSearchService.cs` and
   `Orynivo/ArtistImageSearchWindow.*`: manual artist-image search with an
   editable query; it tries Fanart.tv first when a key is configured and falls
-  back to Wikimedia Commons. Selecting an image updates `artists.image_path`,
-  sets `image_is_manual`, and preserves the biography source; automatic profile
-  refreshes must not download over manually selected image files. The Artist
-  information Settings action processes missing images from the local library
-  and every configured Orynivo Server strictly sequentially, remains
-  cancellable, tries Fanart.tv first only when a key is available, and then
-  falls back to Wikimedia Commons. Every in-memory candidate must be explicitly
-  accepted or rejected in a preview before it may be saved to its owning local
-  or remote library; progress includes a provider-search-based remaining-time
-  estimate. Cache saves and deletions share in-process exclusive admission per
-  canonical data directory and artist ID. Unique staging is cleaned on failed
-  publication or cancellation; old formats are removed while ownership is held.
-  `DeleteImageAsync` supports cancellable admission; legacy deletion remains
-  compatible. Idle gates are removed. This file contract does not provide
-  cross-process ordering, user-intent ordering or a SQLite/file transaction.
+  back to Wikimedia Commons. The latest request owns results and busy state.
+  Starting another search or closing the dialog cancels the previous request and
+  releases any discarded preview bitmaps. Selecting an image updates
+  `artists.image_path`, sets `image_is_manual`, and preserves the biography
+  source; automatic profile refreshes must not download over manually selected
+  image files. The Artist information Settings action processes missing images
+  from the local library and every configured Orynivo Server strictly
+  sequentially, remains cancellable, tries Fanart.tv first only when a key is
+  available, and then falls back to Wikimedia Commons. Every in-memory candidate
+  must be explicitly accepted or rejected in a preview before it may be saved to
+  its owning local or remote library; progress includes a provider-search-based
+  remaining-time estimate. Cache saves and deletions share in-process exclusive
+  admission per canonical data directory and artist ID. Unique staging is
+  cleaned on failed publication or cancellation; old formats are removed while
+  ownership is held. `DeleteImageAsync` supports cancellable admission; legacy
+  deletion remains compatible. Idle gates are removed. This file contract does
+  not provide cross-process ordering, user-intent ordering or a SQLite/file
+  transaction.
 - `Orynivo/EditArtistNameDialog.*` and `Orynivo/ArtistMergeDialog.*`:
   artist-info rename flow; collisions require an explicit merge-profile priority
   choice
@@ -2824,7 +2827,15 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   actions. A–Z indexes align with the content area. Dashboard starts with its
   own greeting hero.
 - The Tracks filter opens before loading counts. Closing it or leaving the view
-  cancels the request. At most four Orynivo Server requests run concurrently.
+  cancels the request. Option labels can truncate visually while their full text
+  remains available on hover and to screen readers. Counts are calculated off
+  the dispatcher from a snapshot of the selected filters. At most four Orynivo
+  Server requests run concurrently.
+- In `RemoteDirectoryBrowserDialog`, Enter on the directory list activates the
+  selected folder or parent entry. **Select** confirms the displayed directory.
+- `MainWindow.Podcasts.cs` decodes podcast covers off the dispatcher at 160 px
+  for the episode header and 400 px for the transport. Cancelled requests
+  discard their decoded images.
 - The Infinite Mix editor fits within the current monitor's scaled work area,
   including window decorations. Its body scrolls above the fixed action row.
 - Main content view switches use short opacity fade-ins and longer library,

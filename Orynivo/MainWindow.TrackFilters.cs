@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.IO;
 using System.Diagnostics;
 using System.Globalization;
@@ -79,27 +80,67 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Shows loading immediately and publishes only the current open request.</summary>
+    /// <param name="preserveOptions">Whether existing options stay usable during recounting.</param>
     /// <returns>The asynchronous count refresh.</returns>
-    private async Task RefreshTrackFilterPopupAsync()
+    private async Task RefreshTrackFilterPopupAsync(bool preserveOptions = false)
     {
         if (!TrackFilterPopup.IsOpen)
             return;
 
-        _trackFilterPopupCts?.Cancel();
+        var previous = _trackFilterPopupCts;
         using var request = new CancellationTokenSource();
         _trackFilterPopupCts = request;
-        TrackFilterPanel.Children.Clear();
-        TrackFilterPanel.Children.Add(new TextBlock
+        previous?.Cancel();
+        var favoritesOnly = _trackFavoritesOnly;
+        var genres = _selectedTrackGenres.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+        var formats = _selectedTrackFormats.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+        var bitrates = _selectedTrackBitrates.ToFrozenSet();
+        var sources = _selectedTrackSources.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+        var sourceNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var server in _settings.OrynivoServers ?? [])
+            sourceNames.TryAdd(GetServerSourceKey(server.Id), server.Name);
+        sourceNames[LocalSourceKey] = LocalizationManager.Current.LocalSource;
+        bool Matches(TrackFacetInfo facet, string dimension)
         {
-            Text = LocalizationManager.Current.MusicBrainzLoadingRating,
-            Foreground = FindResource<IBrush>("AppMutedTextBrush"),
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(8)
-        });
-        List<TrackFacetInfo> facets;
+            request.Token.ThrowIfCancellationRequested();
+            return TrackFacetFilterSnapshot.Matches(
+                facet, favoritesOnly, genres, formats, bitrates, sources, dimension);
+        }
+        if (!preserveOptions)
+        {
+            TrackFilterPanel.Children.Clear();
+            TrackFilterPanel.Children.Add(new TextBlock
+            {
+                Text = LocalizationManager.Current.MusicBrainzLoadingRating,
+                Foreground = FindResource<IBrush>("AppMutedTextBrush"),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(8)
+            });
+        }
         try
         {
-            facets = await BuildTrackFilterFacetsAsync(request.Token);
+            var facets = preserveOptions && _trackFilterPopupFacets is { } existing
+                ? existing
+                : await BuildTrackFilterFacetsAsync(request.Token);
+            var counts = await Task.Run(() =>
+            {
+                request.Token.ThrowIfCancellationRequested();
+                var favorites = facets.Count(f => f.IsFavorite && Matches(f, "favorite"));
+                var genreCounts = BuildGenreFacetCounts(facets, Matches, genres).ToArray();
+                var formatCounts = BuildStringFacetCounts(facets, f => f.Format, "format", Matches, formats).ToArray();
+                var bitrateCounts = BuildBitrateFacetCounts(facets, Matches, bitrates).ToArray();
+                var sourceCounts = BuildSourceFacetCounts(facets, Matches, sources,
+                    key => sourceNames.GetValueOrDefault(key, key)).ToArray();
+                request.Token.ThrowIfCancellationRequested();
+                return (favorites, genreCounts, formatCounts, bitrateCounts, sourceCounts);
+            }, request.Token);
+            if (!ReferenceEquals(_trackFilterPopupCts, request) || request.IsCancellationRequested ||
+                !TrackFilterPopup.IsOpen)
+                return;
+
+            _trackFilterPopupFacets = facets;
+            RenderTrackFilterPopup(counts.favorites, counts.genreCounts, counts.formatCounts,
+                counts.bitrateCounts, counts.sourceCounts, focusFirst: TrackFilterButton.IsFocused);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
@@ -110,14 +151,19 @@ public partial class MainWindow : Window
             if (ReferenceEquals(_trackFilterPopupCts, request))
                 _trackFilterPopupCts = null;
         }
-        if (request.IsCancellationRequested || !TrackFilterPopup.IsOpen)
-            return;
-
-        _trackFilterPopupFacets = facets;
-        RenderTrackFilterPopup(facets, focusFirst: TrackFilterButton.IsFocused);
     }
 
-    private void RenderTrackFilterPopup(List<TrackFacetInfo> facets, bool focusFirst = false)
+    /// <summary>Publishes precomputed counts while restoring the focused option.</summary>
+    /// <param name="favoriteCount">Matching favorite tracks.</param>
+    /// <param name="genres">Genre counts.</param>
+    /// <param name="formats">Audio format counts.</param>
+    /// <param name="bitrates">Bitrate counts.</param>
+    /// <param name="sources">Source counts.</param>
+    /// <param name="focusFirst">Whether keyboard opening focuses the first option.</param>
+    private void RenderTrackFilterPopup(int favoriteCount,
+        KeyValuePair<string, int>[] genres, KeyValuePair<string, int>[] formats,
+        KeyValuePair<int, int>[] bitrates, KeyValuePair<string, int>[] sources,
+        bool focusFirst = false)
     {
         var focusedOption = FocusManager?.GetFocusedElement() as CheckBox;
         var focusedKey = focusedOption?.GetVisualAncestors().Contains(TrackFilterPanel) == true
@@ -127,12 +173,12 @@ public partial class MainWindow : Window
         AddTrackFilterCheckBox(
             TrackFilterPanel,
             LocalizationManager.Current.Favorites,
-            facets.Count(f => f.IsFavorite && MatchesTrackFilters(f, ignoredDimension: "favorite")),
+            favoriteCount,
             _trackFavoritesOnly,
             isChecked => _trackFavoritesOnly = isChecked, ("favorite", ""));
 
         var genreSection = AddTrackFilterSection(LocalizationManager.Current.Genre);
-        foreach (var option in BuildGenreFacetCounts(facets))
+        foreach (var option in genres)
             AddTrackFilterCheckBox(
                 genreSection,
                 option.Key,
@@ -141,7 +187,7 @@ public partial class MainWindow : Window
                 isChecked => ToggleSelection(_selectedTrackGenres, option.Key, isChecked), ("genre", option.Key));
 
         var audioTypeSection = AddTrackFilterSection(LocalizationManager.Current.AudioTypes);
-        foreach (var option in BuildStringFacetCounts(facets, f => f.Format, "format"))
+        foreach (var option in formats)
             AddTrackFilterCheckBox(
                 audioTypeSection,
                 option.Key.ToUpperInvariant(),
@@ -150,7 +196,7 @@ public partial class MainWindow : Window
                 isChecked => ToggleSelection(_selectedTrackFormats, option.Key, isChecked), ("format", option.Key));
 
         var bitrateSection = AddTrackFilterSection(LocalizationManager.Current.Bitrate);
-        foreach (var option in BuildBitrateFacetCounts(facets))
+        foreach (var option in bitrates)
             AddTrackFilterCheckBox(
                 bitrateSection,
                 $"{option.Key:N0} kbps",
@@ -159,7 +205,7 @@ public partial class MainWindow : Window
                 isChecked => ToggleSelection(_selectedTrackBitrates, option.Key, isChecked), ("bitrate", option.Key));
 
         var sourceSection = AddTrackFilterSection(LocalizationManager.Current.SourceColumn);
-        foreach (var option in BuildSourceFacetCounts(facets))
+        foreach (var option in sources)
             AddTrackFilterCheckBox(
                 sourceSection,
                 GetSourceDisplayName(option.Key),
@@ -311,12 +357,16 @@ public partial class MainWindow : Window
             Content = content,
             Tag = key,
             IsChecked = isChecked,
+            MinHeight = 24,
+            Padding = new Thickness(8, 0),
             Margin = new Thickness(0, 6, 0, 6),
             Foreground = FindResource<IBrush>("AppPrimaryTextBrush"),
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             Theme = FindResource<ControlTheme>("HeaderCheckBoxTheme")
         };
+        Avalonia.Automation.AutomationProperties.SetName(checkBox, label);
+        ToolTip.SetTip(checkBox, label);
         checkBox.IsCheckedChanged += async (_, _) => await OnTrackFilterChangedAsync(update, checkBox.IsChecked == true);
         section.Children.Add(checkBox);
     }
@@ -324,6 +374,7 @@ public partial class MainWindow : Window
     private async Task OnTrackFilterChangedAsync(Action<bool> update, bool isChecked)
     {
         update(isChecked);
+        var popupRefresh = RefreshTrackFilterPopupAsync(preserveOptions: true);
         if (_orynivoTrackFacets is not null && _activeOrynivoServer is not null)
         {
             await ApplyOrynivoTrackFiltersAsync();
@@ -341,8 +392,7 @@ public partial class MainWindow : Window
             ContentCountTextBlock.Text = LocalizationManager.FormatEntryCount(rows.Count);
             UpdateSaveSmartPlaylistButtonState();
         }
-        if (TrackFilterPopup.IsOpen && _trackFilterPopupFacets is { } facets)
-            RenderTrackFilterPopup(facets);
+        await popupRefresh;
     }
 
     private static void ToggleSelection<T>(HashSet<T> values, T value, bool isChecked)
@@ -446,63 +496,90 @@ public partial class MainWindow : Window
         StatusTextBlock.Text = string.Format(LocalizationManager.Current.SmartPlaylistSaved, name);
     }
 
-    private IEnumerable<KeyValuePair<string, int>> BuildGenreFacetCounts(IEnumerable<TrackFacetInfo> facets)
+    /// <summary>Counts genre options against copied selections.</summary>
+    /// <param name="facets">Captured facet metadata.</param>
+    /// <param name="matches">Evaluates captured selections excluding one dimension.</param>
+    /// <param name="selectedValues">Selected values retained with zero matches.</param>
+    /// <returns>Sorted option counts.</returns>
+    private static IEnumerable<KeyValuePair<string, int>> BuildGenreFacetCounts(IEnumerable<TrackFacetInfo> facets,
+        Func<TrackFacetInfo, string, bool> matches, IEnumerable<string> selectedValues)
     {
         var counts = facets
-            .Where(f => MatchesTrackFilters(f, "genre"))
+            .Where(f => matches(f, "genre"))
             .SelectMany(f => SplitGenres(f.Genre))
             .GroupBy(g => g, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
-        foreach (var selected in _selectedTrackGenres)
+        foreach (var selected in selectedValues)
             counts.TryAdd(selected, 0);
         return counts
             .Select(x => new KeyValuePair<string, int>(x.Key, x.Value))
             .OrderBy(x => x.Key, StringComparer.CurrentCultureIgnoreCase);
     }
 
-    private IEnumerable<KeyValuePair<string, int>> BuildStringFacetCounts(
+    /// <summary>Counts audio format options against copied selections.</summary>
+    /// <param name="facets">Captured facet metadata.</param>
+    /// <param name="selector">Selects the format value.</param>
+    /// <param name="ignoredDimension">Dimension excluded from matching.</param>
+    /// <param name="matches">Evaluates captured selections excluding one dimension.</param>
+    /// <param name="selectedValues">Selected values retained with zero matches.</param>
+    /// <returns>Sorted option counts.</returns>
+    private static IEnumerable<KeyValuePair<string, int>> BuildStringFacetCounts(
         IEnumerable<TrackFacetInfo> facets,
         Func<TrackFacetInfo, string?> selector,
-        string ignoredDimension)
+        string ignoredDimension, Func<TrackFacetInfo, string, bool> matches, IEnumerable<string> selectedValues)
     {
         var counts = facets
-            .Where(f => MatchesTrackFilters(f, ignoredDimension))
+            .Where(f => matches(f, ignoredDimension))
             .Select(selector)
             .Where(value => !string.IsNullOrWhiteSpace(value))
             .GroupBy(value => value!, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
-        foreach (var selected in _selectedTrackFormats)
+        foreach (var selected in selectedValues)
             counts.TryAdd(selected, 0);
         return counts
             .Select(x => new KeyValuePair<string, int>(x.Key, x.Value))
             .OrderBy(x => x.Key, StringComparer.CurrentCultureIgnoreCase);
     }
 
-    private IEnumerable<KeyValuePair<int, int>> BuildBitrateFacetCounts(IEnumerable<TrackFacetInfo> facets)
+    /// <summary>Counts bitrate options against copied selections.</summary>
+    /// <param name="facets">Captured facet metadata.</param>
+    /// <param name="matches">Evaluates captured selections excluding one dimension.</param>
+    /// <param name="selectedValues">Selected values retained with zero matches.</param>
+    /// <returns>Sorted option counts.</returns>
+    private static IEnumerable<KeyValuePair<int, int>> BuildBitrateFacetCounts(IEnumerable<TrackFacetInfo> facets,
+        Func<TrackFacetInfo, string, bool> matches, IEnumerable<int> selectedValues)
     {
         var counts = facets
-            .Where(f => MatchesTrackFilters(f, "bitrate"))
+            .Where(f => matches(f, "bitrate"))
             .Where(f => f.Bitrate.HasValue)
             .GroupBy(f => f.Bitrate!.Value)
             .ToDictionary(g => g.Key, g => g.Count());
-        foreach (var selected in _selectedTrackBitrates)
+        foreach (var selected in selectedValues)
             counts.TryAdd(selected, 0);
         return counts
             .Select(x => new KeyValuePair<int, int>(x.Key, x.Value))
             .OrderBy(x => x.Key);
     }
 
-    private IEnumerable<KeyValuePair<string, int>> BuildSourceFacetCounts(IEnumerable<TrackFacetInfo> facets)
+    /// <summary>Counts and sorts source options using captured labels.</summary>
+    /// <param name="facets">Captured facet metadata.</param>
+    /// <param name="sourceDisplayName">Resolves captured source labels.</param>
+    /// <param name="matches">Evaluates captured selections excluding one dimension.</param>
+    /// <param name="selectedValues">Selected values retained with zero matches.</param>
+    /// <returns>Sorted option counts.</returns>
+    private static IEnumerable<KeyValuePair<string, int>> BuildSourceFacetCounts(IEnumerable<TrackFacetInfo> facets,
+        Func<TrackFacetInfo, string, bool> matches, IEnumerable<string> selectedValues,
+        Func<string, string> sourceDisplayName)
     {
         var counts = facets
-            .Where(f => MatchesTrackFilters(f, "source"))
+            .Where(f => matches(f, "source"))
             .GroupBy(f => f.SourceKey, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
-        foreach (var selected in _selectedTrackSources)
+        foreach (var selected in selectedValues)
             counts.TryAdd(selected, 0);
         return counts
             .Select(x => new KeyValuePair<string, int>(x.Key, x.Value))
-            .OrderBy(x => GetSourceDisplayName(x.Key), StringComparer.CurrentCultureIgnoreCase);
+            .OrderBy(x => sourceDisplayName(x.Key), StringComparer.CurrentCultureIgnoreCase);
     }
 
     private string GetSourceDisplayName(string sourceKey)

@@ -622,13 +622,15 @@ When the Windows player is connected to an Orynivo Server, the server's music
 directories can also be managed from the Orynivo Server connection dialog in
 Settings → Library → Orynivo Server. The directory browser shows the server
 filesystem, not the local Windows filesystem: Unix-like servers open at `/`,
-while Windows servers expose their drive roots. The same dialog can start a
-normal incremental server scan or explicitly re-read metadata from every file,
-and shows live progress while large directories are being scanned. The metadata
-refresh is slower because it bypasses timestamp-based skipping, but it does not
-modify the audio files and retains confirmed library-only metadata corrections.
-Track favorites and artist profiles remain untouched; when corrected tags create
-a replacement album identity in the same physical directory, downloaded album
+while Windows servers expose their drive roots. Use the arrow keys to select a
+folder or the parent entry, and press Enter to open it. Activate **Select** to
+confirm the displayed folder. The same dialog can start a normal incremental
+server scan or explicitly re-read metadata from every file, and shows live
+progress while large directories are being scanned. The metadata refresh is
+slower because it bypasses timestamp-based skipping, but it does not modify the
+audio files and retains confirmed library-only metadata corrections. Track
+favorites and artist profiles remain untouched; when corrected tags create a
+replacement album identity in the same physical directory, downloaded album
 artwork and the album favorite flag are carried forward as well. Inaccessible
 subdirectories such as Linux `lost+found` folders are skipped instead of
 aborting the complete scan. Configured Orynivo Server connections are merged

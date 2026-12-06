@@ -10,6 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Open folders in the Orynivo Server directory browser with Enter.
+- Keep manual artist-image search results tied to the latest query.
+- Calculate **Tracks** filter counts in the background.
+- Align **Tracks** filter counts and expose full option names on hover and to
+  screen readers.
+- Decode podcast covers in the background at the display size.
 - Make the playback timeline adjustable with the keyboard and screen readers.
 - Keep the **Infinite Mix** editor, including **Save** and **Cancel**, within
   the display's usable area at high scaling.
