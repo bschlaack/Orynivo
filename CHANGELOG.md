@@ -10,12 +10,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Condense the sidebar and playback controls in short windows.
+- Wrap long track titles in **Tracks** and show artist and album beneath track
+  titles in search results.
 - Keep the window header and **Up Next** track titles readable in narrow
   windows.
 - Show library setup on the Dashboard until a local folder or Orynivo Server is
   configured.
-- Name unavailable library sources in the search retry notice while keeping
+- Keep title, artist, and album readable in **Tracks** at narrow widths.
+- Ask for confirmation before removing upcoming tracks with **Clear queue**.
+- Name unavailable sources in library and search retry notices while keeping
   results from sources that responded.
+- Open the folder picker directly from **Add music folders** in library setup.
 
 ## [0.50.1] - 2026-12-05
 

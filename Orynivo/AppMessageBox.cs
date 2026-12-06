@@ -69,6 +69,7 @@ internal static class AppMessageBox
         var no = new Button
         {
             Content = LocalizationManager.Current.Cancel,
+            IsCancel = true,
             MinWidth = 110,
             MinHeight = 40,
             Padding = new Thickness(18, 8),
@@ -106,7 +107,11 @@ internal static class AppMessageBox
             }
         };
 
-        dlg.Opened += (_, _) => WindowChrome.ApplyTheme(dlg);
+        dlg.Opened += (_, _) =>
+        {
+            WindowChrome.ApplyTheme(dlg);
+            no.Focus();
+        };
 
         if (owner is not null)
             await dlg.ShowDialog(owner);

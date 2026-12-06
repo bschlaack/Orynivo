@@ -1351,8 +1351,9 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   or Avalonia's image loader
 - The shared content header gives navigation and the title their own row.
   Actions wrap, and search has a dedicated field below them. Up Next defaults to
-  position, title, artist, and album before secondary metadata. Its identity
-  columns retain minimum widths and scroll horizontally when needed.
+  position, title, artist, and album before secondary metadata. Tracks defaults
+  to title, artist, and album first. Both tables retain minimum widths for those
+  columns and scroll horizontally when needed.
 - The main sidebar library accordion is labelled **Library**/**Bibliothek**. Its
   shared Genre Cloud view merges compact snapshots from the local library and
   every configured Orynivo Server; remote recommendations retain their server
@@ -1572,20 +1573,22 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   successful rows. The notice uses localized fallback labels for unnamed or
   removed sources and keeps connection details private. The **Source** column
   displays readable provenance, and **Duration** is among the leading default
-  track columns. The facet rows live in `_orynivoTrackFacets` while a remote
-  Tracks view is active and are cleared otherwise. Remote folder tree file nodes
-  must register the same `ContentRow` metadata as remote Tracks rows before
-  queuing playback. This is required so the transport shows title/artist/artwork
-  instead of authenticated stream URLs and enables lyrics, artist-info,
-  favorite, and mixed-playlist actions. Remote folder playlist persistence must
-  convert registered server track IDs to stable `orynivo://` references in local
-  SQLite, never credential-bearing stream URLs. When `/api/folders/tracks` lacks
-  the newer playback metadata because an older server is connected, the client
-  may batch-hydrate folder track metadata through `/api/tracks/by-ids` before
-  registering the folder rows. Before loading remote folder data, clear any
-  existing local folder nodes and show the localized server-loading placeholder;
-  do not display stale local tree data while the remote request is in flight.
-  Cache remote folder-track lists under
+  track columns. Track search gives the wrapping title the remaining width and
+  shows artist and album beneath it. **Tracks** uses a two-line title with a
+  full-title tooltip. The facet rows live in `_orynivoTrackFacets` while a
+  remote Tracks view is active and are cleared otherwise. Remote folder tree
+  file nodes must register the same `ContentRow` metadata as remote Tracks rows
+  before queuing playback. This is required so the transport shows
+  title/artist/artwork instead of authenticated stream URLs and enables lyrics,
+  artist-info, favorite, and mixed-playlist actions. Remote folder playlist
+  persistence must convert registered server track IDs to stable `orynivo://`
+  references in local SQLite, never credential-bearing stream URLs. When
+  `/api/folders/tracks` lacks the newer playback metadata because an older
+  server is connected, the client may batch-hydrate folder track metadata
+  through `/api/tracks/by-ids` before registering the folder rows. Before
+  loading remote folder data, clear any existing local folder nodes and show the
+  localized server-loading placeholder; do not display stale local tree data
+  while the remote request is in flight. Cache remote folder-track lists under
   `%LOCALAPPDATA%\Orynivo\remote-folder-cache\` and reuse them only while the
   server's `LibraryChangedAt` scan status timestamp matches the cached value.
   The top-level **Folder structure** view (`ShowUnifiedFolderTreeAsync`) merges
@@ -2423,9 +2426,9 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   `_queueIndex` by reference, not by path equality.
 - Queue rows can move up/down or be removed, and the complete queue can be saved
   as a regular playlist through `NewPlaylistDialog`.
-- The Up Next header exposes a localized **Clear queue** action that clears the
-  editable queue without stopping the currently playing track; MCP `clear_queue`
-  uses the same `ClearPlaybackQueue` path.
+- The Up Next header asks for confirmation before **Clear queue** clears the
+  editable queue. The current track continues playing. MCP `clear_queue` uses
+  the same queue mutation path.
 - Queue mutations update navigation buttons, the visible queue table, shuffle
   history, and persisted settings together.
 - The gapless PCM players receive an immutable item list at startup. Mutating an
@@ -2821,17 +2824,19 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
 - The bottom transport bar is a full-width, flush bar (top separator only, no
   floating card) showing 72 × 72 px rounded album artwork, track information,
   favorite state, playback controls, position, volume, two quick-pick buttons
-  (EQ and Output), and an output-device lock toggle below the volume control.
-  The EQ popup contains a profile ComboBox, a vector settings button, and a
-  themed enable/disable checkbox (`PopupCheckBoxTheme`). The Output popup
-  contains a profile ComboBox and a vector settings button. All three buttons
-  use vector path icons and tooltips. The lock is closed only while an active
-  player owns the configured output; selecting it snapshots playback context and
-  position, disposes the player to release an exclusive device, and changes to
-  an open lock that can reacquire the device and resume. A normal pause does not
-  release the device. Right-clicking the now-playing cover opens a compact
-  themed menu for opening the current album or artist, searching album artwork,
-  and toggling the current track favorite.
+  (EQ and Output), and an output-device lock toggle below the volume control. At
+  a client height of 640 logical pixels or less, the sidebar header and
+  transport use compact spacing, 54 × 54 px artwork, and a shorter waveform. The
+  EQ popup contains a profile ComboBox, a vector settings button, and a themed
+  enable/disable checkbox (`PopupCheckBoxTheme`). The Output popup contains a
+  profile ComboBox and a vector settings button. All three buttons use vector
+  path icons and tooltips. The lock is closed only while an active player owns
+  the configured output; selecting it snapshots playback context and position,
+  disposes the player to release an exclusive device, and changes to an open
+  lock that can reacquire the device and resume. A normal pause does not release
+  the device. Right-clicking the now-playing cover opens a compact themed menu
+  for opening the current album or artist, searching album artwork, and toggling
+  the current track favorite.
 - The transport uses a cover-derived accent brush (`AppTransportAccentBrush`,
   default `#20D9E8`) for the position-slider progress fill/thumb and the
   play/pause button background. `UpdateTransportAccentFromArtwork` recomputes it
@@ -3123,12 +3128,13 @@ responsiveness, not a measured portable first-frame deadline.
   four counters reflow with the available width. Their circular icon badges
   remain to the left of the value and label. With no music folder or server
   configured, the greeting offers music folder, Orynivo Server, and output setup
-  using the same routes as the Tracks setup panel. **Random playback** starts an
-  available local track through the shared coordinator and preserves **Up Next**
-  entries, order, and position when the track starts. **Play again** uses the
-  first playable entry in the current Recently Played list. The action appears
-  below the greeting as soon as history is ready and uses the same in-place
-  replay path as the history cards.
+  using the same routes as the Tracks setup panel. Music folder setup opens the
+  folder picker and shows scan progress in Settings. **Random playback** starts
+  an available local track through the shared coordinator and preserves **Up
+  Next** entries, order, and position when the track starts. **Play again** uses
+  the first playable entry in the current Recently Played list. The action
+  appears below the greeting as soon as history is ready and uses the same
+  in-place replay path as the history cards.
 
   1. **Recently played** (`DashboardBuildRecentlyPlayed`, when history exists):
      a horizontal carousel of up to 20 cards from `GetRecentHistory` (deduped by
@@ -3381,8 +3387,8 @@ responsiveness, not a measured portable first-frame deadline.
   three independent servers, with a separate source budget after admission. Full
   search uses strict HTTP/payload handling and retains per-source outcomes. Bind
   only the current version/generation; register remote playback rows after that
-  guard on the dispatcher. Partial/failed searches show localized
-  unavailable-source counts and **Try again**; empty categories never claim
+  guard on the dispatcher. Partial/failed searches show localized unavailable
+  source display names and **Try again**; empty categories never claim
   definitive no-match results when a source failed. Retry keeps usable rows and
   restores selection by category/source/ID plus outer scroll offset, with a
   deferred navigation guard. A selection requesting no sources completes empty

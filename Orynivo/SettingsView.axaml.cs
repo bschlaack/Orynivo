@@ -2651,8 +2651,16 @@ internal partial class SettingsView : UserControl
     /// <param name="e">Click event.</param>
     private async void AddDirectoryButton_OnClick(object? sender, RoutedEventArgs e)
     {
-        var topLevel = TopLevel.GetTopLevel(this)!;
-        var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        if (TopLevel.GetTopLevel(this) is { } topLevel)
+            await PickAndAddLibraryDirectoryAsync(topLevel.StorageProvider);
+    }
+
+    /// <summary>Opens the shared folder picker and admits its result through the Library settings flow.</summary>
+    /// <param name="storageProvider">The owning window's storage provider.</param>
+    /// <returns>A task that completes after the selected directory's initial scan finishes.</returns>
+    internal async Task PickAndAddLibraryDirectoryAsync(IStorageProvider storageProvider)
+    {
+        var folders = await storageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
             Title = LocalizationManager.Current.AddMusicDirectory,
             AllowMultiple = false

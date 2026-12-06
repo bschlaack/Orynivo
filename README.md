@@ -70,7 +70,8 @@ If the embedded video does not play in your browser,
   Played** using Tab and Enter or Space. **Random playback** starts a local
   track while preserving the **Up Next** queue. With no music source configured,
   Dashboard focuses on music folder, Orynivo Server, and output setup. The
-  library sections appear once a music source is configured.
+  library sections appear once a music source is configured. **Add music
+  folders** opens the folder picker and shows scan progress in Settings.
 - **AirPlay to your Hi-Fi.** RAOP receiver discovery on every platform plus a
   native AirPlay 2 bridge, verified with clean audible playback on a Sonos
   stereo pair.
@@ -306,9 +307,10 @@ preparation. Mobile single-track Play also guards its identity lookup: a newer
 start or Stop rejects older results before metadata registration or playback.
 
 Clearing Up Next removes upcoming tracks from active gapless playback while
-preserving the current track's position and pause state. Desktop, MCP and Mobile
-wait until that playback change is ready. Pending starts are cancelled when no
-track is active; ordinary single-track playback continues without rebuilding.
+preserving the current track's position and pause state. The desktop **Clear
+queue** button asks for confirmation. Desktop, MCP and Mobile wait until that
+playback change is ready. Pending starts are cancelled when no track is active;
+ordinary single-track playback continues without rebuilding.
 
 Clear also cancels pending queue replacement while the current track continues.
 Append/Next and playlist append report success only if their queue change
@@ -887,6 +889,8 @@ FFmpeg.
   `Plex Orynivo: /u02/flac/file.flac`).
 - Drag-and-drop table-column ordering persisted independently for each table and
   main-content view
+- Compact sidebar and playback controls in short windows, plus wrapping track
+  titles in **Tracks** and artist and album context in search results.
 - Space-saving accordion sections in the main sidebar, with configurable
   visibility and persisted independent expansion for library, personal radio,
   podcast, and playlist sections; the Internet Radio, Podcasts, and **Up Next**

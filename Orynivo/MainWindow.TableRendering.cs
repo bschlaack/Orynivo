@@ -584,9 +584,12 @@ public partial class MainWindow : Window
         }
 
         var useDefaultQueueOrder = view == "Queue" && !_settings.DataGridColumnOrders.ContainsKey(widthKey);
+        var useDefaultTrackOrder = view == "Tracks" && !_settings.DataGridColumnOrders.ContainsKey(widthKey);
         DataGridColumnChooser.Apply(grid, widthKey, _settings);
         if (view == "Queue")
             SetQueueIdentityColumns(grid, useDefaultQueueOrder);
+        else if (view == "Tracks")
+            SetTrackIdentityColumns(grid, useDefaultTrackOrder);
         RestoreColumnWidths(widthKey, grid);
 
         void AddEntityLink(
@@ -634,6 +637,35 @@ public partial class MainWindow : Window
                         tb.Bind(TextBlock.TextProperty, new Binding(prop));
                         return tb;
                     })
+                };
+            }
+            else if (view == "Tracks" && key == "title")
+            {
+                column = new DataGridTemplateColumn
+                {
+                    Header = header,
+                    SortMemberPath = GetContentRowSortMemberPath(prop),
+                    Width = new DataGridLength(starWeight, DataGridLengthUnitType.Star),
+                    CellTemplate = new FuncDataTemplate<ContentRow>((row, _) =>
+                    {
+                        var title = new TextBlock
+                        {
+                            TextWrapping = TextWrapping.Wrap,
+                            MaxLines = 2,
+                            TextTrimming = TextTrimming.CharacterEllipsis
+                        };
+                        title.Bind(TextBlock.TextProperty, new Binding(prop));
+                        var fullTitle = new TextBlock
+                        {
+                            TextWrapping = TextWrapping.Wrap,
+                            TextTrimming = TextTrimming.None,
+                            MaxLines = 0,
+                            MaxWidth = 270
+                        };
+                        fullTitle.Bind(TextBlock.TextProperty, new Binding(prop) { Source = row });
+                        ToolTip.SetTip(title, fullTitle);
+                        return title;
+                    }, supportsRecycling: false)
                 };
             }
             else
@@ -771,15 +803,39 @@ public partial class MainWindow : Window
     /// <param name="useDefaultOrder">Whether the queue has no saved column order.</param>
     private static void SetQueueIdentityColumns(DataGrid grid, bool useDefaultOrder)
     {
-        var identityColumns = new[] { (Key: "title", MinWidth: 144d), (Key: "artist", MinWidth: 104d),
-            (Key: "album", MinWidth: 110d) };
+        SetIdentityColumnMinimums(grid, useDefaultOrder, 1);
+    }
+
+    /// <summary>Keeps the primary Tracks identity columns readable at narrow widths.</summary>
+    /// <param name="grid">The Tracks table.</param>
+    /// <param name="useDefaultOrder">Whether the user has not saved a column order.</param>
+    private static void SetTrackIdentityColumns(DataGrid grid, bool useDefaultOrder)
+    {
+        SetIdentityColumnMinimums(grid, useDefaultOrder, 0);
+    }
+
+    /// <summary>Applies readable minimum widths and an optional default identity order.</summary>
+    /// <param name="grid">The table whose identity columns are being configured.</param>
+    /// <param name="useDefaultOrder">Whether the user has not saved a column order.</param>
+    /// <param name="firstDisplayIndex">The display index of the title column.</param>
+    private static void SetIdentityColumnMinimums(
+        DataGrid grid,
+        bool useDefaultOrder,
+        int firstDisplayIndex)
+    {
+        var identityColumns = new[]
+        {
+            (Key: "title", MinWidth: 144d),
+            (Key: "artist", MinWidth: 104d),
+            (Key: "album", MinWidth: 110d)
+        };
         for (var index = 0; index < identityColumns.Length; index++)
         {
             var (key, minWidth) = identityColumns[index];
             var column = grid.Columns.Single(column => Equals(column.Tag, key));
             column.MinWidth = minWidth;
             if (useDefaultOrder)
-                column.DisplayIndex = index + 1;
+                column.DisplayIndex = index + firstDisplayIndex;
         }
     }
 }

@@ -481,11 +481,15 @@ public partial class MainWindow : Window
         SettingsViewHost.IsVisible = false;
     }
 
-    /// <summary>Opens library setup through the shared embedded settings path.</summary>
+    /// <summary>Opens the shared Library settings and launches its music folder picker.</summary>
     /// <param name="sender">The empty-library setup button.</param>
     /// <param name="e">The button activation event.</param>
-    private void LibrarySetupButton_OnClick(object? sender, RoutedEventArgs e) =>
+    private async void LibrarySetupButton_OnClick(object? sender, RoutedEventArgs e)
+    {
         OpenSettingsAt("Library");
+        if (SettingsViewHost.Content is SettingsView settingsView)
+            await settingsView.PickAndAddLibraryDirectoryAsync(StorageProvider);
+    }
 
     /// <summary>Opens server setup through the shared embedded settings path.</summary>
     /// <param name="sender">The empty-library server setup button.</param>

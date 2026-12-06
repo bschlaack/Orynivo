@@ -745,6 +745,8 @@ public sealed record LocalizedStrings(
     public string NoPreviousQueue { get; init; } = "";
     /// <summary>Gets the Up Next action label for clearing the complete queue.</summary>
     public string ClearQueue { get; init; } = "";
+    /// <summary>Asks before removing all tracks from Up Next.</summary>
+    public string QueueClearConfirm { get; init; } = "";
     /// <summary>Gets the status shown after the queue has been cleared.</summary>
     public string QueueCleared { get; init; } = "";
     /// <summary>Gets the dashboard "recently played" section title.</summary>
@@ -1223,9 +1225,9 @@ public sealed record LocalizedStrings(
     public string LibraryScanHint { get; init; } = "";
     /// <summary>Gets guidance for a successful library view without displayed entries.</summary>
     public string LibraryViewEmptyHint { get; init; } = "";
-    /// <summary>Gets the incomplete catalog notice with an unavailable-source count.</summary>
+    /// <summary>Gets the incomplete catalog notice with unavailable source display names.</summary>
     public string LibraryLoadPartial { get; init; } = "";
-    /// <summary>Gets the failed catalog notice with an unavailable-source count.</summary>
+    /// <summary>Gets the failed catalog notice with unavailable source display names.</summary>
     public string LibraryLoadFailed { get; init; } = "";
     /// <summary>Gets the action label for retrying the current catalog.</summary>
     public string LibraryLoadRetry { get; init; } = "";

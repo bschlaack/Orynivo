@@ -416,6 +416,7 @@ public partial class MainWindow : Window
         using var timing = StartupTimingLog.Time("MainWindow constructor");
         using (StartupTimingLog.Time("MainWindow.InitializeComponent"))
             InitializeComponent();
+        UpdateCompactShellLayout();
         StartUiDiagnosticsLog();
         LogUiDiagnostics("MainWindow constructor after InitializeComponent");
         _dashboardRootPanel = DashboardPanel;
@@ -459,7 +460,11 @@ public partial class MainWindow : Window
         UpdateOutputDeviceLockButton();
         RestoreWindowPlacement();
         PositionChanged += (_, _) => CaptureNormalWindowPlacement();
-        SizeChanged += (_, _) => CaptureNormalWindowPlacement();
+        SizeChanged += (_, _) =>
+        {
+            UpdateCompactShellLayout();
+            CaptureNormalWindowPlacement();
+        };
         LogUiDiagnostics(
             $"MainWindow LoadSettings completed libraryPaths={_settings.LibraryPaths?.Count ?? 0} orynivoServers={_settings.OrynivoServers?.Count ?? 0} lastView={_settings.LastMainView}");
         using (StartupTimingLog.Time("MainWindow.InitMcpBridge"))

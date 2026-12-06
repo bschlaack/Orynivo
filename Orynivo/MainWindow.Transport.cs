@@ -43,6 +43,32 @@ namespace Orynivo;
 /// </summary>
 public partial class MainWindow : Window
 {
+    private void UpdateCompactShellLayout()
+    {
+        var compact = ClientSize.Height <= 640;
+        NavListBox.Classes.Set("compact-shell", compact);
+        SidebarHeader.Padding = compact
+            ? new Thickness(20, 10, 20, 8)
+            : new Thickness(20, 18, 20, 16);
+        SidebarLogo.Height = compact ? 48 : 58;
+        NavListBox.Padding = compact
+            ? new Thickness(0, 4, 10, 4)
+            : new Thickness(0, 10, 10, 10);
+        TransportBar.Padding = compact
+            ? new Thickness(18, 8, 18, 8)
+            : new Thickness(22, 12);
+        NowPlayingPanel.Margin = compact
+            ? new Thickness(0, 0, 10, 0)
+            : new Thickness(0, 0, 16, 0);
+        NowPlayingPanel.ColumnDefinitions[0].Width = new GridLength(compact ? 66 : 84);
+        NowPlayingArtworkBorder.Width = compact ? 54 : 72;
+        NowPlayingArtworkBorder.Height = compact ? 54 : 72;
+        TransportControlsHeaderGrid.Margin = compact
+            ? new Thickness(0, 0, 0, 4)
+            : new Thickness(0, 0, 0, 10);
+        PositionSlider.Height = compact ? 34 : 42;
+    }
+
     private void TransportControlsHeaderGrid_OnLayoutChanged(object? sender, RoutedEventArgs e) =>
         Dispatcher.UIThread.Post(UpdateResponsivePlaybackControls);
 

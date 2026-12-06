@@ -762,6 +762,10 @@
         <Style Selector="ComboBoxItem">
             <Setter Property="FontSize" Value="11"/>
         </Style>
+        <Style Selector="ListBox#NavListBox.compact-shell ListBoxItem /template/ Border#Bd">
+            <Setter Property="Padding" Value="12,5,10,5"/>
+            <Setter Property="Margin" Value="8,1"/>
+        </Style>
         <Style Selector="DataGridColumnHeader">
             <Setter Property="Background" Value="{DynamicResource AppColumnHeaderBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/>
@@ -966,9 +970,9 @@
             </Grid.RowDefinitions>
 
             <!-- App title -->
-            <Border Padding="20,18,20,16" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource AppHeaderBorderBrush}">
+            <Border x:Name="SidebarHeader" Padding="20,18,20,16" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource AppHeaderBorderBrush}">
                 <StackPanel>
-                    <Image Height="58"
+                    <Image x:Name="SidebarLogo" Height="58"
                            HorizontalAlignment="Left"
                            Source="avares://Orynivo/Assets/DashboardLogo.png"
                            Stretch="Uniform"/>
@@ -2859,6 +2863,7 @@
                                        Foreground="{DynamicResource AppPrimaryTextBrush}"
                                        Margin="0,0,0,10"/>
                             <DataGrid x:Name="SearchTracksDataGrid"
+                                      RowHeight="NaN"
                                       MaxHeight="280"
                                       Background="{DynamicResource AppSurfaceBrush}"
                                       BorderThickness="0"
@@ -3594,7 +3599,7 @@
         </Grid>
 
         <!-- ═══ TRANSPORT BAR ═══ -->
-        <Border Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="1"
+        <Border x:Name="TransportBar" Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="1"
                 Background="{DynamicResource AppTransportBrush}"
                 BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppTransportBorderBrush}"
                 Padding="22,12">
@@ -3606,7 +3611,7 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- Now playing -->
-                <Grid VerticalAlignment="Center" Margin="0,0,16,0">
+                <Grid x:Name="NowPlayingPanel" VerticalAlignment="Center" Margin="0,0,16,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="84"/>
                         <ColumnDefinition Width="*"/>
@@ -3685,7 +3690,7 @@
                                 Theme="{StaticResource EntityLinkButtonTheme}"
                                 Click="NowPlayingArtistButton_OnClick"/>
                         <TextBlock x:Name="NowPlayingArtistBlock" IsVisible="False"/>
-                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                        <Grid ColumnDefinitions="Auto,*" Margin="0,2,0,0">
                             <Border x:Name="ReplayGainBadgeBorder"
                                     IsVisible="False"
                                     Margin="0,0,6,0"
@@ -3699,10 +3704,11 @@
                                            FontWeight="SemiBold"/>
                             </Border>
                             <TextBlock x:Name="FileInfoTextBlock"
+                                       Grid.Column="1"
                                        Foreground="{DynamicResource AppMutedTextBrush}"
                                        FontSize="{DynamicResource FontSizeMeta}"
                                        TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
+                        </Grid>
                     </StackPanel>
                 </Grid>
 

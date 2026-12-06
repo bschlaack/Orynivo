@@ -302,9 +302,11 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   only user-facing source names. Preserve query routing and ownership.
 - Search result rows show readable source names. Keep **Duration** among the
   leading default track columns, preserve custom arrangements, and collapse
-  empty result groups. Name unavailable sources in the shared retry notice using
-  configured or localized display labels. Show no-match guidance only after a
-  complete search with no results.
+  empty result groups. Track search wraps the title and places artist and album
+  underneath it. In **Tracks**, allow two title lines and a full-title tooltip.
+  Name unavailable sources in the shared retry notice using configured or
+  localized display labels. Show no-match guidance only after a complete search
+  with no results.
 - The mobile web remote is a separate opt-in LAN endpoint with its own port and
   generated bearer token; never reuse MCP enablement, permissions, or tokens.
   Its public page may be loaded without authentication so a user can enter the
@@ -447,6 +449,9 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
 - The embedded Settings host must span the complete bounded main-content grid.
   Its active section scrolls inside that bound while the bottom Save and Cancel
   action row remains visible; do not place the host only in auto-sized rows.
+- At a client height of 640 logical pixels or less, compact the sidebar header
+  and transport artwork, spacing, and seek control. Preserve the playback button
+  sizes and restore regular dimensions in taller windows.
 - The transport output-lock button reflects actual ownership: a closed lock
   means an active player holds the configured device, and an open lock means no
   player owns it. Explicit release snapshots local, remote, radio, or podcast
@@ -1428,10 +1433,11 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   mislabels that queue row as local. Keep this context memory-only and never
   persist its authenticated playback URL or API key.
 - The Up Next table uses the same selectable track-column set as the Tracks
-  view. Its default order puts title, artist, and album after the position.
-  These three columns keep readable minimum widths and can scroll horizontally.
-  Album and artist cells remain navigation links, and queue refreshes during
-  track transitions must restore the prior pixel scroll offset.
+  view. By default, title, artist, and album come first in Tracks and follow the
+  position in Up Next. Both tables keep readable minimum widths for them and
+  allow horizontal scrolling. The desktop clear action confirms before changing
+  the queue. Album and artist cells remain navigation links, and queue refreshes
+  during track transitions must restore the prior pixel scroll offset.
 - In the shared view header, keep primary navigation, wrapping actions, and
   search readable at the minimum window width.
 - Interface languages include German, English, French, Spanish, Russian, and
@@ -1532,7 +1538,9 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   width so no action or counter is covered or clipped. With no configured
   library source, surface the existing music folder, Orynivo Server, and output
   setup actions in the greeting, with music folder setup first. Hide the other
-  Dashboard sections and skip their refresh until a source is configured.
+  Dashboard sections and skip their refresh until a source is configured. The
+  shared music folder setup action opens the Settings folder picker and uses the
+  existing directory scan flow.
 - Dashboard **Random playback** selects an available local track and starts it
   through the shared playback coordinator. Preserve the active **Up Next**
   entries, their order, and the queue position at random-play admission. Discard
@@ -1613,11 +1621,11 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   overlap, invalidation, recovery, eligibility and LRU behavior without a
   window. Navigation cancellation and load versions reject stale publication;
   register remote playback metadata only after that guard. Partial/failed shared
-  views expose a localized notice with an unavailable-source count and in-place
-  retry. Keep usable rows interactive while retrying, suppress duplicate
-  retries, and retain source-aware selection and scroll position at publication.
-  Deferred restore callbacks must reject abandoned loads; runtime language
-  changes refresh the notice. Successful empty catalogs and navigation
+  views expose a localized notice with unavailable source display names and
+  in-place retry. Keep usable rows interactive while retrying, suppress
+  duplicate retries, and retain source-aware selection and scroll position at
+  publication. Deferred restore callbacks must reject abandoned loads; runtime
+  language changes refresh the notice. Successful empty catalogs and navigation
   cancellation show no failure notice. Global and server-scoped library searches
   share cancellation/version ownership, captured source/profile/favorite/filter
   context, strict full-search reads, and at most three concurrent server loads.
