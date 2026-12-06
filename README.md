@@ -61,8 +61,9 @@ If the embedded video does not play in your browser,
   unified Artists / Albums / Tracks experience.
 - **Made for large collections.** Artists, albums, tracks, and folder views; CUE
   sheets and MKA chapters; smart playlists; full-text search across local and
-  remote sources with visible search scope and readable result sources; bulk
-  favorite/rating/genre editing that never rewrites your media files.
+  remote sources with readable result sources and a label when the search is
+  restricted to specific sources; bulk favorite/rating/genre editing that never
+  rewrites your media files.
 - **Discovery built in.** A hierarchical Genre Cloud across all connected
   sources, Infinite Mix that keeps a queue replenished from your listening
   habits, internet radio, podcasts, and lyrics. Use **Play again** near the top

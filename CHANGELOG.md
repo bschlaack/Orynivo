@@ -32,6 +32,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Wrap artist and album names in **Tracks** and show their full text on hover.
 - Refresh **Recently played** and **Play again** on the open Dashboard after
   saving playback history.
+- Place a wider **Search** field beside the library filters when space allows
+  and show a scope label only when the search is restricted to specific sources.
 
 ## [0.50.1] - 2026-12-05
 

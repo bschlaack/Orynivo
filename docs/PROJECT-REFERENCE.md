@@ -3383,18 +3383,19 @@ responsiveness, not a measured portable first-frame deadline.
   scroll event, because large unified local/server tables can otherwise stall
   input while scrolling.
 - **Search**: delayed Lucene search returns separate themed Track, Album, and
-  Artist sections, supports partial words and German normalization variants,
-  sorts by score then display name, and shows the scope beside the field and on
-  results. Selecting a single Orynivo Server in the source filter shows its
-  display name. Results and retries use the captured source selection, including
-  when there are no matches or a source fails. Search preserves the original
-  query across drill-down Back navigation. Global and server-scoped searches
-  share one window-owned cancellation/version lifecycle. Text changes cancel
-  immediately before the debounce delay; navigation, Settings, imports, window
-  close, and catalog/profile changes abandon pending work. Capture source
-  settings, favorites, and facet selections before loading. Local Lucene/SQLite
-  work runs off the dispatcher while `LibrarySourceBatchLoader` admits at most
-  three independent servers, with a separate source budget after admission. Full
+  Artist sections, supports partial words and German normalization variants, and
+  sorts by score then display name. The search field shares the wrapping filter
+  row. A restricted scope appears beside the field and above results. Selecting
+  a single Orynivo Server in the source filter shows its display name. Results
+  and retries use the captured source selection, including when there are no
+  matches or a source fails. Search preserves the original query across
+  drill-down Back navigation. Global and server-scoped searches share one
+  window-owned cancellation/version lifecycle. Text changes cancel immediately
+  before the debounce delay; navigation, Settings, imports, window close, and
+  catalog/profile changes abandon pending work. Capture source settings,
+  favorites, and facet selections before loading. Local Lucene/SQLite work runs
+  off the dispatcher while `LibrarySourceBatchLoader` admits at most three
+  independent servers, with a separate source budget after admission. Full
   search uses strict HTTP/payload handling and retains per-source outcomes. Bind
   only the current version/generation; register remote playback rows after that
   guard on the dispatcher. Partial/failed searches show localized unavailable

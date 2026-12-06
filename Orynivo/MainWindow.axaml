@@ -1324,7 +1324,6 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -1569,19 +1568,11 @@
                                              IsCheckedChanged="OrynivoServerViewModeRadioButton_OnChecked"/>
                             </StackPanel>
                         </Border>
-                        </WrapPanel>
-                        <StackPanel x:Name="SearchScopePanel"
-                                    Grid.Row="2"
-                                    Grid.ColumnSpan="3"
-                                    Margin="0,12,0,0"
-                                    Orientation="Vertical"
-                                    HorizontalAlignment="Stretch"
-                                    VerticalAlignment="Top"
-                                    IsVisible="{Binding IsVisible, ElementName=SearchTextBox}">
                             <TextBox x:Name="SearchTextBox"
-                                     MaxWidth="560"
+                                     Width="352"
                                      Height="36"
-                                     HorizontalAlignment="Stretch"
+                                     Margin="0,0,8,8"
+                                     VerticalAlignment="Center"
                                      VerticalContentAlignment="Center"
                                      Background="{DynamicResource AppInputBrush}"
                                      Foreground="{DynamicResource AppPrimaryTextBrush}"
@@ -1590,17 +1581,20 @@
                                      PlaceholderText="{DynamicResource L_Search}"
                                      ToolTip.Tip="{DynamicResource L_Search}"
                                      TextChanged="SearchTextBox_OnTextChanged"/>
-                            <TextBlock x:Name="SearchScopeTextBlock"
-                                       Margin="26,1,0,0"
-                                       MaxWidth="244"
-                                       VerticalAlignment="Center"
-                                       Foreground="{DynamicResource AppSecondaryTextBrush}"
-                                       FontSize="{DynamicResource FontSizeCaption}"
-                                       TextTrimming="CharacterEllipsis"
-                                       ToolTip.Tip="{Binding Text, ElementName=SearchScopeTextBlock}"/>
-                        </StackPanel>
+                            <Border VerticalAlignment="Center"
+                                    IsVisible="{Binding IsVisible, ElementName=SearchTextBox}">
+                                <TextBlock x:Name="SearchScopeTextBlock"
+                                           Margin="0,0,8,8"
+                                           MaxWidth="244"
+                                           IsVisible="False"
+                                           Foreground="{DynamicResource AppSecondaryTextBrush}"
+                                           FontSize="{DynamicResource FontSizeCaption}"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                            </Border>
+                        </WrapPanel>
                         <WrapPanel x:Name="BulkEditBar"
-                                   Grid.Row="3"
+                                   Grid.Row="2"
                                    Grid.ColumnSpan="3"
                                    Margin="0,14,0,0"
                                    Orientation="Horizontal"
@@ -1653,7 +1647,7 @@
                                     Content="{DynamicResource L_BulkGenreApply}"
                                     Click="BulkGenreApplyButton_OnClick"/>
                         </WrapPanel>
-                        <Border x:Name="LibraryLoadNotice" Grid.Row="4"
+                        <Border x:Name="LibraryLoadNotice" Grid.Row="3"
                                 Grid.ColumnSpan="3" Margin="0,12,0,0" Padding="12"
                                 IsVisible="False" CornerRadius="8"
                                 Background="{DynamicResource AppInputBrush}"
@@ -1674,7 +1668,7 @@
                                            FontSize="{DynamicResource FontSizeBody}"/>
                             </DockPanel>
                         </Border>
-                        <Border x:Name="LibraryEmptyNotice" Grid.Row="4"
+                        <Border x:Name="LibraryEmptyNotice" Grid.Row="3"
                                 Grid.ColumnSpan="3" Margin="0,12,0,0" Padding="12"
                                 IsVisible="False" CornerRadius="8"
                                 Background="{DynamicResource AppInputBrush}"
@@ -2862,6 +2856,7 @@
                           VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="18">
                     <TextBlock x:Name="SearchResultsScopeTextBlock"
+                               IsVisible="False"
                                Margin="2,0,0,12"
                                Foreground="{DynamicResource AppSecondaryTextBrush}"
                                FontSize="{DynamicResource FontSizeCaption}"

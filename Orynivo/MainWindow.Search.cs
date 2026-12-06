@@ -282,7 +282,7 @@ public partial class MainWindow : Window
         UpdateUnifiedLibraryLoadNotice();
     }
 
-    /// <summary>Shows the active search destination beside the field and above its results.</summary>
+    /// <summary>Shows a narrowed search destination beside the field and above its results.</summary>
     private void UpdateSearchScopePresentation()
     {
         var configuredServers = _settings.OrynivoServers ?? [];
@@ -308,8 +308,11 @@ public partial class MainWindow : Window
         }
 
         var scopeText = GetSearchScopeText(scopedServer, hasSelectedSourceFilter);
+        var showScope = scopedServer is not null || hasSelectedSourceFilter;
         SearchScopeTextBlock.Text = scopeText;
+        SearchScopeTextBlock.IsVisible = showScope;
         SearchResultsScopeTextBlock.Text = scopeText;
+        SearchResultsScopeTextBlock.IsVisible = showScope;
     }
 
     /// <summary>Formats a localized search scope for the selected destination and source facet.</summary>

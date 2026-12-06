@@ -299,9 +299,10 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   Library search includes every configured Orynivo Server and returns only
   opaque `orynivo://` references; remote failures must be reported distinctly
   from genuine empty search results without exposing URLs or API keys.
-- Show the active desktop library search scope beside the field and preserve the
-  captured scope on the results view, including empty and failed queries. Expose
-  only user-facing source names. Preserve query routing and ownership.
+- Place desktop library search in the wrapping filter row. Show the scope beside
+  the field only when sources are restricted, and preserve the captured scope on
+  the results view, including empty and failed queries. Expose only user-facing
+  source names. Preserve query routing and ownership.
 - Search result rows show readable source names. Keep **Duration** among the
   leading default track columns, preserve custom arrangements, and collapse
   empty result groups. Track search wraps the title and places artist and album
