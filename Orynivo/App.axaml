@@ -41,7 +41,7 @@
             <SolidColorBrush x:Key="AppNavSelectedTextBrush"     Color="#FFFFFF"/>
             <SolidColorBrush x:Key="AppPrimaryTextBrush"         Color="#F4F7FA"/>
             <SolidColorBrush x:Key="AppSecondaryTextBrush"       Color="#AAB4C3"/>
-            <SolidColorBrush x:Key="AppMutedTextBrush"           Color="#6F7B8B"/>
+            <SolidColorBrush x:Key="AppMutedTextBrush"           Color="#A3AFBF"/>
             <SolidColorBrush x:Key="AppGridLineBrush"            Color="#203247"/>
             <SolidColorBrush x:Key="AppColumnHeaderBrush"        Color="#101F2F"/>
             <SolidColorBrush x:Key="AppTransportBrush"           Color="#08131F"/>
@@ -77,9 +77,10 @@
             <SolidColorBrush x:Key="TextControlBorderBrush"      Color="#344150"/>
             <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#465568"/>
             <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#20D9E8"/>
-            <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#6F7B8B"/>
-            <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#6F7B8B"/>
-            <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#6F7B8B"/>
+            <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
+            <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#A3AFBF"/>
+            <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#A3AFBF"/>
+            <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#A3AFBF"/>
             <SolidColorBrush x:Key="AppDsdSupportedBrush"        Color="#F7F7FF"/>
             <SolidColorBrush x:Key="AppDsdUnsupportedBrush"      Color="#5B5D79"/>
             <SolidColorBrush x:Key="TreeViewItemForeground" Color="#A0A0C8"/>
@@ -374,10 +375,10 @@
             </ControlTheme>
 
             <ControlTheme x:Key="{x:Type ScrollBar}" TargetType="ScrollBar">
-                <Setter Property="Width" Value="16"/>
-                <Setter Property="MinWidth" Value="16"/>
                 <Setter Property="Background" Value="{DynamicResource AppScrollbarTrackBrush}"/>
                 <Style Selector="^:vertical">
+                    <Setter Property="Width" Value="16"/>
+                    <Setter Property="MinWidth" Value="16"/>
                     <Setter Property="Template">
                         <ControlTemplate>
                             <Grid RowDefinitions="18,*,18"
@@ -427,12 +428,67 @@
                         </ControlTemplate>
                     </Setter>
                 </Style>
+                <Style Selector="^:horizontal">
+                    <Setter Property="Height" Value="16"/>
+                    <Setter Property="MinHeight" Value="16"/>
+                    <Setter Property="Template">
+                        <ControlTemplate>
+                            <Grid ColumnDefinitions="18,*,18"
+                                  Background="{TemplateBinding Background}">
+                                <RepeatButton Name="PART_LineUpButton"
+                                              Grid.Column="0"
+                                              Theme="{StaticResource AppScrollBarLineButton}">
+                                    <Path Width="4"
+                                          Height="7"
+                                          Data="M 4 0 L 0 3.5 L 4 7"
+                                          Stroke="{DynamicResource AppScrollbarThumbBrush}"
+                                          StrokeThickness="1.5"/>
+                                </RepeatButton>
+                                <Track Grid.Column="1"
+                                       Minimum="{TemplateBinding Minimum}"
+                                       Maximum="{TemplateBinding Maximum}"
+                                       Value="{TemplateBinding Value, Mode=TwoWay}"
+                                       DeferThumbDrag="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
+                                       ViewportSize="{TemplateBinding ViewportSize}"
+                                       Orientation="{TemplateBinding Orientation}"
+                                       IsDirectionReversed="False">
+                                    <Track.DecreaseButton>
+                                        <RepeatButton Name="PART_PageUpButton"
+                                                      Classes="largeDecrease"
+                                                      Theme="{StaticResource AppScrollBarPageButton}"/>
+                                    </Track.DecreaseButton>
+                                    <Track.Thumb>
+                                        <Thumb MinWidth="42"
+                                               Theme="{StaticResource AppScrollBarThumb}"/>
+                                    </Track.Thumb>
+                                    <Track.IncreaseButton>
+                                        <RepeatButton Name="PART_PageDownButton"
+                                                      Classes="largeIncrease"
+                                                      Theme="{StaticResource AppScrollBarPageButton}"/>
+                                    </Track.IncreaseButton>
+                                </Track>
+                                <RepeatButton Name="PART_LineDownButton"
+                                              Grid.Column="2"
+                                              Theme="{StaticResource AppScrollBarLineButton}">
+                                    <Path Width="4"
+                                          Height="7"
+                                          Data="M 0 0 L 4 3.5 L 0 7"
+                                          Stroke="{DynamicResource AppScrollbarThumbBrush}"
+                                          StrokeThickness="1.5"/>
+                                </RepeatButton>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter>
+                </Style>
             </ControlTheme>
 
             <!-- ── Localisation string resources (initial German; overwritten by LocalizationManager) ── -->
             <x:String x:Key="L_LocalLibrary">BIBLIOTHEK</x:String>
             <x:String x:Key="L_LocalMedia">Lokal</x:String>
-            <x:String x:Key="L_LibraryEmptyHint">Noch keine Medienquelle eingerichtet. Öffne Einstellungen > Bibliothek, füge lokale Musikordner hinzu oder verbinde einen Orynivo Server.</x:String>
+            <x:String x:Key="L_LibraryEmptyHint">Noch keine Medienquelle eingerichtet. Füge lokale Musikordner hinzu oder verbinde einen Orynivo Server.</x:String>
+            <x:String x:Key="L_LibrarySetupTitle">Musikbibliothek einrichten</x:String>
+            <x:String x:Key="L_LibrarySetupAddFolders">Musikordner hinzufügen</x:String>
+            <x:String x:Key="L_LibrarySetupConnectServer">Mit Orynivo Server verbinden</x:String>
             <x:String x:Key="L_OpenAlbum">Album öffnen</x:String>
             <x:String x:Key="L_OpenArtist">Künstler öffnen</x:String>
             <x:String x:Key="L_ToggleFavorite">Favorit umschalten</x:String>

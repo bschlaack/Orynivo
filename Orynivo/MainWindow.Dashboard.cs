@@ -12,6 +12,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
@@ -89,6 +90,7 @@ public partial class MainWindow : Window
     private RecommendationPeriod _dashboardRecommendationPeriod = RecommendationPeriod.LastMonth;
     private RecommendationMood _dashboardRecommendationMood;
     private int _dashboardRecommendationStageIndex;
+    private Action? _dashboardGreetingDensityUpdate;
 
     private sealed record DashboardRecommendationCandidate(
         DashboardAlbum Album,
@@ -188,6 +190,8 @@ public partial class MainWindow : Window
         // full-page "show all" views share this surface but must not be replaced.
         if (!DashboardScrollViewer.IsVisible || _currentTopLevelTag != "Dashboard")
             return;
+        _dashboardGreetingDensityUpdate?.Invoke();
+        _dashboardMediaDensityUpdate?.Invoke();
         if (ComputeDashboardTwoColumn() == _dashboardTwoColumnLayout)
             return;
         await BuildDashboardAsync();
@@ -225,18 +229,36 @@ public partial class MainWindow : Window
         DashboardPanel = visiblePanel;
         _dashboardRootPanel = visiblePanel;
         _dashboardTwoColumnLayout = ComputeDashboardTwoColumn();
-        RefreshDashboardPresentation();
-        // Show all pages reuse this panel; reattach only the four retained slots.
+        // Show all pages reuse this panel; reattach the retained slots.
         if (visiblePanel.Children.Count != _dashboardSections.Length ||
-            !ReferenceEquals(visiblePanel.Children[0], _dashboardSections[0]))
+            !ReferenceEquals(visiblePanel.Children[0], _dashboardSections[DashboardHeroSection]))
         {
             visiblePanel.Children.Clear();
             foreach (var section in _dashboardSections)
                 visiblePanel.Children.Add(section);
         }
+        var hasConfiguredSources = HasConfiguredLibrarySources;
+        if (hasConfiguredSources)
+        {
+            RefreshDashboardPresentation();
+        }
+        else
+        {
+            ResetDashboardSectionsForSetup();
+            _dashboardLastSummary = new(0, 0, 0, 0);
+        }
         DashboardScrollViewer.Opacity = 1;
-        PublishDashboardSection(0, new { Summary = _dashboardLastSummary, Hour = DateTime.Now.Hour },
+        PublishDashboardSection(DashboardHeroSection, new { Summary = _dashboardLastSummary, Hour = DateTime.Now.Hour, HasSources = hasConfiguredSources },
             () => DashboardBuildGreeting(_dashboardLastSummary));
+
+        // A fresh profile has no useful catalog or listening panels to show.
+        // Keep the responsive setup hero interactive without starting empty
+        // local, remote, history, recommendation, or statistics reads.
+        if (!hasConfiguredSources)
+        {
+            metrics.Complete("no-sources", (_settings.OrynivoServers ?? []).Count);
+            return;
+        }
 
         // Yield before source admission so even a cold visit paints its hero.
         await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { },
@@ -283,7 +305,7 @@ public partial class MainWindow : Window
         {
             if (!CanPublish() || !statsTask.IsCompletedSuccessfully) return;
             var stats = statsTask.Result;
-            PublishDashboardSection(3, new { stats, period, year, month, Summary = _dashboardLastSummary }, () =>
+            PublishDashboardSection(DashboardStatsSection, new { stats, period, year, month, Summary = _dashboardLastSummary }, () =>
                 DashboardBuildStatsSection(stats.Calendar, stats.Genres, stats.Albums, stats.Artists,
                     stats.Total, stats.Previous, stats.Trend, _dashboardLastSummary));
         }
@@ -313,7 +335,7 @@ public partial class MainWindow : Window
                 ArtistCount = local.Keys.Count,
                 FavoriteCount = local.Summary.FavoriteCount + remote.FavoriteCount
             };
-            PublishDashboardSection(0, new { Summary = _dashboardLastSummary, Hour = DateTime.Now.Hour },
+            PublishDashboardSection(DashboardHeroSection, new { Summary = _dashboardLastSummary, Hour = DateTime.Now.Hour, HasSources = hasConfiguredSources },
                 () => DashboardBuildGreeting(_dashboardLastSummary));
             PublishStats();
             SaveViewPreview(previewIdentity, "dashboard-summary", _dashboardLastSummary, previewVersion);
@@ -322,7 +344,7 @@ public partial class MainWindow : Window
         {
             var albums = await recommendationsTask;
             if (!CanPublish()) return;
-            PublishDashboardSection(2, new
+            PublishDashboardSection(DashboardRecommendationsSection, new
             {
                 Albums = DashboardAlbumDisplayInputs(albums),
                 _dashboardRecommendationPeriod,
@@ -332,13 +354,21 @@ public partial class MainWindow : Window
                 () => DashboardBuildRecommendations(albums));
             SaveViewPreview(previewIdentity, recommendationKey, SavePreviewAlbums(albums), previewVersion);
         }
+        async Task RefreshReplayAsync()
+        {
+            var history = await recentlyPlayedTask;
+            if (!CanPublish()) return;
+            var latestPlayable = history.Entries.FirstOrDefault(IsPlayableHistoryEntry);
+            PublishDashboardSection(DashboardReplaySection, new { latestPlayable }, () =>
+                DashboardBuildDirectReplay(latestPlayable));
+        }
         async Task RefreshMediaAsync()
         {
             await Task.WhenAll(recentAlbumsTask, recentlyPlayedTask);
             if (!CanPublish()) return;
             var history = recentlyPlayedTask.Result;
             var albums = recentAlbumsTask.Result;
-            PublishDashboardSection(1, new { history, Albums = DashboardAlbumDisplayInputs(albums) }, () =>
+            PublishDashboardSection(DashboardMediaSection, new { history, Albums = DashboardAlbumDisplayInputs(albums) }, () =>
                 DashboardBuildMediaOverview(history.Entries, history.Thumbs, history.FavoriteTrackIds, albums));
             SaveViewPreview(previewIdentity, "dashboard-media", new PreviewMedia(
                 history.Entries.Select(entry => entry with { Path = PreviewSafePath(entry.Path) ?? string.Empty }).ToList(),
@@ -353,7 +383,8 @@ public partial class MainWindow : Window
             catch (Exception) { metrics.Record("section-refresh-failed", 0); }
         }
         await Task.WhenAll(ObserveAsync(RefreshStatsAsync()), ObserveAsync(RefreshSummaryAsync()),
-            ObserveAsync(RefreshRecommendationsAsync()), ObserveAsync(RefreshMediaAsync()));
+            ObserveAsync(RefreshRecommendationsAsync()), ObserveAsync(RefreshReplayAsync()),
+            ObserveAsync(RefreshMediaAsync()));
         metrics.Complete(CanPublish() ? "completed" : "superseded", (_settings.OrynivoServers ?? []).Count);
     }
 
@@ -470,8 +501,10 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Builds the personal greeting hero shown at the top of the dashboard.</summary>
+    /// <param name="summary">Current source-aware library counter values.</param>
     private void DashboardBuildGreeting(DashboardLibrarySummary summary)
     {
+        _dashboardGreetingDensityUpdate = null;
         var hour = DateTime.Now.Hour;
         var greeting = hour switch
         {
@@ -482,7 +515,6 @@ public partial class MainWindow : Window
 
         var hero = new Border
         {
-            Height = 210,
             Background = FindResource<IBrush>("DashboardHeroBackgroundBrush"),
             CornerRadius = new CornerRadius(16),
             ClipToBounds = true,
@@ -500,81 +532,193 @@ public partial class MainWindow : Window
             Background = FindResource<IBrush>("DashboardHeroBackgroundBrush"),
             CornerRadius = new CornerRadius(13),
             ClipToBounds = true,
-            Padding = new Thickness(27, 21)
+            Padding = new Thickness(24, 20)
         };
-        var layout = new Grid();
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.05, GridUnitType.Star) });
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.35, GridUnitType.Star) });
 
-        var stack = new StackPanel { Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
-        stack.Children.Add(new TextBlock
+        const double greetingWidth = 430;
+        const double groupGap = 16;
+        const double statGap = 8;
+        var content = new StackPanel { Spacing = groupGap, VerticalAlignment = VerticalAlignment.Center };
+        var hasSources = HasConfiguredLibrarySources;
+        var intro = new StackPanel { Spacing = 5 };
+        TextBlock? welcomeOverline = null;
+        if (hasSources)
         {
-            Text = LocalizationManager.Current.DashboardWelcomeBack,
-            FontSize = ResolveFontSize("FontSizeMeta"),
-            FontWeight = FontWeight.Bold,
-            LetterSpacing = 1.8,
-            Foreground = new SolidColorBrush(Color.Parse("#78A8EA"))
-        });
-        stack.Children.Add(new TextBlock
+            welcomeOverline = new TextBlock
+            {
+                Text = LocalizationManager.Current.DashboardWelcomeBack,
+                FontSize = ResolveFontSize("FontSizeMeta"),
+                FontWeight = FontWeight.Bold,
+                LetterSpacing = 1.8,
+                Foreground = new SolidColorBrush(Color.Parse("#78A8EA"))
+            };
+            intro.Children.Add(welcomeOverline);
+        }
+        intro.Children.Add(new TextBlock
         {
-            Text = $"{greeting}  👋",
+            Text = hasSources ? $"{greeting}  👋" : LocalizationManager.Current.LibrarySetupTitle,
             FontSize = ResolveFontSize("FontSizeHeadline"),
             FontWeight = FontWeight.Bold,
-            Foreground = Brushes.White
+            Foreground = Brushes.White,
+            TextWrapping = TextWrapping.Wrap
         });
-        stack.Children.Add(new TextBlock
+        var greetingHint = new TextBlock
         {
-            Text = LocalizationManager.Current.DashboardHeroHint,
+            Text = hasSources ? LocalizationManager.Current.DashboardHeroHint : LocalizationManager.Current.LibraryEmptyHint,
             FontSize = ResolveFontSize("FontSizeBody"),
             Foreground = new SolidColorBrush(Color.Parse("#C3D1E7")),
             TextWrapping = TextWrapping.Wrap,
-            MaxWidth = 430,
+            MaxWidth = greetingWidth,
             HorizontalAlignment = HorizontalAlignment.Left,
-            TextAlignment = TextAlignment.Left,
-            Margin = new Thickness(0, 2, 0, 10)
-        });
+            TextAlignment = TextAlignment.Left
+        };
+        intro.Children.Add(greetingHint);
+        content.Children.Add(intro);
 
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        var randomButton = DashboardHeroButton(LocalizationManager.Current.DashboardRandomPlayback, primary: true);
-        randomButton.Click += DashboardRandomPlayback_OnClick;
-        actions.Children.Add(randomButton);
-        var infiniteMixButton = DashboardHeroButton(LocalizationManager.Current.InfiniteMixStart, primary: false);
-        infiniteMixButton.Click += InfiniteMixButton_OnClick;
-        actions.Children.Add(infiniteMixButton);
-        var queueButton = DashboardHeroButton(LocalizationManager.Current.UpNext, primary: false);
-        queueButton.Click += async (_, e) =>
+        if (!hasSources)
         {
-            e.Handled = true;
-            await DashboardNavigateAsync("Queue");
-        };
-        actions.Children.Add(queueButton);
-        stack.Children.Add(actions);
-        Grid.SetColumn(stack, 0);
-        layout.Children.Add(stack);
+            var setupActions = new WrapPanel { ItemSpacing = 10, LineSpacing = 10 };
+            var foldersButton = DashboardHeroButton(
+                LocalizationManager.Current.LibrarySetupAddFolders, primary: true);
+            foldersButton.Classes.Add("setupAction");
+            AutomationProperties.SetName(foldersButton,
+                LocalizationManager.Current.LibrarySetupAddFolders);
+            foldersButton.Click += LibrarySetupButton_OnClick;
+            setupActions.Children.Add(foldersButton);
 
-        var stats = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 12,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        var values = new[]
-        {
-            (FindResource<Geometry>("IconAlbum")!, summary.AlbumCount, LocalizationManager.Current.Albums, Color.Parse("#C56CFF")),
-            (FindResource<Geometry>("IconTrack")!, summary.TrackCount, LocalizationManager.Current.Tracks, Color.Parse("#20D9E8")),
-            (FindResource<Geometry>("IconArtist")!, summary.ArtistCount, LocalizationManager.Current.Artists, Color.Parse("#4FD58A")),
-            (FindResource<Geometry>("IconFavorite")!, summary.FavoriteCount, LocalizationManager.Current.Favorites, Color.Parse("#FF806C"))
-        };
-        for (var i = 0; i < values.Length; i++)
-        {
-            var tile = DashboardBuildHeroStatTile(values[i].Item1, values[i].Item2, values[i].Item3, values[i].Item4);
-            stats.Children.Add(tile);
+            var serverButton = DashboardHeroButton(
+                LocalizationManager.Current.LibrarySetupConnectServer, primary: false);
+            serverButton.Classes.Add("setupAction");
+            AutomationProperties.SetName(serverButton,
+                LocalizationManager.Current.LibrarySetupConnectServer);
+            serverButton.Click += LibraryServerSetupButton_OnClick;
+            setupActions.Children.Add(serverButton);
+
+            var outputButton = DashboardHeroButton(
+                LocalizationManager.Current.OutputDevice, primary: false);
+            outputButton.Classes.Add("setupAction");
+            AutomationProperties.SetName(outputButton,
+                LocalizationManager.Current.OutputDevice);
+            outputButton.Click += OutputPickerSettingsButton_OnClick;
+            setupActions.Children.Add(outputButton);
+            content.Children.Add(setupActions);
         }
-        Grid.SetColumn(stats, 2);
-        layout.Children.Add(stats);
-        heroContent.Child = layout;
+        else
+        {
+            var actions = new WrapPanel { ItemSpacing = 10, LineSpacing = 10 };
+            var randomButton = DashboardHeroButton(LocalizationManager.Current.DashboardRandomPlayback, primary: true);
+            randomButton.Click += DashboardRandomPlayback_OnClick;
+            actions.Children.Add(randomButton);
+            var infiniteMixButton = DashboardHeroButton(LocalizationManager.Current.InfiniteMixStart, primary: false);
+            infiniteMixButton.Click += InfiniteMixButton_OnClick;
+            actions.Children.Add(infiniteMixButton);
+            var queueButton = DashboardHeroButton(LocalizationManager.Current.UpNext, primary: false);
+            queueButton.Click += async (_, e) =>
+            {
+                e.Handled = true;
+                await DashboardNavigateAsync("Queue");
+            };
+            actions.Children.Add(queueButton);
+            content.Children.Add(actions);
+        }
+
+        if (hasSources)
+        {
+            var stats = new WrapPanel
+            {
+                ItemSpacing = statGap,
+                LineSpacing = statGap,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            (Geometry Icon, int Count, string Label, Color Accent)[] values =
+            [
+                (FindResource<Geometry>("IconAlbum")!, summary.AlbumCount, LocalizationManager.Current.Albums, Color.Parse("#C56CFF")),
+                (FindResource<Geometry>("IconTrack")!, summary.TrackCount, LocalizationManager.Current.Tracks, Color.Parse("#20D9E8")),
+                (FindResource<Geometry>("IconArtist")!, summary.ArtistCount, LocalizationManager.Current.Artists, Color.Parse("#4FD58A")),
+                (FindResource<Geometry>("IconFavorite")!, summary.FavoriteCount, LocalizationManager.Current.Favorites, Color.Parse("#FF806C"))
+            ];
+            var statDensityUpdates = new List<Action<bool, double>>();
+            for (var i = 0; i < values.Length; i += 2)
+            {
+                var pair = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = statGap
+                };
+                for (var j = i; j < i + 2; j++)
+                {
+                    var (icon, count, label, accent) = values[j];
+                    var tile = DashboardBuildHeroStatTile(icon, count, label, accent, out var updateDensity);
+                    statDensityUpdates.Add(updateDensity);
+                    pair.Children.Add(tile);
+                }
+                stats.Children.Add(pair);
+            }
+            var layout = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+                RowDefinitions = new RowDefinitions("Auto,Auto"),
+                ColumnSpacing = groupGap
+            };
+            Grid.SetColumnSpan(content, 2);
+            Grid.SetColumnSpan(stats, 2);
+            Grid.SetRow(stats, 1);
+            stats.Margin = new Thickness(0, groupGap, 0, 0);
+            layout.Children.Add(content);
+            layout.Children.Add(stats);
+
+            // Use the hero's inner width, after sidebar, scrollbar and padding.
+            var sideBySideWidth = greetingWidth + groupGap
+                + values.Length * DashboardHeroStatTileWidth + (values.Length - 1) * statGap;
+            var compact = false;
+            void ApplyDensity()
+            {
+                compact = DashboardScrollViewer.Bounds.Height is > 0 and < 510;
+                heroContent.Padding = compact
+                    ? new Thickness(24, 6)
+                    : new Thickness(24, 20);
+                content.Spacing = compact ? 6 : groupGap;
+                // A short viewport prioritizes music over the summary. Four
+                // narrow counters use one row where their labels still fit;
+                // very narrow windows retain the two-pair wrapping fallback.
+                var compactCounters = compact && layout.Bounds.Width >= 380
+                    && layout.Bounds.Width < sideBySideWidth;
+                var tileWidth = compactCounters
+                    ? Math.Floor((layout.Bounds.Width - 16 - (values.Length - 1) * statGap) / values.Length)
+                    : DashboardHeroStatTileWidth;
+                foreach (var updateDensity in statDensityUpdates)
+                    updateDensity(compactCounters, tileWidth);
+                greetingHint.IsVisible = !compact;
+                if (welcomeOverline is not null)
+                    welcomeOverline.IsVisible = !compact;
+
+                if (Grid.GetRow(stats) != 0)
+                    stats.Margin = new Thickness(0, compact ? 8 : groupGap, 0, 0);
+            }
+
+            _dashboardGreetingDensityUpdate = ApplyDensity;
+            ApplyDensity();
+            layout.SizeChanged += (_, e) =>
+            {
+                ApplyDensity();
+                var sideBySide = e.NewSize.Width >= sideBySideWidth;
+                if (sideBySide == (Grid.GetRow(stats) == 0))
+                    return;
+
+                Grid.SetColumnSpan(content, sideBySide ? 1 : 2);
+                Grid.SetColumnSpan(stats, sideBySide ? 1 : 2);
+                Grid.SetColumn(stats, sideBySide ? 1 : 0);
+                Grid.SetRow(stats, sideBySide ? 0 : 1);
+                stats.Margin = sideBySide
+                    ? default
+                    : new Thickness(0, compact ? 8 : groupGap, 0, 0);
+            };
+            heroContent.Child = layout;
+        }
+        else
+        {
+            heroContent.Child = content;
+        }
         heroLayers.Children.Add(heroContent);
         hero.Child = heroLayers;
         DashboardPanel.Children.Add(hero);
@@ -599,20 +743,37 @@ public partial class MainWindow : Window
         return button;
     }
 
-    private Border DashboardBuildHeroStatTile(Geometry icon, int value, string label, Color accent)
+    private const double DashboardHeroStatTileWidth = 148;
+
+    /// <summary>Builds a library counter with a tinted navigation icon and localized category.</summary>
+    /// <param name="icon">Shared navigation geometry for the library category.</param>
+    /// <param name="value">Current number of matching library entries.</param>
+    /// <param name="label">Localized category name.</param>
+    /// <param name="accent">Category-specific icon and badge color.</param>
+    /// <param name="updateDensity">Receives the typed callback for compact mode and tile width.</param>
+    /// <returns>The counter tile, whose layout can adapt to a short viewport.</returns>
+    private Border DashboardBuildHeroStatTile(
+        Geometry icon, int value, string label, Color accent,
+        out Action<bool, double> updateDensity)
     {
+        var tileContent = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            RowDefinitions = new RowDefinitions("Auto,Auto"),
+            ColumnSpacing = 8
+        };
         var stack = new StackPanel
         {
             Spacing = 3,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center
         };
-        stack.Children.Add(new Border
+        var iconBadge = new Border
         {
-            Width = 38,
-            Height = 38,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            CornerRadius = new CornerRadius(19),
+            Width = 32,
+            Height = 32,
+            VerticalAlignment = VerticalAlignment.Center,
+            CornerRadius = new CornerRadius(16),
             Background = new SolidColorBrush(Color.FromArgb(0x28, accent.R, accent.G, accent.B)),
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x80, accent.R, accent.G, accent.B)),
             BorderThickness = new Thickness(1),
@@ -629,32 +790,70 @@ public partial class MainWindow : Window
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             }
-        });
-        stack.Children.Add(new TextBlock
+        };
+        tileContent.Children.Add(iconBadge);
+        var countText = new TextBlock
         {
             Text = value.ToString("N0", CultureInfo.CurrentCulture),
             FontSize = ResolveFontSize("FontSizeTitle"),
             FontWeight = FontWeight.Bold,
-            Foreground = Brushes.White,
-            Margin = new Thickness(0, 5, 0, 0)
-        });
-        stack.Children.Add(new TextBlock
+            Foreground = Brushes.White
+        };
+        stack.Children.Add(countText);
+        var categoryText = new TextBlock
         {
             Text = label,
             FontSize = ResolveFontSize("FontSizeCaption"),
-            Foreground = new SolidColorBrush(Color.Parse("#AFC0D8"))
-        });
-        return new Border
+            Foreground = new SolidColorBrush(Color.Parse("#AFC0D8")),
+            TextWrapping = TextWrapping.Wrap
+        };
+        stack.Children.Add(categoryText);
+        Grid.SetColumn(stack, 1);
+        tileContent.Children.Add(stack);
+        var tile = new Border
         {
-            Width = 148,
-            MinHeight = 126,
-            Padding = new Thickness(14, 12),
+            Width = DashboardHeroStatTileWidth,
+            MinHeight = 64,
+            Padding = new Thickness(10, 8),
             CornerRadius = new CornerRadius(12),
             Background = new SolidColorBrush(Color.FromArgb(0xB5, 0x0B, 0x1A, 0x2B)),
             BorderBrush = new SolidColorBrush(Color.Parse("#29415D")),
             BorderThickness = new Thickness(1),
-            Child = stack
+            Child = tileContent
         };
+        updateDensity = (compactCounters, tileWidth) =>
+        {
+            tile.Width = tileWidth;
+            tile.MinHeight = compactCounters ? 52 : 64;
+            tile.Padding = compactCounters ? new Thickness(8, 4) : new Thickness(10, 8);
+            if (compactCounters && stack.Children.Contains(countText))
+            {
+                stack.Children.Remove(countText);
+                tileContent.Children.Add(countText);
+            }
+            else if (!compactCounters && tileContent.Children.Contains(countText))
+            {
+                tileContent.Children.Remove(countText);
+                stack.Children.Insert(0, countText);
+            }
+            iconBadge.Width = iconBadge.Height = compactCounters ? 24 : 32;
+            iconBadge.HorizontalAlignment = compactCounters
+                ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+            Grid.SetColumn(countText, 1);
+            Grid.SetRow(countText, 0);
+            countText.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(stack, compactCounters ? 0 : 1);
+            Grid.SetRow(stack, compactCounters ? 1 : 0);
+            Grid.SetColumnSpan(stack, compactCounters ? 2 : 1);
+            stack.HorizontalAlignment = compactCounters
+                ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+            stack.Spacing = compactCounters ? 0 : 3;
+            countText.FontSize = ResolveFontSize(
+                compactCounters ? "FontSizeBodyStrong" : "FontSizeTitle");
+            categoryText.TextAlignment = compactCounters ? TextAlignment.Center : TextAlignment.Left;
+            countText.TextAlignment = TextAlignment.Left;
+        };
+        return tile;
     }
 
     private void DashboardAddSectionHeader(string title, bool calendarNav = false) =>

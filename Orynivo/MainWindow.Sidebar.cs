@@ -442,6 +442,15 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Gets whether a local music folder or Orynivo Server is configured.</summary>
+    private bool HasConfiguredLibrarySources =>
+        (_settings.LibraryPaths?.Count ?? 0) > 0 || (_settings.OrynivoServers?.Count ?? 0) > 0;
+
+    /// <summary>Offers sidebar setup when the main Tracks setup panel is absent.</summary>
+    private void UpdateSidebarLibrarySetupVisibility() =>
+        LibraryEmptyHintItem.IsVisible = _settings.ShowLocalLibrarySection &&
+            IsSidebarSectionExpanded("LocalLibrary") && !HasConfiguredLibrarySources && !TracksSetupPanel.IsVisible;
+
     private void ApplyLibrarySectionVisibility()
     {
         SetSidebarItemVisibility(LocalLibraryHeaderItem, _settings.ShowLocalLibrarySection);
@@ -451,11 +460,7 @@ public partial class MainWindow : Window
         var hasLocalMedia = (_settings.LibraryPaths?.Count ?? 0) > 0;
         var hasOrynivoServers = (_settings.OrynivoServers?.Count ?? 0) > 0;
 
-        // Hint shown directly under the Library header when neither local media
-        // directories nor any Orynivo Server is configured. It disappears as soon
-        // as a directory or server is added (this method re-runs on every settings
-        // save and navigation rebuild).
-        SetSidebarItemVisibility(LibraryEmptyHintItem, showLibraryItems && !hasLocalMedia && !hasOrynivoServers);
+        UpdateSidebarLibrarySetupVisibility();
 
         SetSidebarItemVisibility(LocalLibraryRootItem, false);
         SetArrowData(LocalMediaGroupArrow, false);
@@ -524,7 +529,7 @@ public partial class MainWindow : Window
     private static void SetArrowData(Avalonia.Controls.Shapes.Path arrow, bool isExpanded) =>
         arrow.Data = Geometry.Parse(isExpanded ? "M 0 5 L 4 0 L 8 5" : "M 0 0 L 4 5 L 8 0");
 
-    /// <summary>Updates sidebar visibility while allowing the setup hint to wrap without clipping.</summary>
+    /// <summary>Updates visibility for ordinary sidebar rows using their collapse animation.</summary>
     /// <param name="item">The sidebar item to update.</param>
     /// <param name="isVisible">Whether the item should be shown.</param>
     private static void SetSidebarItemVisibility(ListBoxItem item, bool isVisible)
@@ -532,7 +537,7 @@ public partial class MainWindow : Window
         if (isVisible)
         {
             item.IsVisible = true;
-            item.MaxHeight = item.Name == "LibraryEmptyHintItem" ? double.PositiveInfinity : 96;
+            item.MaxHeight = 96;
             item.Opacity = 1;
             return;
         }

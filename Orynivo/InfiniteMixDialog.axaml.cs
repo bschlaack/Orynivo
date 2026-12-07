@@ -62,6 +62,7 @@ public partial class InfiniteMixDialog : Window
             AddSourceCheck(server.Name, server.Id, enabled);
         }
         Opened += InfiniteMixDialog_OnOpened;
+        WindowWorkArea.Track(this);
         Closed += (_, _) => _genreLoadCts?.Cancel();
     }
 
@@ -73,6 +74,9 @@ public partial class InfiniteMixDialog : Window
         _serverChecks[id] = checkBox;
     }
 
+    /// <summary>Applies native chrome and loads genre suggestions.</summary>
+    /// <param name="sender">The dialog raising the event.</param>
+    /// <param name="e">The opened notification.</param>
     private async void InfiniteMixDialog_OnOpened(object? sender, EventArgs e)
     {
         WindowChrome.ApplyTheme(this);

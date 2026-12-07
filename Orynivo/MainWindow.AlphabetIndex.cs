@@ -69,7 +69,7 @@ public partial class MainWindow : Window
 
         var showIndex = visible && rows.Count > 0;
         AlphabetIndexBorder.IsVisible = showIndex;
-        var indexMargin = showIndex ? new Thickness(0, 0, 46, 0) : new Thickness(0);
+        var indexMargin = showIndex ? new Thickness(0, 0, AlphabetIndexBorder.Width + 16, 0) : new Thickness(0);
         ContentDataGrid.Margin = indexMargin;
         AlbumArtworkListBox.Margin = indexMargin;
         ArtistArtworkListBox.Margin = indexMargin;
@@ -109,7 +109,7 @@ public partial class MainWindow : Window
         var showIndex = roots.Count > 0;
         AlphabetIndexBorder.IsVisible = showIndex;
         FolderTreeView.Margin = showIndex
-            ? new Thickness(0, 0, 46, 0)
+            ? new Thickness(0, 0, AlphabetIndexBorder.Width + 16, 0)
             : new Thickness(0);
         ContentDataGrid.Margin = new Thickness(0);
         AlbumArtworkListBox.Margin = new Thickness(0);
@@ -193,19 +193,12 @@ public partial class MainWindow : Window
             var listBox = AlbumArtworkListBox.IsVisible
                 ? AlbumArtworkListBox
                 : ArtistArtworkListBox;
-            EnsureArtworkRowBound(listBox, row);
-            ScrollArtworkRowIntoViewAfterLayout(listBox, row);
+            ScrollArtworkRowIntoViewAfterLayout(listBox, row, alignTop: true);
         }
     }
 
     private void AlphabetTarget_OnScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
-        if (sender is ListBox listBox && (ReferenceEquals(listBox, AlbumArtworkListBox) || ReferenceEquals(listBox, ArtistArtworkListBox)))
-        {
-            AppendArtworkRowsIfNeeded(listBox);
-            QueueHydrateVisibleArtworkRows(listBox);
-        }
-
         if (!AlphabetIndexBorder.IsVisible ||
             _isAlphabetProgrammaticScroll ||
             _alphabetScrollUpdatePending)
@@ -215,7 +208,8 @@ public partial class MainWindow : Window
         Dispatcher.UIThread.Post(() =>
         {
             _alphabetScrollUpdatePending = false;
-            UpdateActiveAlphabetButton();
+            if (!_isAlphabetProgrammaticScroll)
+                UpdateActiveAlphabetButton();
         }, DispatcherPriority.Background);
     }
 
@@ -262,6 +256,8 @@ public partial class MainWindow : Window
         {
             var isActive = string.Equals(button.Content as string, activeKey, StringComparison.Ordinal);
             button.Classes.Set("active", isActive);
+            if (isActive)
+                button.BringIntoView();
         }
     }
 
@@ -330,6 +326,11 @@ public partial class MainWindow : Window
             return items[topIndex] as ContentRow;
         }
 
+        if (targetControl is ListBox artworkList &&
+            artworkList.ItemsPanelRoot is Controls.VirtualizingWrapPanel panel &&
+            panel.FirstVisibleIndex is var index && index >= 0)
+            return artworkList.Items[index] as ContentRow;
+
         Control? bestContainer = null;
         var bestTop = double.PositiveInfinity;
         var visibleTop = 0d;
@@ -391,15 +392,18 @@ public partial class MainWindow : Window
             _ => item.Header?.ToString()
         };
 
-    private void AlphabetIndexBorder_OnPreviewMouseLeftButtonDown(object sender, PointerPressedEventArgs e)
+    private void AlphabetIndexPanel_OnPointerPressed(object sender, PointerPressedEventArgs e)
     {
+        if (!e.GetCurrentPoint(null).Properties.IsLeftButtonPressed)
+            return;
+
         _isDraggingAlphabetIndex = true;
-        e.Pointer.Capture(AlphabetIndexBorder);
+        e.Pointer.Capture(AlphabetIndexPanel);
         ScrollToAlphabetPosition(e.GetPosition(AlphabetIndexPanel));
         e.Handled = true;
     }
 
-    private void AlphabetIndexBorder_OnPreviewMouseMove(object? sender, PointerEventArgs e)
+    private void AlphabetIndexPanel_OnPointerMoved(object? sender, PointerEventArgs e)
     {
         if (!_isDraggingAlphabetIndex || !e.GetCurrentPoint(null).Properties.IsLeftButtonPressed)
             return;
@@ -407,7 +411,7 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private void AlphabetIndexBorder_OnPreviewMouseLeftButtonUp(object sender, PointerReleasedEventArgs e)
+    private void AlphabetIndexPanel_OnPointerReleased(object sender, PointerReleasedEventArgs e)
     {
         if (!_isDraggingAlphabetIndex)
             return;

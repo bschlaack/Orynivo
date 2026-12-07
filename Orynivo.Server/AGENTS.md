@@ -41,7 +41,10 @@ This file applies to `Orynivo.Server/` and supplements `../AGENTS.md`.
   unsupported requests return 400. The parameters are optional so older clients
   are unaffected, and the same FFmpeg pipe/cancellation path is reused.
 - `cue://` tracks and `mka://chapter/` tracks are virtual source segments and
-  are transcoded from their stored physical source and time boundaries.
+  default to FLAC transcoding from their stored source and time boundaries. The
+  authenticated `GET /api/stream/{id}/dsf` serves indexed stereo DSF CUE
+  segments as a seekable DSF projection with bounded memory. Align CUE times to
+  32-sample DSD frames and preserve the original payload and bit order.
 - Normal full scans and watcher updates use
   `CalculateMissingReplayGainDuringScan`, which defaults to `false`; do not
   reintroduce unconditional FFmpeg ReplayGain analysis into library discovery.

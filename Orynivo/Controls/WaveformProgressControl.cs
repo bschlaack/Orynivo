@@ -1,6 +1,9 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Input;
 using Avalonia.Media;
 
@@ -29,6 +32,53 @@ internal sealed class WaveformProgressControl : Control
             nameof(Value),
             control => control.Value,
             (control, value) => control.Value = value);
+
+    /// <summary>Initializes a keyboard-focusable playback range.</summary>
+    public WaveformProgressControl() => Focusable = true;
+
+    /// <summary>Registers focus and enabled-state rendering dependencies.</summary>
+    static WaveformProgressControl() =>
+        AffectsRender<WaveformProgressControl>(IsKeyboardFocusWithinProperty, IsEnabledProperty);
+
+    /// <summary>Raised when keyboard or assistive input requests a seek.</summary>
+    internal event EventHandler? SeekRequested;
+
+    /// <summary>Creates the accessible playback range peer.</summary>
+    /// <returns>The slider range provider.</returns>
+    protected override AutomationPeer OnCreateAutomationPeer() => new WaveformAutomationPeer(this);
+
+    /// <summary>Handles standard slider keyboard commands.</summary>
+    /// <param name="e">The keyboard input.</param>
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (!IsEffectivelyEnabled || e.KeyModifiers != KeyModifiers.None)
+            return;
+        double? target = e.Key switch
+        {
+            Key.Left or Key.Down => Value - 5,
+            Key.Right or Key.Up => Value + 5,
+            Key.PageDown => Value - 30,
+            Key.PageUp => Value + 30,
+            Key.Home => Minimum,
+            Key.End => Maximum,
+            _ => null
+        };
+        if (target is null)
+            return;
+        RequestSeek(target.Value);
+        e.Handled = true;
+    }
+
+    /// <summary>Requests a bounded seek through the owning transport.</summary>
+    /// <param name="value">Requested playback time in seconds.</param>
+    internal void RequestSeek(double value)
+    {
+        if (!IsEffectivelyEnabled || !double.IsFinite(value))
+            return;
+        Value = value;
+        SeekRequested?.Invoke(this, EventArgs.Empty);
+    }
 
     private double _minimum;
     private double _maximum = 1;
@@ -110,6 +160,10 @@ internal sealed class WaveformProgressControl : Control
             return;
 
         context.DrawRectangle(Brushes.Transparent, null, bounds);
+        if (IsKeyboardFocusWithin)
+            context.DrawRectangle(null,
+                new Pen(GetBrush("AppTransportAccentBrush", Color.FromRgb(32, 217, 232)), 2),
+                bounds.Deflate(1), 4);
 
         var neutral = GetBrush("AppSeparatorBrush", Color.FromRgb(84, 91, 104));
         var accent = GetBrush("AppTransportAccentBrush", Color.FromRgb(32, 217, 232));
@@ -178,4 +232,45 @@ internal sealed class WaveformProgressControl : Control
 
         return new SolidColorBrush(fallback);
     }
+
+    /// <summary>Exposes playback seconds through the standard slider range pattern.</summary>
+    private sealed class WaveformAutomationPeer : ControlAutomationPeer, IRangeValueProvider
+    {
+        private readonly WaveformProgressControl _control;
+
+        /// <summary>Initializes the peer for the playback waveform.</summary>
+        /// <param name="control">The owning playback control.</param>
+        public WaveformAutomationPeer(WaveformProgressControl control) : base(control)
+        {
+            _control = control;
+            control.PropertyChanged += (_, e) =>
+            {
+                var property = e.Property == ValueProperty ? RangeValuePatternIdentifiers.ValueProperty
+                    : e.Property == MinimumProperty ? RangeValuePatternIdentifiers.MinimumProperty
+                    : e.Property == MaximumProperty ? RangeValuePatternIdentifiers.MaximumProperty : null;
+                if (property is not null)
+                    RaisePropertyChangedEvent(property, e.OldValue, e.NewValue);
+            };
+        }
+
+        /// <summary>Gets the slider automation type.</summary>
+        /// <returns>The standard slider type.</returns>
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Slider;
+        /// <summary>Gets whether seeking is currently unavailable.</summary>
+        public bool IsReadOnly => !_control.IsEffectivelyEnabled;
+        /// <summary>Gets the beginning of the playback range.</summary>
+        public double Minimum => _control.Minimum;
+        /// <summary>Gets the end of the playback range.</summary>
+        public double Maximum => _control.Maximum;
+        /// <summary>Gets the current playback time in seconds.</summary>
+        public double Value => _control.Value;
+        /// <summary>Gets the page seek interval in seconds.</summary>
+        public double LargeChange => 30;
+        /// <summary>Gets the arrow seek interval in seconds.</summary>
+        public double SmallChange => 5;
+        /// <summary>Requests a seek using the transport's shared ownership guards.</summary>
+        /// <param name="value">Requested playback time in seconds.</param>
+        public void SetValue(double value) => _control.RequestSeek(value);
+    }
+
 }

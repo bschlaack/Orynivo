@@ -61,11 +61,21 @@ If the embedded video does not play in your browser,
   unified Artists / Albums / Tracks experience.
 - **Made for large collections.** Artists, albums, tracks, and folder views; CUE
   sheets and MKA chapters; smart playlists; full-text search across local and
-  remote sources; bulk favorite/rating/genre editing that never rewrites your
+  remote sources with readable result sources and a label when the search is
+  restricted to specific sources; track filters applied before the local search
+  result limit; bulk favorite/rating/genre editing that never rewrites your
   media files.
 - **Discovery built in.** A hierarchical Genre Cloud across all connected
   sources, Infinite Mix that keeps a queue replenished from your listening
-  habits, internet radio, podcasts, and lyrics.
+  habits, internet radio, podcasts, and lyrics. Use **Play again** near the top
+  of Dashboard for the latest playable track or choose a track from **Recently
+  Played** using Tab and Enter or Space. The open Dashboard updates as playback
+  history is saved. **Random playback** starts a local track while preserving
+  the **Up Next** queue. With no music source configured, Dashboard focuses on
+  music folder, Orynivo Server, and output setup. The library sections appear
+  once a music source is configured. **Add music folders** is the primary setup
+  action in Dashboard and **Tracks**. It opens the folder picker and shows scan
+  progress in Settings.
 - **AirPlay to your Hi-Fi.** RAOP receiver discovery on every platform plus a
   native AirPlay 2 bridge, verified with clean audible playback on a Sonos
   stereo pair.
@@ -102,6 +112,12 @@ service, and every release ships DEB/RPM packages. The
 [Wiki](https://github.com/bschlaack/Orynivo/wiki) and the
 [full reference](docs/FULL-FEATURE-REFERENCE.md#orynivo-server) document the
 complete REST API and setup.
+
+## First launch
+
+Open **Tracks** to add music folders, connect to Orynivo Server, or choose an
+output device. The first profile dialog offers to transfer favorites and ratings
+when an existing catalog contains legacy personal data.
 
 ## Supported formats
 
@@ -295,9 +311,10 @@ preparation. Mobile single-track Play also guards its identity lookup: a newer
 start or Stop rejects older results before metadata registration or playback.
 
 Clearing Up Next removes upcoming tracks from active gapless playback while
-preserving the current track's position and pause state. Desktop, MCP and Mobile
-wait until that playback change is ready. Pending starts are cancelled when no
-track is active; ordinary single-track playback continues without rebuilding.
+preserving the current track's position and pause state. The desktop **Clear
+queue** button asks for confirmation. Desktop, MCP and Mobile wait until that
+playback change is ready. Pending starts are cancelled when no track is active;
+ordinary single-track playback continues without rebuilding.
 
 Clear also cancels pending queue replacement while the current track continues.
 Append/Next and playlist append report success only if their queue change
@@ -449,7 +466,9 @@ failure/cancellation cleanup. It opens no audio device or personal library.
 ### MCP Server
 
 The same 37 tools are available as an embedded **Model Context Protocol (MCP)**
-HTTP/SSE server for external AI assistants such as
+server using the official MCP C# SDK 2.4.1. The endpoint supports Streamable
+HTTP with the MCP `2026-07-28` revision and compatibility with older clients
+using `2025-11-25`. Connect with an external AI assistant such as
 [Claude Desktop](https://claude.ai/download). Enable it under **Settings →
 Integration → MCP Server**, choose a port (default **49200**), and point your
 assistant at `http://localhost:49200/mcp`. It binds to `localhost` by default.
@@ -533,6 +552,7 @@ works directly in FFmpeg and browser URLs.
 | `GET /api/search?q=`                                  | Full-text search — returns matching tracks                                                                                                                                                                              |
 | `GET /api/search/full?q=`                             | Category search — returns tracks, albums, and artists                                                                                                                                                                   |
 | `GET /api/stream/{trackId}`                           | Byte-range HTTP streaming for regular files; FLAC transcode for CUE virtual tracks; `?ss=` seeks server-side; `?format=opus\|aac&bitrate=<64-320>` requests a validated lossy transcode (unsupported values return 400) |
+| `GET /api/stream/{trackId}/dsf`                       | Byte-range DSF representation of an indexed stereo DSF CUE segment; returns 415 for unsupported tracks and 404 for missing ones                                                                                         |
 | `GET /api/stream/path?p=`                             | Stream by absolute file path                                                                                                                                                                                            |
 | `GET /api/artwork/album/{id}?size=`                   | Album artwork (`size=96` or `size=320` for thumbnails)                                                                                                                                                                  |
 | `GET /api/artwork/track?p=`                           | Track artwork by file path                                                                                                                                                                                              |
@@ -605,13 +625,15 @@ When the Windows player is connected to an Orynivo Server, the server's music
 directories can also be managed from the Orynivo Server connection dialog in
 Settings → Library → Orynivo Server. The directory browser shows the server
 filesystem, not the local Windows filesystem: Unix-like servers open at `/`,
-while Windows servers expose their drive roots. The same dialog can start a
-normal incremental server scan or explicitly re-read metadata from every file,
-and shows live progress while large directories are being scanned. The metadata
-refresh is slower because it bypasses timestamp-based skipping, but it does not
-modify the audio files and retains confirmed library-only metadata corrections.
-Track favorites and artist profiles remain untouched; when corrected tags create
-a replacement album identity in the same physical directory, downloaded album
+while Windows servers expose their drive roots. Use the arrow keys to select a
+folder or the parent entry, and press Enter to open it. Activate **Select** to
+confirm the displayed folder. The same dialog can start a normal incremental
+server scan or explicitly re-read metadata from every file, and shows live
+progress while large directories are being scanned. The metadata refresh is
+slower because it bypasses timestamp-based skipping, but it does not modify the
+audio files and retains confirmed library-only metadata corrections. Track
+favorites and artist profiles remain untouched; when corrected tags create a
+replacement album identity in the same physical directory, downloaded album
 artwork and the album favorite flag are carried forward as well. Inaccessible
 subdirectories such as Linux `lost+found` folders are skipped instead of
 aborting the complete scan. Configured Orynivo Server connections are merged
@@ -633,7 +655,8 @@ or a lossy transcode at a chosen bitrate (`Opus` or `AAC`, 64–320 kbps). Lossy
 requests are validated server-side and rejected with HTTP 400 when the format or
 bitrate is unsupported, so the setting is safe to leave on a server that cannot
 transcode. Seeking uses the server-side seek parameter and works for both
-original and transcoded streams.
+original and transcoded streams. On album artwork cards, hover over or tab to
+the source badge to read the source name.
 
 ### Running the server
 
@@ -657,8 +680,11 @@ journalctl -u orynivo-server -f
 ```
 
 FFmpeg must be installed separately on Linux and macOS and is required only for
-CUE-sheet track transcoding. Regular audio files are served directly via
-byte-range streaming without FFmpeg.
+CUE-sheet track transcoding. Remote CUE and Matroska chapter tracks play as FLAC
+by default. With a compatible Orynivo Server, Linux can stream stereo DSF CUE
+tracks as DSD using direct ALSA, **Output DSD over DoP** and original-quality
+streaming. Regular audio files are served via byte-range streaming without
+FFmpeg.
 
 ## Features
 
@@ -737,8 +763,9 @@ byte-range streaming without FFmpeg.
   Remote artwork is loaded lazily from authenticated server artwork endpoints
   and cached in the Windows client's local data directory.
 - The Tracks filter includes a **Source** section with Local and every
-  configured Orynivo Server. Saved smart playlists can store the same source
-  restriction through stable source keys (`local`, `server:<id>`).
+  configured Orynivo Server. The filter opens while counts load. Saved smart
+  playlists can store the same source restriction through stable source keys
+  (`local`, `server:<id>`).
 - Remote Orynivo Server artist-info pages support renaming/merging artists and
   assigning Wikimedia artist images. The Windows client performs the image
   search and uploads the selected image to the server. For a unified artist,
@@ -872,6 +899,12 @@ byte-range streaming without FFmpeg.
   `Plex Orynivo: /u02/flac/file.flac`).
 - Drag-and-drop table-column ordering persisted independently for each table and
   main-content view
+- Compact sidebar and playback controls in short windows, with a playback hint
+  when there is no current item and Play is unavailable. Keyboard focus reveals
+  full track, artist, and album names in **Tracks** and the player. **Tracks**
+  wraps long titles, and search results show artist and album context. Enable
+  **Personal rating** and other optional metadata from the Tracks column
+  chooser.
 - Space-saving accordion sections in the main sidebar, with configurable
   visibility and persisted independent expansion for library, personal radio,
   podcast, and playlist sections; the Internet Radio, Podcasts, and **Up Next**
@@ -881,7 +914,8 @@ byte-range streaming without FFmpeg.
   cards expose a lightweight hover overlay, and longer content loads use a
   compact skeleton/progress state instead of a static blank/loading view.
 - Linked artist and album names for direct navigation to artist albums and album
-  tracks
+  tracks. Player metadata without a library link remains readable with the
+  keyboard.
 - Session-wide Back navigation across sidebar views, search results, dashboard
   links, artist/album drill-downs, playlists, podcasts, radio, folders, and Plex
   library views. Mixed local/Orynivo Server artist and album views remain
@@ -947,7 +981,7 @@ byte-range streaming without FFmpeg.
   thread at reduced priority, and never delays playback or the current action.
   Failed sources are retried no sooner than seven days later.
 - Live A-Z/# quick navigation beside alphabetically sorted artist, album, and
-  track lists
+  track lists, with a scrollbar when the letters exceed the available height
 - Artist and album views with table and virtualized artwork modes, including
   Favorites-only filtering in both modes
 - Interactive count-scaled genre cloud with hierarchical drill-down and
@@ -984,7 +1018,9 @@ byte-range streaming without FFmpeg.
   analytics, history-based album recommendations with period and mood selectors
   plus a persisted List/animated cover-stage view, quick access, and a clickable
   playback calendar. Album rankings retain artwork, and linked genres open the
-  matching filtered track list.
+  matching filtered track list. In short windows the greeting uses less vertical
+  space. Before tracks have been played, a brief **Recently played** hint leaves
+  the full width for **Recently added albums**.
 - Dashboard performance investigations can use the bounded rolling
   `logs/dashboard-performance.log` beneath the Orynivo data directory. It
   contains only phase names, elapsed times, build outcome, and server count;
@@ -1014,7 +1050,8 @@ byte-range streaming without FFmpeg.
   episode lists sorted newest first, persistent pinned podcasts in the sidebar,
   downloadable episodes for offline playback with a size-limited local cache,
   category and feed-language filters, played/in-progress state, and automatic
-  resume from the saved position
+  resume from the saved position. Select an episode and press Enter or choose
+  **Play** to start it.
 - Podcast detail cards with large artwork, feed description and metadata, and
   total, unheard, and started episode statistics
 - A transport info view for the currently playing podcast episode with centered
@@ -1023,7 +1060,8 @@ byte-range streaming without FFmpeg.
   search term, filter options and counts are recalculated from that result set
 - Podcast category and language filters can be used without entering a title
 - Lucene.NET full-text search with partial-word and German umlaut variants
-- Favorites for tracks, albums, and artists
+- Favorites for tracks, albums, and artists. The **Tracks** favorite button
+  describes its current action to screen readers and in a tooltip.
 - Regular playlists and live smart playlists with metadata, library-age,
   playback-history, similarity, ordering, and result-limit criteria. A track's
   context menu offers **Save as smart playlist: similar tracks**, which keeps
@@ -1309,6 +1347,10 @@ images, without cropping or distortion. The same Appearance block stores a
 0–100% image-visibility slider, defaults it to 50%, and provides the independent
 background-cache clear action.
 
+In the desktop player, focus the playback waveform to seek with the keyboard.
+The arrow keys move five seconds, Page Up and Page Down move 30 seconds, and
+Home and End jump to the beginning and end.
+
 **Infinite Mix** can be started from the Dashboard, **Up next**, or the current
 Genre Cloud level. Before starting, its compact profile editor selects a calm,
 balanced, or energetic mood; familiar-to-adventurous discovery level; 3, 7, 30,
@@ -1410,9 +1452,35 @@ the Steinberg ASIO SDK nor a platform-specific Orynivo bridge is required.
 - FFmpeg and FFprobe from `PATH`, common package-manager locations, or Orynivo's
   automatic per-user download
 - The system OpenAL framework used for PCM output
+- Optional native CoreAudio HAL stereo PCM output, currently experimental
 - Avalonia OpenGL rendering with a software fallback for Macs whose Metal shader
   compiler exceeds Skia's compilation timeout
 - No ASIO, cwASIO, ALSA, or native DSD support
+
+**Create output** and **Configure output** offer **OpenAL** and **CoreAudio** on
+macOS. Existing OpenAL profiles retain their behavior. CoreAudio selects a
+native device by stable UID and supplies stereo signed 32-bit PCM to Apple's HAL
+output unit. Its client format does not establish the DAC's physical stream
+precision.
+
+| CoreAudio option or feature                   | Current behavior                                                                                                                                                                    |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Match sample rate to the file                 | Enabled by default; confirms the nominal device rate before rendering. Disabling it converts to the current device rate.                                                            |
+| Exclusive device access                       | Optional hog mode; failure to acquire it stops startup rather than downgrading silently.                                                                                            |
+| Restore previous sample rate on release       | Enabled by default. Stop, release, switching outputs and normal shutdown await native cleanup before restoring owned changes. Pause retains the device.                             |
+| Unprocessed PCM                               | Requires matched-rate exclusive stereo PCM. Ignores Orynivo software volume, ReplayGain, boost, EQ and fades; control volume on the device. It is not a verified bit-perfect claim. |
+| Ordinary PCM processing                       | Software volume, ReplayGain, PCM boost and EQ are supported.                                                                                                                        |
+| Maximum PCM output sample rate                | A positive value is a strict ceiling; an incompatible current-device rate fails when automatic matching is disabled.                                                                |
+| DSD                                           | Converts to PCM; native DSD and DoP are unavailable through CoreAudio.                                                                                                              |
+| Queue and seeking                             | Uses normal queue advancement, Pause/Resume and segment-aware seeking. Each title gets a new session, including a rate change where needed.                                         |
+| Gapless, crossfeed and loudness normalization | Not implemented for this initial CoreAudio path.                                                                                                                                    |
+
+CoreAudio is experimental and has not yet been verified on physical Mac/DAC
+hardware. Output stops when a monitored device/rate/ownership change is
+detected. Restoration preserves observable external changes and cannot be
+guaranteed after a crash, an unresponsive driver or device removal. The
+[CoreAudio implementation plan](docs/COREAUDIO-PLAN.md) records the software
+evidence, native test matrix and remaining gapless work.
 
 Tagged releases provide self-contained PKG installers and portable app bundles,
 so the .NET runtime is not required. Development builds require the .NET 10 SDK.
@@ -1814,13 +1882,16 @@ interleave between roots or make the reported foreground scan appear stalled.
 Desktop tables can be sorted ascending or descending by clicking their data
 column headers. Formatted numeric, date, duration, source, favorite, and rating
 columns sort by their underlying values rather than their rendered labels.
-Right-clicking the artist-detail track table header opens the same complete
-track-column chooser used by the main track views; its selection, order, and
-widths are stored independently for that detail table. Each local directory also
-offers **Re-read metadata** in Settings. This explicit maintenance scan
-processes timestamp-unchanged files again and is useful when a database contains
-stale tags from an older scan. It preserves track favorites and artist profiles,
-and carries downloaded album artwork plus album favorites to a corrected album
+**Tracks** gives title, artist, and album priority by default. **Genre**,
+**Duration**, and **Format** can be enabled in the column chooser. Artist and
+album names wrap to two lines and are shown in full on hover. Right-clicking the
+artist-detail track table header opens the same complete track-column chooser
+used by the main track views; its selection, order, and widths are stored
+independently for that detail table. Each local directory also offers **Re-read
+metadata** in Settings. This explicit maintenance scan processes
+timestamp-unchanged files again and is useful when a database contains stale
+tags from an older scan. It preserves track favorites and artist profiles, and
+carries downloaded album artwork plus album favorites to a corrected album
 identity within the same physical directory. Transient metadata-read failures
 are retried and reported as failed files; they never replace an existing track's
 tags with empty values. The Library Doctor also highlights conservatively

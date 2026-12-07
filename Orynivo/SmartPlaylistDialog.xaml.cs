@@ -1,4 +1,5 @@
 using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -74,9 +75,13 @@ public partial class SmartPlaylistDialog : Window
         Opened += (_, _) =>
         {
             WindowChrome.ApplyTheme(this);
+            FitToCurrentWorkArea(true);
             NameTextBox.Focus();
             SchedulePreview();
         };
+        ScalingChanged += (_, _) => FitToCurrentWorkArea(true);
+        PositionChanged += (_, _) => FitToCurrentWorkArea(false);
+        Screens.Changed += OnScreensChanged;
         KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape)
@@ -84,11 +89,54 @@ public partial class SmartPlaylistDialog : Window
         };
         Closed += (_, _) =>
         {
+            Screens.Changed -= OnScreensChanged;
             _previewTimer?.Stop();
             _previewCts?.Cancel();
             _previewCts?.Dispose();
             _previewCts = null;
         };
+    }
+
+    /// <summary>Refits the dialog when the available displays change.</summary>
+    /// <param name="sender">The screen collection raising the change.</param>
+    /// <param name="e">The display-change notification.</param>
+    private void OnScreensChanged(object? sender, EventArgs e) => FitToCurrentWorkArea(true);
+
+    /// <summary>Keeps the native frame and pinned actions inside the scaled work area.</summary>
+    /// <param name="reposition">Whether to recover off-screen placement.</param>
+    private void FitToCurrentWorkArea(bool reposition)
+    {
+        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        if (screen is null)
+            return;
+
+        var frame = FrameSize ?? ClientSize;
+        var decoration = new Size(Math.Max(0, frame.Width - ClientSize.Width),
+            Math.Max(0, frame.Height - ClientSize.Height));
+        var available = MainWindow.GetAvailableWindowClientSize(
+            screen.WorkingArea, screen.Scaling, decoration);
+        MinWidth = Math.Min(620, available.Width);
+        MinHeight = Math.Min(620, available.Height);
+        MaxWidth = available.Width;
+        MaxHeight = available.Height;
+        if (WindowState != WindowState.Normal)
+            return;
+
+        var width = Math.Clamp(double.IsFinite(Width) ? Width : ClientSize.Width,
+            MinWidth, available.Width);
+        var height = Math.Clamp(double.IsFinite(Height) ? Height : ClientSize.Height,
+            MinHeight, available.Height);
+        if (Width != width)
+            Width = width;
+        if (Height != height)
+            Height = height;
+        if (reposition)
+        {
+            var position = MainWindow.ClampWindowPosition(Position, screen.WorkingArea,
+                new Size(width + decoration.Width, height + decoration.Height), screen.Scaling);
+            if (Position != position)
+                Position = position;
+        }
     }
 
     private void PopulateFields()

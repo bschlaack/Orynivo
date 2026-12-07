@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.VisualTree;
 using Orynivo.Library;
 
 namespace Orynivo;
@@ -7,14 +8,79 @@ namespace Orynivo;
 /// <summary>Incremental session-cached Dashboard publication.</summary>
 public partial class MainWindow
 {
+    /// <summary>Updates only the retained Dashboard history carousel.</summary>
+    private Action<List<DailyHistoryEntry>, Dictionary<long, string>, HashSet<long>>? _dashboardUpdateHistory;
+
+    private bool _dashboardReplayRefreshPending;
+
+    /// <summary>Refreshes persisted playback history without rebuilding other Dashboard controls.</summary>
+    /// <returns>The bounded history refresh operation.</returns>
+    private async Task RefreshOpenDashboardHistoryAsync()
+    {
+        if (_currentTopLevelTag != "Dashboard" || !DashboardScrollViewer.IsVisible)
+            return;
+        var generation = Volatile.Read(ref _dashboardCatalogGeneration);
+        var buildVersion = _dashboardBuildVersion;
+        var update = _dashboardUpdateHistory;
+        try
+        {
+            if (update is null)
+            {
+                // A history write can invalidate the first Dashboard load.
+                await BuildDashboardAsync();
+                return;
+            }
+
+            var history = await ShareDashboardRefreshAsync("recently-played", () => LoadRecentlyPlayedAsync(20));
+            if (generation != Volatile.Read(ref _dashboardCatalogGeneration) ||
+                buildVersion != _dashboardBuildVersion ||
+                _currentTopLevelTag != "Dashboard" || !DashboardScrollViewer.IsVisible ||
+                !ReferenceEquals(update, _dashboardUpdateHistory))
+                return;
+            update.Invoke(history.Entries, history.Thumbs, history.FavoriteTrackIds);
+            var latestPlayable = history.Entries.FirstOrDefault(IsPlayableHistoryEntry);
+            var replay = _dashboardSections[DashboardReplaySection];
+            if (TopLevel.GetTopLevel(replay)?.FocusManager?.GetFocusedElement() is Control focused &&
+                (ReferenceEquals(replay, focused) || replay.IsVisualAncestorOf(focused)))
+            {
+                if (!_dashboardReplayRefreshPending)
+                {
+                    _dashboardReplayRefreshPending = true;
+                    replay.LostFocus += RetryAfterReplayFocus;
+                }
+                return;
+            }
+            void RetryAfterReplayFocus(object? sender, Avalonia.Interactivity.RoutedEventArgs args)
+            {
+                replay.LostFocus -= RetryAfterReplayFocus;
+                _dashboardReplayRefreshPending = false;
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = RefreshOpenDashboardHistoryAsync());
+            }
+            PublishDashboardSection(DashboardReplaySection, new { latestPlayable }, () =>
+                DashboardBuildDirectReplay(latestPlayable));
+        }
+        catch (Exception)
+        {
+            // Keep the existing history when the catalog is temporarily unavailable.
+        }
+    }
+
+    private const int DashboardHeroSection = 0;
+    private const int DashboardReplaySection = 1;
+    private const int DashboardMediaSection = 2;
+    private const int DashboardRecommendationsSection = 3;
+    private const int DashboardStatsSection = 4;
+    private const int DashboardSectionCount = DashboardStatsSection + 1;
+
     private readonly ContentControl[] _dashboardSections =
         [new() { HorizontalContentAlignment = HorizontalAlignment.Stretch },
+         new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsVisible = false },
          new() { HorizontalContentAlignment = HorizontalAlignment.Stretch },
          new() { HorizontalContentAlignment = HorizontalAlignment.Stretch },
          new() { HorizontalContentAlignment = HorizontalAlignment.Stretch }];
-    private readonly string?[] _dashboardSectionFingerprints = new string?[4];
-    private readonly object?[] _dashboardSectionInputs = new object?[4];
-    private readonly Action?[] _dashboardSectionBuilders = new Action?[4];
+    private readonly string?[] _dashboardSectionFingerprints = new string?[DashboardSectionCount];
+    private readonly object?[] _dashboardSectionInputs = new object?[DashboardSectionCount];
+    private readonly Action?[] _dashboardSectionBuilders = new Action?[DashboardSectionCount];
     private DashboardLibrarySummary _dashboardLastSummary = new(0, 0, 0, 0);
     private readonly Dictionary<string, object> _dashboardRefreshTasks = new(StringComparer.Ordinal);
 
@@ -50,14 +116,7 @@ public partial class MainWindow
     /// <param name="build">Synchronous builder using the existing Dashboard panel adapter.</param>
     private void PublishDashboardSection(int index, object inputs, Action build)
     {
-        var fingerprint = ViewPreviewStore.Fingerprint(new
-        {
-            Data = inputs,
-            _settings.Language,
-            _settings.Theme,
-            _dashboardTwoColumnLayout,
-            _settings.ReduceMotion
-        });
+        var fingerprint = DashboardSectionFingerprint(inputs);
         if (_dashboardSectionFingerprints[index] == fingerprint)
             return;
         var visible = DashboardPanel;
@@ -66,10 +125,24 @@ public partial class MainWindow
         try { build(); }
         finally { DashboardPanel = visible; }
         _dashboardSections[index].Content = staging;
+        _dashboardSections[index].IsVisible = staging.Children.Count > 0;
         _dashboardSectionFingerprints[index] = fingerprint;
         _dashboardSectionInputs[index] = inputs;
         _dashboardSectionBuilders[index] = build;
     }
+
+    /// <summary>Fingerprints a Dashboard section's inputs and presentation settings.</summary>
+    /// <param name="inputs">The data rendered by the section.</param>
+    /// <returns>The current presentation fingerprint.</returns>
+    private string DashboardSectionFingerprint(object inputs) =>
+        ViewPreviewStore.Fingerprint(new
+        {
+            Data = inputs,
+            _settings.Language,
+            _settings.Theme,
+            _dashboardTwoColumnLayout,
+            _settings.ReduceMotion
+        });
 
     /// <summary>Reflows or relocalizes retained data immediately without waiting for source refresh.</summary>
     private void RefreshDashboardPresentation()
@@ -83,13 +156,29 @@ public partial class MainWindow
     private void ClearDashboardPresentationCache()
     {
         ++_dashboardBuildVersion;
+        _dashboardUpdateHistory = null;
         foreach (var section in _dashboardSections)
             section.Content = null;
+        _dashboardSections[DashboardReplaySection].IsVisible = false;
         Array.Clear(_dashboardSectionFingerprints);
         Array.Clear(_dashboardSectionInputs);
         Array.Clear(_dashboardSectionBuilders);
         _dashboardRefreshTasks.Clear();
         _dashboardLastSummary = new(0, 0, 0, 0);
+    }
+
+    /// <summary>Clears and hides Dashboard panels that need a configured source.</summary>
+    private void ResetDashboardSectionsForSetup()
+    {
+        _dashboardUpdateHistory = null;
+        for (var index = DashboardReplaySection; index < _dashboardSections.Length; index++)
+        {
+            _dashboardSections[index].Content = null;
+            _dashboardSections[index].IsVisible = false;
+            _dashboardSectionFingerprints[index] = null;
+            _dashboardSectionInputs[index] = null;
+            _dashboardSectionBuilders[index] = null;
+        }
     }
 
     /// <summary>Projects album display and source identities for unchanged-section comparison.</summary>

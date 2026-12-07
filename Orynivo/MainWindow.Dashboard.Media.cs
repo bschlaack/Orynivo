@@ -12,6 +12,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
@@ -43,6 +44,70 @@ namespace Orynivo;
 /// </summary>
 public partial class MainWindow : Window
 {
+    /// <summary>Builds the compact direct replay surface for the newest playable history entry.</summary>
+    /// <param name="entry">Newest playable history entry, or <see langword="null"/> when none exists.</param>
+    private void DashboardBuildDirectReplay(DailyHistoryEntry? entry)
+    {
+        if (entry is null || !IsPlayableHistoryEntry(entry))
+            return;
+
+        var row = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto }
+            }
+        };
+        var text = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            Spacing = 2,
+            Margin = new Thickness(12, 8, 12, 8)
+        };
+        text.Children.Add(new TextBlock
+        {
+            Text = entry.Title,
+            FontSize = ResolveFontSize("FontSizeBodyStrong"),
+            FontWeight = FontWeight.SemiBold,
+            Foreground = FindResource<IBrush>("AppPrimaryTextBrush"),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxLines = 1
+        });
+        if (!string.IsNullOrWhiteSpace(entry.Artist))
+            text.Children.Add(new TextBlock
+            {
+                Text = entry.Artist,
+                FontSize = ResolveFontSize("FontSizeMeta"),
+                Foreground = FindResource<IBrush>("AppSecondaryTextBrush"),
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxLines = 1
+            });
+        row.Children.Add(text);
+
+        var replayLabel = LocalizationManager.Current.DashboardReplay;
+        var play = DashboardHeroButton(replayLabel, primary: true);
+        play.VerticalAlignment = VerticalAlignment.Center;
+        play.Margin = new Thickness(8, 6, 10, 6);
+        AutomationProperties.SetName(play, $"{replayLabel}. {entry.Title}");
+        play.Click += async (_, e) =>
+        {
+            e.Handled = true;
+            await PlayHistoryEntryInPlaceAsync(entry);
+        };
+        Grid.SetColumn(play, 1);
+        row.Children.Add(play);
+
+        var surface = new Border
+        {
+            Background = FindResource<IBrush>("AppSurfaceBrush"),
+            CornerRadius = new CornerRadius(10),
+            Child = row
+        };
+        surface.Classes.Add("motionCard");
+        DashboardPanel.Children.Add(surface);
+    }
+
     private void DashboardBuildRecentAlbums(List<DashboardAlbum> albums)
         => DashboardPanel.Children.Add(DashboardCreateRecentAlbumsStrip(albums));
 
@@ -65,48 +130,276 @@ public partial class MainWindow : Window
         return scroll;
     }
 
+    /// <summary>Builds stable album content with an independently refreshed history host.</summary>
+    /// <param name="recentlyPlayed">Recent distinct playback entries.</param>
+    /// <param name="recentThumbs">Local history thumbnail paths.</param>
+    /// <param name="recentFavorites">Favorite local history track identities.</param>
+    /// <param name="recentAlbums">Recent albums retained during history refreshes.</param>
     private void DashboardBuildMediaOverview(
         List<DailyHistoryEntry> recentlyPlayed,
         Dictionary<long, string> recentThumbs,
         HashSet<long> recentFavorites,
         List<DashboardAlbum> recentAlbums)
     {
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var playedContent = recentlyPlayed.Count == 0
-            ? DashboardNoDataText()
-            : DashboardCreateRecentlyPlayedStrip(recentlyPlayed, recentThumbs, recentFavorites);
-        var playedCard = DashboardBuildMediaSectionCard(
-            LocalizationManager.Current.RecentlyPlayed,
-            () => _ = ShowAllRecentlyPlayedAsync(),
-            playedContent,
-            playedContent as ScrollViewer);
-        Grid.SetColumn(playedCard, 0);
-        grid.Children.Add(playedCard);
-
+        var albumDensityUpdates = new List<Action>();
+        var historyDensityUpdates = new List<Action>();
+        void RegisterCards(Control strip, List<Action> updates)
+        {
+            if (strip is ScrollViewer { Content: StackPanel cards })
+                foreach (var card in cards.Children)
+                    updates.Add(DashboardCreateMediaCardDensityUpdate(card));
+        }
+        _dashboardMediaDensityUpdate = () =>
+        {
+            foreach (var update in albumDensityUpdates) update();
+            foreach (var update in historyDensityUpdates) update();
+        };
         var albumsContent = recentAlbums.Count == 0
             ? DashboardNoDataText()
             : DashboardCreateRecentAlbumsStrip(recentAlbums);
+        RegisterCards(albumsContent, albumDensityUpdates);
         var albumsCard = DashboardBuildMediaSectionCard(
             LocalizationManager.Current.RecentAlbums,
             () => _ = ShowAllRecentAlbumsAsync(),
             albumsContent,
-            albumsContent as ScrollViewer);
-        Grid.SetColumn(albumsCard, 2);
+            albumsContent as ScrollViewer, densityUpdates: albumDensityUpdates);
+
+        var grid = new Grid();
+        var historyHost = new ContentControl
+        {
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch
+        };
+        grid.Children.Add(historyHost);
         grid.Children.Add(albumsCard);
         DashboardPanel.Children.Add(grid);
+
+        var historyRefreshPending = false;
+        string? historyFingerprint = null;
+        ScrollViewer? historyCarousel = null;
+        historyHost.LostFocus += (_, _) =>
+        {
+            if (!historyRefreshPending) return;
+            historyRefreshPending = false;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = RefreshOpenDashboardHistoryAsync());
+        };
+
+        void UpdateHistory(List<DailyHistoryEntry> entries,
+            Dictionary<long, string> thumbs, HashSet<long> favorites)
+        {
+            var fingerprint = ViewPreviewStore.Fingerprint(new { entries, thumbs, favorites });
+            if (historyFingerprint == fingerprint) return;
+            if (TopLevel.GetTopLevel(historyHost)?.FocusManager?.GetFocusedElement() is Control focused &&
+                (ReferenceEquals(focused, historyHost) || historyHost.IsVisualAncestorOf(focused)))
+            {
+                // Leave the active replay control alive until keyboard focus moves away.
+                historyRefreshPending = true;
+                return;
+            }
+            historyFingerprint = fingerprint;
+            var offset = DashboardScrollViewer.Offset;
+            var carouselOffset = historyCarousel?.Offset ?? default;
+            var hasHistory = entries.Count > 0;
+            grid.ColumnDefinitions.Clear();
+            grid.RowDefinitions.Clear();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            if (hasHistory)
+            {
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            }
+            else
+            {
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            }
+            Grid.SetColumn(albumsCard, hasHistory ? 2 : 0);
+            Grid.SetRow(albumsCard, hasHistory ? 0 : 1);
+            Control content = hasHistory
+                ? DashboardCreateRecentlyPlayedStrip(entries, thumbs, favorites)
+                : new TextBlock
+                {
+                    Text = LocalizationManager.Current.DashboardRecentlyPlayedEmpty,
+                    FontSize = ResolveFontSize("FontSizeMeta"),
+                    Foreground = FindResource<IBrush>("AppSecondaryTextBrush"),
+                    TextWrapping = TextWrapping.Wrap
+                };
+            historyDensityUpdates.Clear();
+            RegisterCards(content, historyDensityUpdates);
+            _dashboardMediaDensityUpdate?.Invoke();
+            historyCarousel = content as ScrollViewer;
+            historyHost.Content = DashboardBuildMediaSectionCard(
+                LocalizationManager.Current.RecentlyPlayed,
+                hasHistory ? () => _ = ShowAllRecentlyPlayedAsync() : null,
+                content, content as ScrollViewer, densityUpdates: historyDensityUpdates);
+            var version = _dashboardBuildVersion;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (version == _dashboardBuildVersion && historyFingerprint == fingerprint &&
+                    _currentTopLevelTag == "Dashboard" && DashboardScrollViewer.IsVisible &&
+                    ReferenceEquals(_dashboardUpdateHistory, (Action<List<DailyHistoryEntry>, Dictionary<long, string>, HashSet<long>>)UpdateHistory))
+                {
+                    DashboardScrollViewer.Offset = offset;
+                    if (historyCarousel is not null) historyCarousel.Offset = carouselOffset;
+                }
+            }, Avalonia.Threading.DispatcherPriority.Loaded);
+            // Retain current inputs for a later resize or language change.
+            var inputs = new
+            {
+                history = (Entries: entries, Thumbs: thumbs, FavoriteTrackIds: favorites),
+                Albums = DashboardAlbumDisplayInputs(recentAlbums)
+            };
+            _dashboardSectionInputs[DashboardMediaSection] = inputs;
+            _dashboardSectionFingerprints[DashboardMediaSection] = DashboardSectionFingerprint(inputs);
+            _dashboardSectionBuilders[DashboardMediaSection] = () =>
+                DashboardBuildMediaOverview(entries, thumbs, favorites, recentAlbums);
+        }
+        UpdateHistory(recentlyPlayed, recentThumbs, recentFavorites);
+        _dashboardUpdateHistory = UpdateHistory;
     }
 
+    /// <summary>Retains the in-place density update for the visible Dashboard media strips.</summary>
+    private Action? _dashboardMediaDensityUpdate;
+
+    /// <summary>
+    /// Adapts an existing media card without replacing its interactive controls,
+    /// keeping album metadata and source actions beside the cover in short viewports.
+    /// </summary>
+    /// <param name="control">Realized album or playback-history card.</param>
+    /// <returns>An action that restores the wide layout or applies the compact layout.</returns>
+    private Action DashboardCreateMediaCardDensityUpdate(Control control)
+    {
+        if (control is not Border { Child: StackPanel stack } card ||
+            stack.Children.FirstOrDefault() is not Border artwork)
+            return () => { };
+        // Album metadata shares one line in the short layout so its source and
+        // favorite controls fit beside the cover above the transport.
+        var albumTitle = stack.Children.ElementAtOrDefault(1) as Button;
+        var albumArtist = stack.Children.ElementAtOrDefault(2) as Button;
+        var albumYear = stack.Children.ElementAtOrDefault(3) as TextBlock;
+        var albumMargins = stack.Children.Select(child => (Child: child, child.Margin)).ToArray();
+        var albumDetails = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto")
+        };
+        var originalMinimumHeight = card.MinHeight;
+        var originalMargin = card.Margin;
+        var originalPadding = card.Padding;
+        var coverActions = artwork.GetVisualDescendants().OfType<Button>()
+            .Where(button => button.Width > 64)
+            .Select(button => (Button: button, button.Width, button.Height, button.MinHeight, button.ContentTemplate))
+            .ToArray();
+        var originalArtworkWidth = artwork.Width;
+        var originalArtworkHeight = artwork.Height;
+        var imageSizes = artwork.GetVisualDescendants().OfType<Image>()
+            .Select(image => (Image: image, image.Width, image.Height)).ToArray();
+        var compactLayout = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("64,*"),
+            ColumnSpacing = 8
+        };
+        var compact = false;
+        void ApplyDensity()
+        {
+            var nextCompact = DashboardScrollViewer.Bounds.Height is > 0 and < 510;
+            if (nextCompact == compact) return;
+            compact = nextCompact;
+            card.Child = null;
+            if (compact)
+            {
+                stack.Children.Remove(artwork);
+                if (albumTitle is not null && albumArtist is not null && albumYear is not null)
+                {
+                    albumTitle.Margin = default;
+                    stack.Children.Remove(albumArtist);
+                    stack.Children.Remove(albumYear);
+                    albumArtist.Margin = default;
+                    albumYear.Margin = new Thickness(4, 0, 0, 0);
+                    Grid.SetColumn(albumYear, 1);
+                    albumDetails.Children.Add(albumArtist);
+                    albumDetails.Children.Add(albumYear);
+                    stack.Children.Insert(1, albumDetails);
+                }
+                artwork.Width = artwork.Height = 64;
+                artwork.VerticalAlignment = VerticalAlignment.Top;
+                foreach (var image in imageSizes)
+                    image.Image.Width = image.Image.Height = 64;
+                Grid.SetColumn(stack, 1);
+                compactLayout.Children.Add(artwork);
+                compactLayout.Children.Add(stack);
+                card.MinHeight = 0;
+                card.Margin = new Thickness(2);
+                card.Padding = new Thickness(6);
+                foreach (var action in coverActions)
+                {
+                    action.Button.Width = 64;
+                    action.Button.Height = double.NaN;
+                    action.Button.MinHeight = 28;
+                    action.Button.ContentTemplate = new FuncDataTemplate<object>((value, _) => new TextBlock
+                    {
+                        Text = value?.ToString(),
+                        TextWrapping = TextWrapping.Wrap,
+                        TextAlignment = TextAlignment.Center,
+                        MaxWidth = 60
+                    });
+                }
+                card.Child = compactLayout;
+            }
+            else
+            {
+                compactLayout.Children.Clear();
+                if (albumDetails.Children.Count > 0)
+                {
+                    stack.Children.Remove(albumDetails);
+                    albumDetails.Children.Clear();
+                    stack.Children.Insert(1, albumArtist!);
+                    stack.Children.Insert(2, albumYear!);
+                    foreach (var original in albumMargins)
+                        original.Child.Margin = original.Margin;
+                }
+                artwork.Width = originalArtworkWidth;
+                artwork.Height = originalArtworkHeight;
+                artwork.VerticalAlignment = VerticalAlignment.Stretch;
+                foreach (var image in imageSizes)
+                {
+                    image.Image.Width = image.Width;
+                    image.Image.Height = image.Height;
+                }
+                stack.Children.Insert(0, artwork);
+                card.MinHeight = originalMinimumHeight;
+                card.Margin = originalMargin;
+                card.Padding = originalPadding;
+                foreach (var action in coverActions)
+                {
+                    action.Button.Width = action.Width;
+                    action.Button.Height = action.Height;
+                    action.Button.MinHeight = action.MinHeight;
+                    action.Button.ContentTemplate = action.ContentTemplate;
+                }
+                card.Child = stack;
+            }
+        }
+        ApplyDensity();
+        return ApplyDensity;
+    }
+
+    /// <summary>Builds a titled media surface whose actions move below headings when space is limited.</summary>
+    /// <param name="title">Localized section heading.</param>
+    /// <param name="showAllAction">Optional action opening the complete section.</param>
+    /// <param name="content">Section content retained below its heading.</param>
+    /// <param name="carousel">Optional horizontally scrolling media strip.</param>
+    /// <param name="headerContent">Optional replacement for the Show all action.</param>
+    /// <param name="densityUpdates">Optional owner of responsive header callbacks.</param>
+    /// <returns>The media surface with its retained controls.</returns>
     private Border DashboardBuildMediaSectionCard(
         string title,
         Action? showAllAction,
         Control content,
         ScrollViewer? carousel = null,
-        Control? headerContent = null)
+        Control? headerContent = null,
+        List<Action>? densityUpdates = null)
     {
+        Action? refreshCarouselButtons = null;
         var layout = new Grid();
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -115,14 +408,18 @@ public partial class MainWindow : Window
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.Children.Add(new TextBlock
+        header.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        header.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var heading = new TextBlock
         {
             Text = title,
             FontSize = ResolveFontSize("FontSizeBodyStrong"),
             FontWeight = FontWeight.SemiBold,
             Foreground = FindResource<IBrush>("AppPrimaryTextBrush"),
-            VerticalAlignment = VerticalAlignment.Center
-        });
+            VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap
+        };
+        header.Children.Add(heading);
         if (carousel is not null)
         {
             var previous = DashboardCreateCarouselButton(forward: false);
@@ -133,6 +430,10 @@ public partial class MainWindow : Window
 
             void UpdateButtons()
             {
+                var compactHeader = densityUpdates is not null &&
+                    DashboardScrollViewer.Bounds.Height is > 0 and < 510;
+                previous.IsVisible = next.IsVisible = !compactHeader ||
+                    carousel.Extent.Width > carousel.Viewport.Width + 1;
                 previous.IsEnabled = !isAnimating && carousel.Offset.X > 1;
                 next.IsEnabled = !isAnimating &&
                                  carousel.Offset.X + carousel.Viewport.Width < carousel.Extent.Width - 1;
@@ -158,6 +459,7 @@ public partial class MainWindow : Window
                 isAnimating = false;
                 UpdateButtons();
             };
+            refreshCarouselButtons = UpdateButtons;
             carousel.ScrollChanged += (_, _) => UpdateButtons();
             carousel.SizeChanged += (_, _) => UpdateButtons();
             Grid.SetColumn(previous, 1);
@@ -192,7 +494,7 @@ public partial class MainWindow : Window
         layout.Children.Add(header);
         Grid.SetRow(content, 1);
         layout.Children.Add(content);
-        return new Border
+        var section = new Border
         {
             Padding = new Thickness(12, 12, 12, 10),
             Background = FindResource<IBrush>("AppSurfaceBrush"),
@@ -201,6 +503,41 @@ public partial class MainWindow : Window
             CornerRadius = new CornerRadius(14),
             Child = layout
         };
+        void UpdateHeaderLayout()
+        {
+            if (header.Bounds.Width <= 0) return;
+            var titleMeasure = new TextBlock
+            {
+                Text = title,
+                FontFamily = heading.FontFamily,
+                FontSize = heading.FontSize,
+                FontWeight = heading.FontWeight
+            };
+            titleMeasure.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var actionWidth = header.Children
+                .Where(child => !ReferenceEquals(child, heading) && child.IsVisible)
+                .Sum(child => child.DesiredSize.Width);
+            var separateHeading = titleMeasure.DesiredSize.Width + actionWidth + 12 > header.Bounds.Width;
+            Grid.SetColumnSpan(heading, separateHeading ? 4 : 1);
+            foreach (var action in header.Children.Where(child => !ReferenceEquals(child, heading)))
+                Grid.SetRow(action, separateHeading ? 1 : 0);
+        }
+        header.SizeChanged += (_, _) => UpdateHeaderLayout();
+        void UpdateHeaderDensity()
+        {
+            var compactHeader = DashboardScrollViewer.Bounds.Height is > 0 and < 510;
+            header.Margin = new Thickness(2, 0, 2, compactHeader ? 4 : 10);
+            section.Padding = compactHeader
+                ? new Thickness(8, 6, 8, 6) : new Thickness(12, 12, 12, 10);
+            refreshCarouselButtons?.Invoke();
+            UpdateHeaderLayout();
+        }
+        if (densityUpdates is not null)
+        {
+            densityUpdates.Add(UpdateHeaderDensity);
+            UpdateHeaderDensity();
+        }
+        return section;
     }
 
     /// <summary>
@@ -217,12 +554,13 @@ public partial class MainWindow : Window
         var control = template.Build(row) ?? new Border();
         control.DataContext = row;
         control.DoubleTapped += RecentAlbumCard_OnDoubleTapped;
+        QueueArtworkHydration(row);
         return control;
     }
 
     /// <summary>Maps a dashboard album to a <see cref="ContentRow"/> for the shared artwork card.</summary>
     /// <param name="album">The dashboard album.</param>
-    /// <returns>A hydrated content row (local <c>Album</c> or remote <c>OrynivoAlbum</c>).</returns>
+    /// <returns>A content row ready for background artwork hydration.</returns>
     private ContentRow BuildRecentAlbumRow(DashboardAlbum album)
     {
         var isRemote = album.Server is not null;
@@ -232,7 +570,7 @@ public partial class MainWindow : Window
             .Distinct(StringComparer.Ordinal)
             .Skip(1)
             .Any() == true;
-        var row = new ContentRow
+        return new ContentRow
         {
             Id = album.Id,
             AlbumId = album.Id,
@@ -248,8 +586,6 @@ public partial class MainWindow : Window
             OrynivoServer = album.Server,
             FilePath = ""
         };
-        EnsureArtworkHydrated(row);
-        return row;
     }
 
     /// <summary>Opens a recently added album card on double-click, staying in its own library.</summary>
@@ -330,8 +666,9 @@ public partial class MainWindow : Window
     /// <summary>
     /// Resolves aggregate counts from every reachable Orynivo Server. New servers provide
     /// track and album totals through a compact summary endpoint; older servers fall back to
-    /// their lightweight facet and album lists. Artist names are retained so local and remote
-    /// identities can be unified with the same comparison key as the Artists view.
+    /// their lightweight facet and album lists. Only profile favorite IDs are resolved.
+    /// Artist names are retained to unify local and remote identities using the same
+    /// comparison key as the Artists view.
     /// </summary>
     /// <returns>Combined remote counts and normalized artist identity keys.</returns>
     private async Task<(int AlbumCount, int TrackCount, int FavoriteCount, HashSet<string> ArtistKeys)>
@@ -346,33 +683,28 @@ public partial class MainWindow : Window
                     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
                     var summaryTask = _orynivoClient.GetLibrarySummaryAsync(server, timeout.Token);
                     var artistsTask = _orynivoClient.GetArtistsAsync(server, timeout.Token);
-                    var facetsTask = _orynivoClient.GetTrackFacetsAsync(server, timeout.Token);
-                    await Task.WhenAll(summaryTask, artistsTask, facetsTask);
+                    var favoriteIds = GetOrynivoFavoriteTrackIds(server).Distinct().ToArray();
+                    var favoritesTask = _orynivoClient.GetTracksByIdsAsync(server, favoriteIds, timeout.Token);
 
+                    await Task.WhenAll(summaryTask, artistsTask, favoritesTask);
                     var summary = await summaryTask;
-                    var artists = await artistsTask;
-                    var facets = await facetsTask;
                     var albumCount = summary?.AlbumCount;
-                    if (!albumCount.HasValue)
-                        albumCount = (await _orynivoClient.GetAlbumsAsync(server, timeout.Token)).Count;
-
-                    var favoriteIds = facets
-                        .Where(facet => IsOrynivoFavorite(server, "Track", facet.Id))
-                        .Select(facet => facet.Id)
-                        .Distinct()
-                        .ToList();
-                    var favoriteCount = 0;
-                    if (favoriteIds.Count > 0)
+                    var trackCount = summary?.TrackCount;
+                    if (summary is null)
                     {
-                        var tracks = await CreateOrynivoCatalogProvider(server)
-                            .GetTracksByIdsAsync(favoriteIds, timeout.Token);
-                        favoriteCount = tracks.Select(track => track.Id).Distinct().Count();
+                        var albumsTask = _orynivoClient.GetAlbumsAsync(server, timeout.Token);
+                        var facetsTask = _orynivoClient.GetTrackFacetsAsync(server, timeout.Token);
+                        await Task.WhenAll(albumsTask, facetsTask);
+                        albumCount = (await albumsTask).Count;
+                        trackCount = (await facetsTask).Count;
                     }
 
+                    var artists = await artistsTask;
+                    var favorites = await favoritesTask;
                     var result = (
                         AlbumCount: albumCount.GetValueOrDefault(),
-                        TrackCount: summary?.TrackCount ?? facets.Count,
-                        FavoriteCount: favoriteCount,
+                        TrackCount: trackCount.GetValueOrDefault(),
+                        FavoriteCount: favorites.Select(track => track.Id).Distinct().Count(),
                         ArtistKeys: artists
                             .Select(artist => ArtistNameNormalizer.CreateComparisonKey(artist.Name))
                             .ToHashSet(StringComparer.Ordinal));
@@ -426,6 +758,7 @@ public partial class MainWindow : Window
     /// <summary>Builds a compact recently played card for the dashboard strip or full-page history grid.</summary>
     /// <param name="entry">Playback-history entry to render.</param>
     /// <param name="thumbs">Local album thumbnail paths keyed by album identifier.</param>
+    /// <param name="favoriteTrackIds">Local favorite track identifiers.</param>
     /// <param name="expandedSpacing">Whether to use the roomier spacing needed by the full-page grid.</param>
     /// <returns>The card control.</returns>
     private Control BuildRecentlyPlayedCard(
@@ -439,7 +772,7 @@ public partial class MainWindow : Window
         var isRemote = TryGetOrynivoHistoryTarget(entry, out var favoriteServer, out var favoriteRemoteTrackId);
         var isPlex = entry.ExternalId?.StartsWith("plex:", StringComparison.OrdinalIgnoreCase) == true;
         var sourceBadge = isRemote ? "OS" : isPlex ? "P" : "L";
-        var isFavorite = isRemote
+        var initiallyFavorite = isRemote
             ? IsOrynivoFavorite(favoriteServer, "Track", favoriteRemoteTrackId)
             : entry.TrackId is long localTrackId && favoriteTrackIds.Contains(localTrackId);
         var card = new Border
@@ -467,6 +800,7 @@ public partial class MainWindow : Window
             ClipToBounds = true
         };
         var artContent = new Grid();
+        Button? playButton = null;
 
         // Initials placeholder as the base layer; a thumbnail (decoded off the UI
         // thread) is layered on top when available so 200 cards build without a hitch.
@@ -506,30 +840,55 @@ public partial class MainWindow : Window
                 OrynivoServerClient.GetTrackArtworkUrl(server, trackId, 320));
         }
 
-        // A play affordance that fades in on hover for playable history entries.
-        // The overlay needs an explicit size and a high ZIndex: without a fixed-size
-        // sibling (e.g. an avatar-only card with no cover) a stretch-only overlay was
-        // arranged to just the glyph size, so the play symbol did not appear on hover.
-        var playOverlay = new Border
+        // Keep one persistent, keyboard-accessible play action over the artwork.
+        // Its fixed hit target works with both cover art and the initials placeholder.
+        var playFocusFrame = new Border
         {
-            Width              = artSize,
-            Height             = artSize,
+            Width              = 44,
+            Height             = 44,
             ZIndex             = 10,
-            Background         = new SolidColorBrush(Color.FromArgb(0x66, 0, 0, 0)),
-            CornerRadius       = new CornerRadius(9),
-            IsHitTestVisible   = false,
-            IsVisible          = false,
-            Child = new TextBlock
-            {
-                Text = "▶",
-                FontSize = 26,
-                Foreground = Brushes.White,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            }
+            Margin             = new Thickness(0, 0, 8, 8),
+            Padding            = new Thickness(2),
+            BorderThickness    = new Thickness(1),
+            BorderBrush        = Brushes.Transparent,
+            Background         = FindResource<IBrush>("AppSurfaceBrush"),
+            CornerRadius       = new CornerRadius(24),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            IsVisible = playable
         };
         if (playable)
-            artContent.Children.Add(playOverlay);
+        {
+            playButton = new Button
+            {
+                Content = "▶",
+                Width = 38,
+                Height = 38,
+                MinWidth = 0,
+                MinHeight = 0,
+                Padding = new Thickness(0),
+                Theme = FindResource<ControlTheme>("TransportBtnTheme"),
+                Cursor = new Cursor(StandardCursorType.Hand)
+            };
+            AutomationProperties.SetName(playButton, FormatRecentlyPlayedPlayName(entry.Title));
+            playButton.Click += async (_, e) =>
+            {
+                e.Handled = true;
+                await PlayHistoryEntryInPlaceAsync(entry);
+            };
+            playButton.GotFocus += (_, _) =>
+            {
+                playFocusFrame.BorderBrush = FindResource<IBrush>("AppAccentBrush");
+                playFocusFrame.Background = FindResource<IBrush>("AppAccentSoftBrush");
+            };
+            playButton.LostFocus += (_, _) =>
+            {
+                playFocusFrame.BorderBrush = Brushes.Transparent;
+                playFocusFrame.Background = FindResource<IBrush>("AppSurfaceBrush");
+            };
+            playFocusFrame.Child = playButton;
+            artContent.Children.Add(playFocusFrame);
+        }
 
         artHost.Child = artContent;
         stack.Children.Add(artHost);
@@ -609,28 +968,34 @@ public partial class MainWindow : Window
         var footer = new Grid { Margin = new Thickness(0, 3, 0, 0) };
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var favoriteButton = new Button
+        var favoriteButton = new ToggleButton
         {
-            Content = isFavorite ? "❤" : "♡",
+            IsChecked = initiallyFavorite,
             Width = 28,
             Height = 24,
-            MinWidth = 0,
-            MinHeight = 0,
-            Padding = new Thickness(0),
             HorizontalAlignment = HorizontalAlignment.Left,
-            Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Foreground = FindResource<IBrush>("AppFavoriteBrush"),
-            FontFamily = new FontFamily("Segoe UI Symbol"),
-            FontSize = ResolveFontSize("FontSizeBodyStrong"),
+            Theme = FindResource<ControlTheme>("DashboardFavoriteButtonTheme"),
             Cursor = new Cursor(StandardCursorType.Hand),
-            IsEnabled = !isPlex
+            IsEnabled = !isPlex && (isRemote || entry.TrackId.HasValue)
         };
-        favoriteButton.Click += (_, e) =>
+        favoriteButton.Classes.Add("trackFavoriteAction");
+        void UpdateFavoriteName()
+        {
+            var action = favoriteButton.IsChecked == true
+                ? LocalizationManager.Current.BulkUnfavorite
+                : LocalizationManager.Current.BulkFavorite;
+            var title = titleBlock.Text;
+            AutomationProperties.SetName(favoriteButton,
+                string.IsNullOrWhiteSpace(title) ? action : $"{action}. {title}");
+        }
+
+        favoriteButton.GetObservable(ToolTip.TipProperty).Subscribe(_ => UpdateFavoriteName());
+        titleBlock.GetObservable(TextBlock.TextProperty).Subscribe(_ => UpdateFavoriteName());
+        favoriteButton.IsCheckedChanged += (_, e) =>
         {
             e.Handled = true;
-            isFavorite = !isFavorite;
-            favoriteButton.Content = isFavorite ? "❤" : "♡";
+            var isFavorite = favoriteButton.IsChecked == true;
+            UpdateFavoriteName();
             if (isRemote)
             {
                 var key = GetOrynivoFavoriteKey(favoriteServer.Id, "Track", favoriteRemoteTrackId);
@@ -684,22 +1049,12 @@ public partial class MainWindow : Window
             _ = HydrateRecentlyPlayedRemoteCardAsync(
                 entry,
                 titleBlock,
+                playButton,
                 artistButton,
                 artistBlock,
                 albumButton,
                 albumBlock,
                 initialsAvatar);
-
-        card.PointerEntered += (_, _) =>
-        {
-            if (playable)
-                playOverlay.IsVisible = true;
-        };
-        card.PointerExited += (_, _) =>
-        {
-            if (playable)
-                playOverlay.IsVisible = false;
-        };
 
         if (playable)
         {
@@ -718,6 +1073,7 @@ public partial class MainWindow : Window
     /// <summary>Refreshes a remote recently played card with authoritative server metadata.</summary>
     /// <param name="entry">Playback-history entry to resolve.</param>
     /// <param name="titleBlock">Title text block to update.</param>
+    /// <param name="playButton">Optional keyboard-accessible replay button.</param>
     /// <param name="artistButton">Artist link button to update.</param>
     /// <param name="artistBlock">Artist text block to update.</param>
     /// <param name="albumButton">Album link button to update.</param>
@@ -727,6 +1083,7 @@ public partial class MainWindow : Window
     private async Task HydrateRecentlyPlayedRemoteCardAsync(
         DailyHistoryEntry entry,
         TextBlock titleBlock,
+        Button? playButton,
         Button artistButton,
         TextBlock artistBlock,
         Button albumButton,
@@ -740,7 +1097,11 @@ public partial class MainWindow : Window
                 return;
 
             if (!string.IsNullOrWhiteSpace(row.Title))
+            {
                 titleBlock.Text = row.Title;
+                if (playButton is not null)
+                    AutomationProperties.SetName(playButton, FormatRecentlyPlayedPlayName(row.Title));
+            }
             var canOpenArtist = row.ArtistId.HasValue && !string.IsNullOrWhiteSpace(row.Artist);
             artistButton.Content = row.Artist;
             artistButton.IsVisible = canOpenArtist;
@@ -760,6 +1121,15 @@ public partial class MainWindow : Window
             // Stale or unreachable servers leave the persisted history text visible.
         }
     }
+
+    /// <summary>Formats the localized accessible name for a recently played replay action.</summary>
+    /// <param name="title">The track title to include in the action name.</param>
+    /// <returns>The localized action name with the track title.</returns>
+    private static string FormatRecentlyPlayedPlayName(string? title)
+        => string.Format(
+            CultureInfo.CurrentCulture,
+            LocalizationManager.Current.PlayHistoryTrack,
+            title ?? string.Empty);
 
     /// <summary>
     /// Determines whether a recently played entry can be replayed in place: only

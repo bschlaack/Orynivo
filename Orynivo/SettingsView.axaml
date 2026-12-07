@@ -193,12 +193,20 @@
     </UserControl.Resources>
 
     <UserControl.Styles>
+        <Style Selector="StackPanel#AudioDevicePanel > TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector="TextBlock.equalizerFilterLabel">
+            <Setter Property="FontSize" Value="{DynamicResource FontSizeMeta}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}"/>
+        </Style>
         <Style Selector="DataGrid#MetadataProblemsDataGrid DataGridColumnHeader">
             <Setter Property="Background" Value="{DynamicResource AppSurfaceBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}"/>
         </Style>
         <Style Selector="ListBox#NavListBox ListBoxItem TextBlock">
             <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <Style Selector="ListBox#NavListBox ListBoxItem Path">
             <Setter Property="Fill" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
@@ -223,9 +231,9 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="220"/>
+            <ColumnDefinition Width="1.5*" MaxWidth="220"/>
             <ColumnDefinition Width="1"/>
-            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="2.5*"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
@@ -237,6 +245,7 @@
                  Grid.Row="0"
                  Background="{DynamicResource AppSidebarBrush}"
                  BorderThickness="0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                  Padding="0,8,0,0"
                  SelectionChanged="NavListBox_OnSelectionChanged">
             <ListBoxItem IsHitTestVisible="False"
@@ -250,17 +259,17 @@
             <ListBoxItem Tag="AudioDevice"
                          FontSize="{DynamicResource FontSizeBody}"
                          Theme="{StaticResource SettingsNavItemTheme}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Path Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center"
+                <Grid ColumnDefinitions="26,*">
+                    <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center"
                           Data="M3,9 L7,9 L12,4 L12,20 L7,15 L3,15 Z"/>
-                    <TextBlock Text="{DynamicResource L_OutputDevice}" VerticalAlignment="Center"/>
-                </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{DynamicResource L_OutputDevice}" VerticalAlignment="Center"/>
+                </Grid>
             </ListBoxItem>
             <ListBoxItem Tag="Visualizer"
                          FontSize="{DynamicResource FontSizeBody}"
                          Theme="{StaticResource SettingsNavItemTheme}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                            <Path Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center"
+                <Grid ColumnDefinitions="26,*">
+                            <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center"
                                   Data="{StaticResource IconVisualizer}"
                                   Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
                                   StrokeThickness="1.6"
@@ -268,8 +277,8 @@
                                   StrokeJoin="Round"
                                   Fill="Transparent"/>
 
-                    <TextBlock Text="{DynamicResource L_Visualizer}" VerticalAlignment="Center"/>
-                </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{DynamicResource L_Visualizer}" VerticalAlignment="Center"/>
+                </Grid>
             </ListBoxItem>
 
             <ListBoxItem IsHitTestVisible="False"
@@ -283,38 +292,38 @@
             <ListBoxItem Tag="Library"
                          FontSize="{DynamicResource FontSizeBody}"
                          Theme="{StaticResource SettingsNavItemTheme}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Path Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center"
+                <Grid ColumnDefinitions="26,*">
+                    <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center"
                           Data="M2,6 L9,6 L11,8 L22,8 L22,19 L2,19 Z"/>
-                    <TextBlock Text="{DynamicResource L_Directories}" VerticalAlignment="Center"/>
-                </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{DynamicResource L_Directories}" VerticalAlignment="Center"/>
+                </Grid>
             </ListBoxItem>
             <ListBoxItem Tag="OrynivoServers"
                          FontSize="{DynamicResource FontSizeBody}"
                          Theme="{StaticResource SettingsNavItemTheme}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Path Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center"
+                <Grid ColumnDefinitions="26,*">
+                    <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center"
                           Data="M3,5 L21,5 L21,10 L3,10 Z M3,13 L21,13 L21,18 L3,18 Z"/>
-                    <TextBlock Text="{DynamicResource L_OrynivoServersSettings}" VerticalAlignment="Center"/>
-                </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{DynamicResource L_OrynivoServersSettings}" VerticalAlignment="Center"/>
+                </Grid>
             </ListBoxItem>
             <ListBoxItem Tag="UserProfiles"
                          FontSize="{DynamicResource FontSizeBody}"
                          Theme="{StaticResource SettingsNavItemTheme}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Path Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center"
+                <Grid ColumnDefinitions="26,*">
+                    <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center"
                           Data="M12,12 A4,4 0 1 0 12,4 A4,4 0 0 0 12,12 M4,21 C4,16 20,16 20,21"/>
-                    <TextBlock Text="{DynamicResource L_UserProfiles}" VerticalAlignment="Center"/>
-                </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{DynamicResource L_UserProfiles}" VerticalAlignment="Center"/>
+                </Grid>
             </ListBoxItem>
             <ListBoxItem Tag="Metadata"
                          FontSize="{DynamicResource FontSizeBody}"
                          Theme="{StaticResource SettingsNavItemTheme}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Path Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center"
+                <Grid ColumnDefinitions="26,*">
+                    <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center"
                           Data="M4,4 L20,4 L20,20 L4,20 Z M8,8 L16,8 M8,12 L16,12 M8,16 L13,16"/>
-                    <TextBlock Text="{DynamicResource L_MetadataProblems}" VerticalAlignment="Center"/>
-                </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{DynamicResource L_MetadataProblems}" VerticalAlignment="Center"/>
+                </Grid>
             </ListBoxItem>
 
             <ListBoxItem IsHitTestVisible="False"
@@ -328,11 +337,11 @@
             <ListBoxItem Tag="Streaming"
                          FontSize="{DynamicResource FontSizeBody}"
                          Theme="{StaticResource SettingsNavItemTheme}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Path Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center"
+                <Grid ColumnDefinitions="26,*">
+                    <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center"
                           Data="M4,18 L7,18 L7,14 L4,14 Z M9.5,18 L12.5,18 L12.5,9 L9.5,9 Z M15,18 L18,18 L18,4 L15,4 Z"/>
-                    <TextBlock Text="{DynamicResource L_StreamingServices}" VerticalAlignment="Center"/>
-                </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{DynamicResource L_StreamingServices}" VerticalAlignment="Center"/>
+                </Grid>
             </ListBoxItem>
 
             <ListBoxItem IsHitTestVisible="False"
@@ -346,11 +355,11 @@
             <ListBoxItem Tag="Appearance"
                          FontSize="{DynamicResource FontSizeBody}"
                          Theme="{StaticResource SettingsNavItemTheme}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Path Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center"
+                <Grid ColumnDefinitions="26,*">
+                    <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center"
                           Data="M4,20 L4,16 L14,6 L18,10 L8,20 Z M15,5 L17,3 L21,7 L19,9 Z"/>
-                    <TextBlock Text="{DynamicResource L_AppearanceNavItem}" VerticalAlignment="Center"/>
-                </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{DynamicResource L_AppearanceNavItem}" VerticalAlignment="Center"/>
+                </Grid>
             </ListBoxItem>
 
             <ListBoxItem IsHitTestVisible="False"
@@ -364,11 +373,11 @@
             <ListBoxItem Tag="ArtistInfo"
                          FontSize="{DynamicResource FontSizeBody}"
                          Theme="{StaticResource SettingsNavItemTheme}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Path Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center"
+                <Grid ColumnDefinitions="26,*">
+                    <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center"
                           Data="M12,3 L15.5,7 L12,11 L8.5,7 Z M5,21 L7,14 L17,14 L19,21 Z"/>
-                    <TextBlock Text="{DynamicResource L_ArtistInfoNavItem}" VerticalAlignment="Center"/>
-                </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{DynamicResource L_ArtistInfoNavItem}" VerticalAlignment="Center"/>
+                </Grid>
             </ListBoxItem>
 
             <ListBoxItem IsHitTestVisible="False"
@@ -382,29 +391,29 @@
             <ListBoxItem Tag="Mcp"
                          FontSize="{DynamicResource FontSizeBody}"
                          Theme="{StaticResource SettingsNavItemTheme}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Path Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center"
+                <Grid ColumnDefinitions="26,*">
+                    <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center"
                           Data="M9,3 L11,3 L11,7 L9,7 Z M13,3 L15,3 L15,7 L13,7 Z M7,7 L17,7 L17,13 L7,13 Z M11,13 L13,13 L13,21 L11,21 Z"/>
-                    <TextBlock Text="{DynamicResource L_McpServer}" VerticalAlignment="Center"/>
-                </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{DynamicResource L_McpServer}" VerticalAlignment="Center"/>
+                </Grid>
             </ListBoxItem>
             <ListBoxItem Tag="MobileRemote"
                          FontSize="{DynamicResource FontSizeBody}"
                          Theme="{StaticResource SettingsNavItemTheme}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Path Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center"
+                <Grid ColumnDefinitions="26,*">
+                    <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center"
                           Data="M4,5 L20,5 L20,16 L4,16 Z M9,19 L15,19 M12,16 L12,19 M7,8 L17,8"/>
-                    <TextBlock Text="{DynamicResource L_MobileRemote}" VerticalAlignment="Center"/>
-                </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{DynamicResource L_MobileRemote}" VerticalAlignment="Center"/>
+                </Grid>
             </ListBoxItem>
             <ListBoxItem Tag="AiChat"
                          FontSize="{DynamicResource FontSizeBody}"
                          Theme="{StaticResource SettingsNavItemTheme}">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Path Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center"
+                <Grid ColumnDefinitions="26,*">
+                    <Path Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center"
                           Data="M4,5 L20,5 L20,15 L11,15 L7,19 L7,15 L4,15 Z"/>
-                    <TextBlock Text="{DynamicResource L_AiChat}" VerticalAlignment="Center"/>
-                </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{DynamicResource L_AiChat}" VerticalAlignment="Center"/>
+                </Grid>
             </ListBoxItem>
         </ListBox>
 
@@ -572,7 +581,6 @@
                                Margin="0,0,0,6"/>
                     <ComboBox x:Name="ReplayGainModeComboBox"
                               Height="30"
-                              MinWidth="360"
                               HorizontalAlignment="Stretch"
                               Margin="0,0,0,8"/>
                     <TextBlock Text="{DynamicResource L_ReplayGainHint}"
@@ -580,17 +588,20 @@
                                Foreground="{DynamicResource AppMutedTextBrush}"
                                TextWrapping="Wrap"/>
                     <CheckBox x:Name="CalculateReplayGainDuringScanCheckBox"
-                              Content="{DynamicResource L_CalculateReplayGainDuringScan}"
-                              Margin="0,10,0,0"/>
+                              AutomationProperties.Name="{DynamicResource L_CalculateReplayGainDuringScan}"
+                              Margin="0,10,0,0">
+                        <TextBlock Text="{DynamicResource L_CalculateReplayGainDuringScan}" TextWrapping="Wrap"/>
+                    </CheckBox>
                     <Button x:Name="CalculateReplayGainButton"
-                            MinWidth="230"
-                            Height="30"
-                            Padding="12,0"
+                            MinHeight="30"
+                            Padding="12,5"
                             HorizontalAlignment="Left"
                             Margin="0,10,0,0"
                             Theme="{StaticResource SettingsButtonTheme}"
-                            Content="{DynamicResource L_CalculateReplayGain}"
-                            Click="CalculateReplayGainButton_OnClick"/>
+                            AutomationProperties.Name="{DynamicResource L_CalculateReplayGain}"
+                            Click="CalculateReplayGainButton_OnClick">
+                        <TextBlock Text="{DynamicResource L_CalculateReplayGain}" TextWrapping="Wrap" TextAlignment="Center"/>
+                    </Button>
                     <TextBlock x:Name="ReplayGainCalculationStatusTextBlock"
                                Margin="0,8,0,0"
                                FontSize="{DynamicResource FontSizeMeta}"
@@ -602,13 +613,14 @@
                                TextWrapping="Wrap"
                                Margin="0,14,0,6"/>
                     <Button x:Name="AnalyzeAudioFeaturesButton"
-                            MinWidth="230"
-                            Height="30"
-                            Padding="12,0"
+                            MinHeight="30"
+                            Padding="12,5"
                             HorizontalAlignment="Left"
                             Theme="{StaticResource SettingsButtonTheme}"
-                            Content="{DynamicResource L_AnalyzeAudioFeatures}"
-                            Click="AnalyzeAudioFeaturesButton_OnClick"/>
+                            AutomationProperties.Name="{DynamicResource L_AnalyzeAudioFeatures}"
+                            Click="AnalyzeAudioFeaturesButton_OnClick">
+                        <TextBlock Text="{DynamicResource L_AnalyzeAudioFeatures}" TextWrapping="Wrap" TextAlignment="Center"/>
+                    </Button>
                     <TextBlock x:Name="AudioFeatureAnalysisStatusTextBlock"
                                Margin="0,8,0,0"
                                FontSize="{DynamicResource FontSizeMeta}"
@@ -651,35 +663,36 @@
                                FontSize="{DynamicResource FontSizeCaption}"
                                FontWeight="SemiBold"
                                Margin="0,0,0,8"/>
-                    <Grid Margin="0,0,0,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,0,10" Spacing="8">
                         <ComboBox x:Name="EqualizerProfileComboBox"
-                                  Height="30"
+                                  AutomationProperties.Name="{DynamicResource L_Equalizer}"
                                   HorizontalAlignment="Stretch"
                                   SelectionChanged="EqualizerProfileComboBox_OnSelectionChanged"/>
-                        <Button Grid.Column="1"
-                                Height="30"
-                                MinWidth="150"
-                                Margin="8,0,0,0"
-                                Padding="12,0"
-                                Theme="{StaticResource SettingsButtonTheme}"
-                                Content="{DynamicResource L_EqualizerCreate}"
-                                Click="CreateEqualizerProfileButton_OnClick"/>
-                        <Button x:Name="DeleteEqualizerProfileButton"
-                                Grid.Column="2"
-                                Height="30"
-                                MinWidth="130"
-                                Margin="8,0,0,0"
-                                Padding="12,0"
-                                IsVisible="False"
-                                Theme="{StaticResource SettingsButtonTheme}"
-                                Content="{DynamicResource L_EqualizerDelete}"
-                                Click="DeleteEqualizerProfileButton_OnClick"/>
-                    </Grid>
+                        <WrapPanel>
+                            <Button Classes="setupAction"
+                                    MinHeight="30"
+                                    MaxWidth="220"
+                                    Margin="0,0,8,6"
+                                    Padding="12,5"
+                                    AutomationProperties.Name="{DynamicResource L_EqualizerCreate}"
+                                    Theme="{StaticResource SettingsButtonTheme}"
+                                    Click="CreateEqualizerProfileButton_OnClick">
+                                <TextBlock Text="{DynamicResource L_EqualizerCreate}" TextWrapping="Wrap"/>
+                            </Button>
+                            <Button x:Name="DeleteEqualizerProfileButton"
+                                    Classes="setupAction"
+                                    MinHeight="30"
+                                    MaxWidth="220"
+                                    Margin="0,0,8,6"
+                                    Padding="12,5"
+                                    AutomationProperties.Name="{DynamicResource L_EqualizerDelete}"
+                                    IsVisible="False"
+                                    Theme="{StaticResource SettingsButtonTheme}"
+                                    Click="DeleteEqualizerProfileButton_OnClick">
+                                <TextBlock Text="{DynamicResource L_EqualizerDelete}" TextWrapping="Wrap"/>
+                            </Button>
+                        </WrapPanel>
+                    </StackPanel>
                     <StackPanel x:Name="EqualizerEditorPanel"
                                 IsVisible="False">
                         <CheckBox x:Name="EqualizerEnabledCheckBox"
@@ -713,6 +726,7 @@
                                        FontSize="{DynamicResource FontSizeMeta}"
                                        Margin="0,0,10,0"/>
                             <NumericUpDown x:Name="EqualizerPreampNumericUpDown"
+                                           AutomationProperties.Name="{DynamicResource L_EqualizerPreamp}"
                                            Grid.Column="1"
                                            Height="30"
                                            Minimum="-100"
@@ -721,36 +735,6 @@
                                            FormatString="0.0"
                                            ClipValueToMinMax="True"
                                            ValueChanged="EqualizerPreampNumericUpDown_OnValueChanged"/>
-                        </Grid>
-                        <Grid Margin="0,0,0,4">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="28"/>
-                                <ColumnDefinition Width="220"/>
-                                <ColumnDefinition Width="150"/>
-                                <ColumnDefinition Width="150"/>
-                                <ColumnDefinition Width="150"/>
-                                <ColumnDefinition Width="40"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="#"
-                                       FontSize="{DynamicResource FontSizeMeta}"
-                                       Foreground="{DynamicResource AppMutedTextBrush}"/>
-                            <TextBlock Grid.Column="1"
-                                       Text="{DynamicResource L_EqualizerFilterType}"
-                                       FontSize="{DynamicResource FontSizeMeta}"
-                                       Foreground="{DynamicResource AppMutedTextBrush}"/>
-                            <TextBlock Grid.Column="2"
-                                       Text="{DynamicResource L_EqualizerFrequency}"
-                                       FontSize="{DynamicResource FontSizeMeta}"
-                                       Foreground="{DynamicResource AppMutedTextBrush}"/>
-                            <TextBlock Grid.Column="3"
-                                       Text="{DynamicResource L_EqualizerGain}"
-                                       FontSize="{DynamicResource FontSizeMeta}"
-                                       Foreground="{DynamicResource AppMutedTextBrush}"/>
-                            <TextBlock Grid.Column="4"
-                                       Text="{DynamicResource L_EqualizerQ}"
-                                       FontSize="{DynamicResource FontSizeMeta}"
-                                       Foreground="{DynamicResource AppMutedTextBrush}"/>
                         </Grid>
                         <Border MaxHeight="260"
                                 BorderBrush="{DynamicResource AppInputBorderBrush}"
@@ -1677,6 +1661,7 @@
                                FontWeight="SemiBold"
                                Margin="0,0,0,6"/>
                     <NumericUpDown x:Name="McpServerPortNumericUpDown"
+                                   AutomationProperties.Name="{DynamicResource L_McpServerPort}"
                                    Height="30"
                                    Minimum="1024"
                                    Maximum="65535"
@@ -1700,6 +1685,7 @@
                                Margin="0,0,0,6"/>
                     <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
                         <TextBox x:Name="McpAccessTokenTextBox"
+                                 AutomationProperties.Name="{DynamicResource L_McpAccessToken}"
                                  PasswordChar="●"
                                  PlaceholderText="{DynamicResource L_McpAccessTokenWatermark}"/>
                         <Button Grid.Column="1"
