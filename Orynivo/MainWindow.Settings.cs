@@ -280,6 +280,8 @@ public partial class MainWindow : Window
         return _settings.LibraryPaths;
     }
 
+    private Control? _settingsFocusReturn;
+
     /// <summary>Opens embedded Settings with shared artist write ownership after abandoning pending navigation work.</summary>
     /// <param name="sender">Settings action source.</param>
     /// <param name="e">Button activation event.</param>
@@ -293,6 +295,8 @@ public partial class MainWindow : Window
         CancelTopLevelViewLoad();
         CancelRemoteViewLoad();
         CancelLibrarySearch();
+        _settingsFocusReturn = sender as Control ?? FocusManager?.GetFocusedElement() as Control;
+        var hadLibrarySources = HasConfiguredLibrarySources;
         var view = new SettingsView(_settings, paths =>
         {
             var configuredPaths = SetConfiguredLibraryPaths(paths);
@@ -349,12 +353,24 @@ public partial class MainWindow : Window
             }
             finally
             {
-                CloseEmbeddedSettings();
+                CloseEmbeddedSettings(restoreFocus: true);
                 SettingsViewHost.IsEnabled = true;
             }
+
+            if (hadLibrarySources != HasConfiguredLibrarySources && _currentTopLevelTag == "Tracks" &&
+                CanReloadCurrentViewAfterLibraryChange())
+                await ShowTopLevelViewAsync("Tracks");
         };
         SettingsViewHost.Content = view;
         SettingsViewHost.IsVisible = true;
+        MainContentView.IsVisible = false;
+        SizeChanged += OnEmbeddedSettingsWindowSizeChanged;
+        UpdateEmbeddedSettingsLayout();
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (ReferenceEquals(SettingsViewHost.Content, view) && SettingsViewHost.IsEnabled)
+                view.FocusCurrentSection();
+        }, DispatcherPriority.Loaded);
     }
 
     /// <summary>Applies the persisted headphone-crossfeed settings to a PCM player.</summary>
@@ -469,30 +485,64 @@ public partial class MainWindow : Window
         }
     }
 
-    private void CloseEmbeddedSettings()
+    /// <summary>Updates the embedded Settings layout when the client area changes.</summary>
+    /// <param name="sender">The main window.</param>
+    /// <param name="e">The change in available client size.</param>
+    private void OnEmbeddedSettingsWindowSizeChanged(object? sender, SizeChangedEventArgs e) =>
+        UpdateEmbeddedSettingsLayout();
+
+    /// <summary>Gives Settings the full client area when the shell would crowd its controls.</summary>
+    private void UpdateEmbeddedSettingsLayout()
     {
-        if (SettingsViewHost.Content is SettingsView settingsView)
-            settingsView.Deactivate();
-        SettingsViewHost.Content = null;
-        SettingsViewHost.IsVisible = false;
+        var fullClient = SettingsViewHost.IsVisible &&
+            (ClientSize.Width < 700 || ClientSize.Height <= 360);
+        Grid.SetColumn(SettingsViewHost, fullClient ? 0 : 1);
+        Grid.SetColumnSpan(SettingsViewHost, fullClient ? 2 : 1);
+        Grid.SetRowSpan(SettingsViewHost, fullClient ? 2 : 1);
+        MainSidebar.IsVisible = !fullClient;
+        TransportBar.IsVisible = !fullClient;
     }
 
-    /// <summary>Opens library setup through the shared embedded settings path.</summary>
+    /// <summary>Closes embedded Settings and reveals the previously active view.</summary>
+    /// <param name="restoreFocus">Whether to return focus to the control that opened Settings.</param>
+    private void CloseEmbeddedSettings(bool restoreFocus = false)
+    {
+        if (SettingsViewHost.Content is not SettingsView settingsView)
+            return;
+
+        var returnTarget = _settingsFocusReturn;
+        _settingsFocusReturn = null;
+        settingsView.Deactivate();
+        SettingsViewHost.Content = null;
+        SettingsViewHost.IsVisible = false;
+        MainContentView.IsVisible = true;
+        SizeChanged -= OnEmbeddedSettingsWindowSizeChanged;
+        UpdateEmbeddedSettingsLayout();
+
+        if (restoreFocus && returnTarget?.Focus(NavigationMethod.Tab) != true)
+            SidebarSettingsButton.Focus(NavigationMethod.Tab);
+    }
+
+    /// <summary>Opens the shared Library settings and launches its music folder picker.</summary>
     /// <param name="sender">The empty-library setup button.</param>
     /// <param name="e">The button activation event.</param>
-    private void LibrarySetupButton_OnClick(object? sender, RoutedEventArgs e) =>
-        OpenSettingsAt("Library");
+    private async void LibrarySetupButton_OnClick(object? sender, RoutedEventArgs e)
+    {
+        OpenSettingsAt("Library", sender as Control);
+        if (SettingsViewHost.Content is SettingsView settingsView)
+            await settingsView.PickAndAddLibraryDirectoryAsync(StorageProvider);
+    }
 
     /// <summary>Opens server setup through the shared embedded settings path.</summary>
     /// <param name="sender">The empty-library server setup button.</param>
     /// <param name="e">The button activation event.</param>
     private void LibraryServerSetupButton_OnClick(object? sender, RoutedEventArgs e) =>
-        OpenSettingsAt("OrynivoServers");
+        OpenSettingsAt("OrynivoServers", sender as Control);
 
-    private void OpenSettingsAt(string sectionTag, bool scrollToEqualizer = false)
+    private void OpenSettingsAt(string sectionTag, Control? source = null, bool scrollToEqualizer = false)
     {
         if (!SettingsViewHost.IsVisible)
-            SettingsButton_OnClick(null!, null!);
+            SettingsButton_OnClick(source, null!);
         if (SettingsViewHost.Content is SettingsView sv)
         {
             sv.NavigateToSection(sectionTag);
@@ -548,7 +598,7 @@ public partial class MainWindow : Window
     private void EqPickerSettingsButton_OnClick(object? sender, RoutedEventArgs e)
     {
         EqPickerPopup.IsOpen = false;
-        OpenSettingsAt("AudioDevice", scrollToEqualizer: true);
+        OpenSettingsAt("AudioDevice", EqPickerButton, scrollToEqualizer: true);
     }
 
     private void OutputPickerButton_OnClick(object? sender, RoutedEventArgs e)
@@ -658,8 +708,9 @@ public partial class MainWindow : Window
     /// <param name="e">The button activation event.</param>
     private void OutputPickerSettingsButton_OnClick(object? sender, RoutedEventArgs e)
     {
+        var source = OutputPickerPopup.IsOpen ? OutputPickerButton : sender as Control;
         OutputPickerPopup.IsOpen = false;
-        OpenSettingsAt("AudioDevice");
+        OpenSettingsAt("AudioDevice", source);
     }
 
     /// <summary>Releases or reacquires the exclusive output device while preserving playback context.</summary>

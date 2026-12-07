@@ -1016,33 +1016,62 @@ public partial class MainWindow : Window
 
     private async Task DashboardPlayRandomAsync()
     {
-        StopInfiniteMix();
-        var path = await Task.Run(() =>
+        if (_playbackShuttingDown)
+            return;
+
+        var requestVersion = ++_dashboardRandomPlaybackRequestVersion;
+        var playbackIntent = _playbackStarts.Current;
+        var profileId = ActiveUserProfile.Id;
+        bool IsCurrent() => !_playbackShuttingDown &&
+            requestVersion == _dashboardRandomPlaybackRequestVersion &&
+            _playbackStarts.IsCurrent(playbackIntent) &&
+            string.Equals(profileId, ActiveUserProfile.Id, StringComparison.Ordinal);
+        string? path;
+        try
         {
-            using var db = AudioDatabase.OpenDefault();
-            var candidates = db.GetTracksLite()
-                .Where(track => File.Exists(track.SourcePath))
-                .ToList();
-            return candidates.Count == 0
-                ? null
-                : candidates[Random.Shared.Next(candidates.Count)].Path;
-        });
+            path = await Task.Run(() =>
+            {
+                using var db = AudioDatabase.OpenDefault();
+                var candidates = db.GetTracksLite()
+                    .Where(track => File.Exists(track.SourcePath))
+                    .ToList();
+                return candidates.Count == 0
+                    ? null
+                    : candidates[Random.Shared.Next(candidates.Count)].Path;
+            });
+        }
+        catch (Exception) when (!IsCurrent())
+        {
+            return;
+        }
+        catch (Exception)
+        {
+            StatusTextBlock.Text = LocalizationManager.Current.PlaybackStopped;
+            return;
+        }
+
+        if (!IsCurrent())
+            return;
         if (string.IsNullOrWhiteSpace(path))
         {
             StatusTextBlock.Text = LocalizationManager.Current.NoData;
             return;
         }
 
-        _queueEdits.Invalidate();
-        _queue.Clear();
-        _queue.Add(CreatePlaylistItem(path));
-        _queueIndex = 0;
-        ResetQueuePlaybackState();
-        PersistPlaybackQueue();
-        RefreshQueueNavigationButtons();
-        try { await StartPlaybackAsync(path); }
-        catch (OperationCanceledException) { StatusTextBlock.Text = LocalizationManager.Current.PlaybackStopped; }
-        catch (Exception ex) { StopPlayback(); StatusTextBlock.Text = ex.Message; }
+        StopInfiniteMix();
+        var playback = StartPlaybackAsync(path);
+        var startIntent = _playbackStarts.Current;
+        try { await playback; }
+        catch (Exception) when (_playbackShuttingDown || !_playbackStarts.IsCurrent(startIntent)) { }
+        catch (OperationCanceledException)
+        {
+            StatusTextBlock.Text = LocalizationManager.Current.PlaybackStopped;
+        }
+        catch (Exception)
+        {
+            StopPlayback();
+            StatusTextBlock.Text = LocalizationManager.Current.PlaybackStopped;
+        }
     }
 
     private static string FormatDashboardDuration(TimeSpan value) =>

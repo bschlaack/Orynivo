@@ -432,13 +432,17 @@ public partial class MainWindow : Window
         LyricsBackgroundImage.Source = localRow.Artwork ?? localRow.Thumbnail ?? LyricsBackgroundImage.Source;
     }
 
+    /// <summary>Updates the album label and its optional navigation action.</summary>
+    /// <param name="albumTitle">The displayed album title, if available.</param>
+    /// <param name="albumId">The persistent album identifier, if known.</param>
+    /// <param name="canNavigate">Whether the album can be opened from the player.</param>
     private void SetNowPlayingAlbum(string? albumTitle, long? albumId, bool canNavigate)
     {
         _currentAlbumId = albumId;
         _currentAlbumTitle = string.IsNullOrWhiteSpace(albumTitle) ? null : albumTitle;
         NowPlayingAlbumBlock.Text = _currentAlbumTitle ?? string.Empty;
-        NowPlayingAlbumButton.IsVisible = !string.IsNullOrWhiteSpace(_currentAlbumTitle);
         NowPlayingAlbumButton.IsEnabled = canNavigate && albumId is not null;
+        NowPlayingAlbumButton.IsVisible = NowPlayingAlbumButton.IsEnabled && _currentAlbumTitle is not null;
     }
 
     private void ClearNowPlayingAlbum() => SetNowPlayingAlbum(null, null, false);

@@ -36,7 +36,6 @@ public partial class RemoteDirectoryBrowserDialog : Window
         KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape) Close(false);
-            if (e.Key == Key.Enter) SelectCurrentPath();
         };
     }
 
@@ -114,9 +113,31 @@ public partial class RemoteDirectoryBrowserDialog : Window
     private async void RootButton_OnClick(object? sender, RoutedEventArgs e) =>
         await LoadDirectoryAsync(null);
 
-    private async void DirectoryListBox_OnDoubleTapped(object? sender, TappedEventArgs e)
+    /// <summary>Opens the selected remote directory after a double tap.</summary>
+    /// <param name="sender">The directory list that raised the event.</param>
+    /// <param name="e">The double-tap event arguments.</param>
+    private async void DirectoryListBox_OnDoubleTapped(object? sender, TappedEventArgs e) =>
+        await ActivateSelectedDirectoryAsync();
+
+    /// <summary>Opens the selected directory when Enter is pressed in the list.</summary>
+    /// <param name="sender">The directory list that raised the event.</param>
+    /// <param name="e">The keyboard event arguments.</param>
+    private async void DirectoryListBox_OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (DirectoryListBox.SelectedItem is not ListBoxItem item)
+        if (e.Key != Key.Enter)
+            return;
+
+        e.Handled = true;
+        await ActivateSelectedDirectoryAsync();
+        if (IsActive && FocusManager?.GetFocusedElement() is null)
+            DirectoryListBox.Focus(NavigationMethod.Directional);
+    }
+
+    /// <summary>Opens the selected directory or its parent through the shared activation path.</summary>
+    /// <returns>A task that completes after the directory listing has loaded.</returns>
+    private async Task ActivateSelectedDirectoryAsync()
+    {
+        if (!DirectoryListBox.IsEnabled || DirectoryListBox.SelectedItem is not ListBoxItem item)
             return;
 
         if (item.Tag is string tag && tag == ParentEntryTag)

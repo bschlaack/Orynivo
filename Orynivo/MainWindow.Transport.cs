@@ -43,6 +43,39 @@ namespace Orynivo;
 /// </summary>
 public partial class MainWindow : Window
 {
+    /// <summary>Adapts shell spacing to short windows while preserving all controls.</summary>
+    private void UpdateCompactShellLayout()
+    {
+        var compact = ClientSize.Height <= 640;
+        NavListBox.Classes.Set("compact-shell", compact);
+        if (TransportBar.Parent is Grid shellGrid)
+            shellGrid.ColumnDefinitions[0].Width =
+                new GridLength(compact && ClientSize.Width <= 900 ? 220 : 260);
+        SidebarHeader.Padding = compact
+            ? new Thickness(20, 8, 20, 6)
+            : new Thickness(20, 18, 20, 16);
+        SidebarLogo.Height = compact ? 40 : 58;
+        NavListBox.Padding = compact
+            ? new Thickness(0, 4, 10, 4)
+            : new Thickness(0, 10, 10, 10);
+        TransportBar.Padding = compact
+            ? new Thickness(18, 6, 18, 6)
+            : new Thickness(22, 12);
+        NowPlayingPanel.Margin = compact
+            ? new Thickness(0, 0, 10, 0)
+            : new Thickness(0, 0, 16, 0);
+        NowPlayingPanel.ColumnDefinitions[0].Width = new GridLength(compact ? 58 : 84);
+        NowPlayingArtworkBorder.Width = compact ? 48 : 72;
+        NowPlayingArtworkBorder.Height = compact ? 48 : 72;
+        TransportControlsHeaderGrid.Margin = compact
+            ? new Thickness(0, 0, 0, 2)
+            : new Thickness(0, 0, 0, 10);
+        PlayButton.Width = compact ? 44 : 50;
+        PlayButton.Height = compact ? 44 : 50;
+        PositionSlider.Height = compact ? 28 : 42;
+        VolumeSlider.Width = compact ? 82 : 100;
+    }
+
     private void TransportControlsHeaderGrid_OnLayoutChanged(object? sender, RoutedEventArgs e) =>
         Dispatcher.UIThread.Post(UpdateResponsivePlaybackControls);
 
@@ -87,6 +120,7 @@ public partial class MainWindow : Window
         if (_player?.CanSeek != true || PositionSlider.Bounds.Width <= 0)
             return;
 
+        PositionSlider.Focus();
         _isSeekingWithSlider = true;
         _positionSliderSeekStartedAt = DateTimeOffset.UtcNow;
         e.Pointer.Capture(PositionSlider);
@@ -117,6 +151,20 @@ public partial class MainWindow : Window
 
         _isSeekingWithSlider = false;
         RefreshTransport();
+    }
+
+    /// <summary>Commits keyboard and assistive waveform seeks through the shared transport path.</summary>
+    /// <param name="sender">The playback waveform.</param>
+    /// <param name="e">Seek request event.</param>
+    private async void PositionSlider_OnSeekRequested(object? sender, EventArgs e)
+    {
+        if (_player?.CanSeek != true)
+        {
+            RefreshTransport();
+            return;
+        }
+        _isSeekingWithSlider = true;
+        await CommitPositionSliderSeekAsync(null);
     }
 
     private void PositionSlider_OnValueChanged(object? sender, EventArgs e)

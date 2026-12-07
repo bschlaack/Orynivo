@@ -1,5 +1,7 @@
+using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Orynivo.Localization;
+using Orynivo.Streaming;
 
 namespace Orynivo;
 
@@ -22,17 +24,15 @@ public partial class MainWindow
     private void UpdateUnifiedLibraryLoadNotice()
     {
         var result = _unifiedLibraryLoadResult;
-        var text = result is null ? string.Empty : LibraryLoadNoticeText.Format(result.Status,
-            result.Sources.Count(source => source.Status is LibrarySourceLoadStatus.Failed or LibrarySourceLoadStatus.TimedOut),
-            LocalizationManager.Current);
-        if (SearchResultsScrollViewer.IsVisible)
-            text = GetLibrarySearchNoticeText();
+        var text = SearchResultsScrollViewer.IsVisible
+            ? FormatLibraryLoadNotice(_librarySearchLoadResult, isSearch: true)
+            : FormatLibraryLoadNotice(result);
         LibraryLoadNotice.IsVisible = text.Length > 0;
         LibraryLoadNoticeMessage.Text = text;
         LibraryEmptyNotice.IsVisible = result is { Status: LibraryLoadStatus.Complete, Rows.Count: 0 } &&
             _unifiedLibraryPublishedRequest is { } published && _unifiedLibraryLoads.IsCurrent(published) &&
             result.Sources.Count > 0 &&
-            ((_settings.LibraryPaths?.Count ?? 0) > 0 || (_settings.OrynivoServers?.Count ?? 0) > 0) &&
+            HasConfiguredLibrarySources &&
             _currentTopLevelTag is "Artists" or "Albums" or "Tracks" &&
             CanReloadCurrentViewAfterLibraryChange();
         var busy = _unifiedLibraryRetryVersion.HasValue || _librarySearchRetryVersion.HasValue || _playlistRetrying;
@@ -42,12 +42,41 @@ public partial class MainWindow
             : LocalizationManager.Current.LibraryLoadRetry;
     }
 
+    /// <summary>Names failed or timed-out library sources using display labels.</summary>
+    /// <typeparam name="T">The type of result row.</typeparam>
+    /// <param name="result">The active load result, if available.</param>
+    /// <param name="isSearch">Whether the result belongs to a search.</param>
+    /// <returns>The localized load notice, or an empty string.</returns>
+    private string FormatLibraryLoadNotice<T>(LibraryLoadResult<T>? result, bool isSearch = false)
+    {
+        if (result is null)
+            return string.Empty;
+
+        var strings = LocalizationManager.Current;
+        var servers = _settings.OrynivoServers ?? [];
+        var failedSources = result.Sources
+            .Where(source => source.Status is LibrarySourceLoadStatus.Failed or LibrarySourceLoadStatus.TimedOut)
+            .Select(source => string.Equals(source.SourceKey, LocalSourceKey, StringComparison.OrdinalIgnoreCase)
+                ? strings.LocalSource
+                : GetLibraryServerLabel(servers.FirstOrDefault(server =>
+                    string.Equals(GetServerSourceKey(server.Id), source.SourceKey, StringComparison.OrdinalIgnoreCase))));
+        return LibraryLoadNoticeText.Format(result.Status, failedSources, strings, isSearch);
+    }
+
+    /// <summary>Uses the configured server name with a localized fallback.</summary>
+    /// <param name="server">The server, if its configuration is available.</param>
+    /// <returns>A display label without connection details.</returns>
+    private static string GetLibraryServerLabel(OrynivoServerSettings? server) =>
+        string.IsNullOrWhiteSpace(server?.Name)
+            ? LocalizationManager.Current.OrynivoServerDialogTitle
+            : server.Name;
+
     /// <summary>Opens source Settings for a successfully loaded empty library view.</summary>
     /// <param name="sender">The empty-view Settings action.</param>
     /// <param name="e">The activation event.</param>
     private void LibraryEmptySettingsButton_OnClick(object? sender, RoutedEventArgs e) =>
         OpenSettingsAt((_settings.LibraryPaths?.Count ?? 0) == 0 &&
-            (_settings.OrynivoServers?.Count ?? 0) > 0 ? "OrynivoServers" : "Library");
+            (_settings.OrynivoServers?.Count ?? 0) > 0 ? "OrynivoServers" : "Library", sender as Control);
 
     /// <summary>Retries the owning catalog or search without clearing usable rows or showing a loading overlay.</summary>
     /// <param name="sender">Retry button.</param>

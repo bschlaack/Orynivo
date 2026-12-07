@@ -24,6 +24,7 @@ public partial class TrackInfoDialog : Window
         InitializeComponent();
         DataContext = this;
         Opened += (_, _) => WindowChrome.ApplyTheme(this);
+        WindowWorkArea.Track(this);
         KeyDown += (_, e) =>
         {
             if (e.Key == Avalonia.Input.Key.Escape)

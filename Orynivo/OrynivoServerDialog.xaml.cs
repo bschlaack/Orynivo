@@ -74,6 +74,7 @@ public partial class OrynivoServerDialog : Window
                 _ = LoadServerLibraryPathsAsync();
             }
         };
+        WindowWorkArea.Track(this);
         KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape) Close(false);

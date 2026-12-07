@@ -50,6 +50,7 @@ public partial class MainWindow : Window
     private void SearchTextBox_OnTextChanged(object sender, TextChangedEventArgs e)
     {
         if (!_navigationRestores.TryAdmitNavigation()) return;
+        UpdateSearchScopePresentation();
         CancelLibrarySearch();
         UpdateSaveSmartPlaylistButtonState();
         _searchTimer.Stop();
@@ -62,6 +63,7 @@ public partial class MainWindow : Window
     private LibraryLoadResult<ContentRow>? _librarySearchLoadResult;
     private string? _librarySearchQuery;
     private OrynivoServerSettings? _librarySearchOnlyServer;
+    private TrackFacetFilterSnapshot? _librarySearchFilters;
 
     /// <summary>Searches selected local and remote sources through the shared cancellable search owner.</summary>
     /// <param name="query">Original search text.</param>
@@ -85,6 +87,7 @@ public partial class MainWindow : Window
             _librarySearchLoadResult = null;
             _librarySearchQuery = null;
             _librarySearchOnlyServer = null;
+            _librarySearchFilters = null;
         }
         UpdateUnifiedLibraryLoadNotice();
     }
@@ -108,6 +111,9 @@ public partial class MainWindow : Window
         }
 
         var previousResult = isRetry ? _librarySearchLoadResult : null;
+        var filters = (isRetry ? _librarySearchFilters : null)
+            ?? new TrackFacetFilterSnapshot(_trackFavoritesOnly, _selectedTrackGenres,
+                _selectedTrackFormats, _selectedTrackBitrates, _selectedTrackSources);
         if (!SearchResultsScrollViewer.IsVisible)
             PushCurrentNavigationState();
         ResetDrilldownState(clearNavigationHistory: false);
@@ -119,8 +125,7 @@ public partial class MainWindow : Window
         _librarySearchOnlyServer = onlyServer;
         _librarySearchLoadResult = previousResult;
         _librarySearchRetryVersion = isRetry ? version : null;
-        var filters = new TrackFacetFilterSnapshot(_trackFavoritesOnly, _selectedTrackGenres,
-            _selectedTrackFormats, _selectedTrackBitrates, _selectedTrackSources);
+        _librarySearchFilters = filters;
         var favorites = new HashSet<string>(ActiveUserProfile.OrynivoServerFavorites, StringComparer.Ordinal);
         var configuredServers = onlyServer is null ? (_settings.OrynivoServers ?? []).ToArray() : new[] { onlyServer };
         var servers = configuredServers
@@ -146,8 +151,16 @@ public partial class MainWindow : Window
         FolderTreeView.IsVisible = false;
         AlbumArtworkListBox.IsVisible = false;
         ArtistArtworkListBox.IsVisible = false;
+        if (!isRetry)
+        {
+            SearchTracksSection.IsVisible = false;
+            SearchAlbumsSection.IsVisible = false;
+            SearchArtistsSection.IsVisible = false;
+            SearchEmptyTextBlock.IsVisible = false;
+        }
         SearchResultsScrollViewer.IsVisible = true;
         DashboardScrollViewer.IsVisible = false;
+        UpdateSearchScopePresentation();
         InternetRadioView.IsVisible = false;
         PodcastView.IsVisible = false;
         HideAlbumDetailHeader();
@@ -222,14 +235,32 @@ public partial class MainWindow : Window
         token.ThrowIfCancellationRequested();
         using var db = AudioDatabase.OpenDefault();
 
-        var trackIds = ids.Tracks.Ids.ToList();
+        var trackIds = ids.Tracks.Ids;
+        IReadOnlyDictionary<long, float> trackScores = ids.Tracks.Scores;
         if (filters.HasTrackFilters)
         {
-            var allowed = db.GetTrackFacets()
-                .Where(facet => filters.Matches(facet))
-                .Select(facet => facet.Id)
-                .ToHashSet();
-            trackIds = trackIds.Where(allowed.Contains).ToList();
+            trackIds = [];
+            var filteredScores = new Dictionary<long, float>();
+            foreach (var batch in TrackSearchIndex.SearchTrackBatches(query, cancellationToken: token))
+            {
+                token.ThrowIfCancellationRequested();
+                var allowed = db.GetTrackFacetsByIds(batch.Ids)
+                    .Where(filters.Matches)
+                    .Select(facet => facet.Id)
+                    .ToHashSet();
+                foreach (var id in batch.Ids)
+                {
+                    if (!allowed.Contains(id))
+                        continue;
+                    trackIds.Add(id);
+                    filteredScores[id] = batch.Scores[id];
+                    if (trackIds.Count == 500)
+                        break;
+                }
+                if (trackIds.Count == 500)
+                    break;
+            }
+            trackScores = filteredScores;
         }
 
         var albumScores = BuildEntityScores(db.GetAlbumIdsByTrackIds(ids.Albums.Ids), ids.Albums.Scores);
@@ -239,7 +270,7 @@ public partial class MainWindow : Window
         return new LibrarySearchRows(
             Tracks: SortBySearchScore(
                 db.GetTrackListByIds(trackIds).Select(ToTrackContentRow),
-                ids.Tracks.Scores),
+                trackScores),
             Albums: SortBySearchScore(
                 db.GetAlbumsByTrackIds(ids.Albums.Ids).Select(ToAlbumContentRow),
                 albumScores),
@@ -251,42 +282,68 @@ public partial class MainWindow : Window
     /// <summary>Refreshes search counts, empty sections, and failure text after publication or language changes.</summary>
     private void RefreshLibrarySearchPresentation()
     {
+        UpdateSearchScopePresentation();
         if (!SearchResultsScrollViewer.IsVisible || _librarySearchLoadResult is null)
             return;
         var query = _librarySearchQuery ?? string.Empty;
         var tracks = (SearchTracksDataGrid.ItemsSource as IReadOnlyCollection<ContentRow>)?.Count ?? 0;
         var albums = (SearchAlbumsDataGrid.ItemsSource as IReadOnlyCollection<ContentRow>)?.Count ?? 0;
         var artists = (SearchArtistsDataGrid.ItemsSource as IReadOnlyCollection<ContentRow>)?.Count ?? 0;
-        var notice = GetLibrarySearchNoticeText();
-        UpdateSearchEmptyState(SearchTracksEmptyTextBlock, tracks, LocalizationManager.Current.SearchTermNotFoundInTracks, query, notice);
-        UpdateSearchEmptyState(SearchAlbumsEmptyTextBlock, albums, LocalizationManager.Current.SearchTermNotFoundInAlbums, query, notice);
-        UpdateSearchEmptyState(SearchArtistsEmptyTextBlock, artists, LocalizationManager.Current.SearchTermNotFoundInArtists, query, notice);
+        SearchTracksSection.IsVisible = tracks > 0;
+        SearchAlbumsSection.IsVisible = albums > 0;
+        SearchArtistsSection.IsVisible = artists > 0;
+        SearchEmptyTextBlock.IsVisible = tracks == 0 && albums == 0 && artists == 0 &&
+            _librarySearchLoadResult.Status == LibraryLoadStatus.Complete;
+        SearchEmptyTextBlock.Text = string.Format(LocalizationManager.Current.LibrarySearchNoMatches, query);
         ContentTitleTextBlock.Text = LocalizationManager.Current.Search;
         ContentCountTextBlock.Text = string.Format(LocalizationManager.Current.SearchResultSummary, tracks, albums, artists);
         UpdateUnifiedLibraryLoadNotice();
     }
 
-    /// <summary>Formats incomplete search text without exposing raw errors or source identities.</summary>
-    /// <returns>The localized incomplete-search notice, or an empty string.</returns>
-    private string GetLibrarySearchNoticeText() => _librarySearchLoadResult is not { } result ? string.Empty :
-        string.Format(result.Status switch
-        {
-            LibraryLoadStatus.Partial => LocalizationManager.Current.SearchLoadPartial,
-            LibraryLoadStatus.Failed => LocalizationManager.Current.SearchLoadFailed,
-            _ => string.Empty
-        }, result.Sources.Count(source => source.Status is LibrarySourceLoadStatus.Failed or LibrarySourceLoadStatus.TimedOut));
-
-    /// <summary>Distinguishes an empty category from an incomplete source search.</summary>
-    /// <param name="textBlock">Category empty-state control.</param>
-    /// <param name="count">Published category row count.</param>
-    /// <param name="format">Successful no-match message format.</param>
-    /// <param name="query">Original query.</param>
-    /// <param name="incompleteNotice">Optional incomplete-search notice.</param>
-    private static void UpdateSearchEmptyState(TextBlock textBlock, int count, string format, string query, string? incompleteNotice = null)
+    /// <summary>Shows a narrowed search destination beside the field and above its results.</summary>
+    private void UpdateSearchScopePresentation()
     {
-        textBlock.Text = string.IsNullOrEmpty(incompleteNotice) ? string.Format(format, query) : incompleteNotice;
-        textBlock.IsVisible = count == 0;
+        var configuredServers = _settings.OrynivoServers ?? [];
+        var showingSearch = SearchResultsScrollViewer.IsVisible && _librarySearchQuery is not null;
+        OrynivoServerSettings? scopedServer = showingSearch ? _librarySearchOnlyServer : null;
+        if (!showingSearch && _currentTopLevelTag is { } tag &&
+            TryParseOrynivoServerTag(tag, out var serverId, out var view) && view == "Tracks")
+        {
+            scopedServer = configuredServers
+                .FirstOrDefault(server => string.Equals(server.Id, serverId, StringComparison.Ordinal));
+        }
+
+        var hasSelectedSourceFilter = showingSearch
+            ? _librarySearchFilters?.HasSourceFilter == true
+            : _selectedTrackSources.Count > 0;
+        var sourceKey = showingSearch
+            ? _librarySearchFilters?.SingleSourceKey
+            : _selectedTrackSources.Count == 1 ? _selectedTrackSources.First() : null;
+        if (scopedServer is null && sourceKey is not null)
+        {
+            scopedServer = configuredServers.FirstOrDefault(server =>
+                string.Equals(GetServerSourceKey(server.Id), sourceKey, StringComparison.OrdinalIgnoreCase));
+        }
+
+        var scopeText = GetSearchScopeText(scopedServer, hasSelectedSourceFilter);
+        var showScope = scopedServer is not null || hasSelectedSourceFilter;
+        SearchScopeTextBlock.Text = scopeText;
+        SearchScopeTextBlock.IsVisible = showScope;
+        SearchResultsScopeTextBlock.Text = scopeText;
+        SearchResultsScopeTextBlock.IsVisible = showScope;
     }
+
+    /// <summary>Formats a localized search scope for the selected destination and source facet.</summary>
+    /// <param name="server">Optional single Orynivo Server destination.</param>
+    /// <param name="hasSelectedSourceFilter">Whether selected sources narrow a full-library search.</param>
+    /// <returns>The user-facing search scope label.</returns>
+    private static string GetSearchScopeText(OrynivoServerSettings? server, bool hasSelectedSourceFilter) =>
+        server is not null
+            ? string.Format(LocalizationManager.Current.SearchScopeServer,
+                GetLibraryServerLabel(server))
+            : hasSelectedSourceFilter
+                ? LocalizationManager.Current.SearchScopeSelectedSources
+                : LocalizationManager.Current.SearchScopeFullLibrary;
 
     /// <summary>Uses the same strict outcome and cancellation path for a server-scoped search.</summary>
     /// <param name="query">Search text; empty restores the server track list.</param>
@@ -364,11 +421,11 @@ public partial class MainWindow : Window
     private void ApplySearchColumns()
     {
         ConfigureSearchGrid(SearchTracksDataGrid,
-            (LocalizationManager.Current.Title, nameof(ContentRow.Title), 240, "title", true),
-            (LocalizationManager.Current.Artist, nameof(ContentRow.Artist), 180, "artist", true),
-            (LocalizationManager.Current.Album, nameof(ContentRow.Album), 220, "album", true),
-            (LocalizationManager.Current.Duration, nameof(ContentRow.Duration), 90, "duration", true),
-            (LocalizationManager.Current.Format, nameof(ContentRow.Format), 80, "format", true),
+            (LocalizationManager.Current.Title, nameof(ContentRow.Title), 150, "title", true),
+            (LocalizationManager.Current.Artist, nameof(ContentRow.Artist), 180, "artist", false),
+            (LocalizationManager.Current.Album, nameof(ContentRow.Album), 220, "album", false),
+            (LocalizationManager.Current.Duration, nameof(ContentRow.Duration), 76, "duration", true),
+            (LocalizationManager.Current.Format, nameof(ContentRow.Format), 80, "format", false),
             (LocalizationManager.Current.AlbumArtist, nameof(ContentRow.AlbumArtist), 180, "albumArtist", false),
             (LocalizationManager.Current.Year, nameof(ContentRow.Year), 80, "year", false),
             (LocalizationManager.Current.Genre, nameof(ContentRow.Genre), 150, "genre", false),
@@ -385,6 +442,82 @@ public partial class MainWindow : Window
             (LocalizationManager.Current.Artist, nameof(ContentRow.Title), 320, "artist", true));
     }
 
+    /// <summary>Creates a wrapped source label that remains legible in a narrow search grid.</summary>
+    /// <returns>The searchable, sortable source context column.</returns>
+    private DataGridTemplateColumn CreateSearchSourceColumn() => new()
+    {
+        Header = LocalizationManager.Current.SourceColumn,
+        SortMemberPath = nameof(ContentRow.SourceName),
+        Width = new DataGridLength(88),
+        MinWidth = 76,
+        Tag = "source",
+        IsVisible = true,
+        CellTemplate = new FuncDataTemplate<ContentRow>((_, _) =>
+        {
+            var label = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            label.Bind(TextBlock.TextProperty, new Binding(".")
+            {
+                Converter = new FuncValueConverter<ContentRow, string>(GetSearchSourceLabel)
+            });
+            return label;
+        })
+    };
+
+    /// <summary>Formats the artist and album displayed beneath a search track title.</summary>
+    /// <param name="row">Track result supplying optional context.</param>
+    /// <returns>Artist and album names separated by a centered dot.</returns>
+    private static string GetSearchTrackContext(ContentRow? row)
+    {
+        if (row is null)
+            return string.Empty;
+        var details = new[] { row.Artist, row.Album }
+            .Where(value => !string.IsNullOrWhiteSpace(value));
+        return string.Join(" · ", details);
+    }
+
+    /// <summary>Creates a wrapping track title with artist and album as supporting context.</summary>
+    /// <param name="header">Localized title column heading.</param>
+    /// <returns>A star-sized title column with readable contextual text.</returns>
+    private DataGridTemplateColumn CreateSearchTrackTitleColumn(string header) => new()
+    {
+        Header = header,
+        SortMemberPath = nameof(ContentRow.Title),
+        Width = new DataGridLength(1, DataGridLengthUnitType.Star),
+        MinWidth = 130,
+        CellTemplate = new FuncDataTemplate<ContentRow>((_, _) =>
+        {
+            var title = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                FontWeight = FontWeight.SemiBold
+            };
+            title.Bind(TextBlock.TextProperty, new Binding(nameof(ContentRow.Title)));
+            var context = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = FindResource<IBrush>("AppSecondaryTextBrush"),
+                FontSize = 12
+            };
+            context.Bind(TextBlock.TextProperty, new Binding(".")
+            {
+                Converter = new FuncValueConverter<ContentRow, string>(GetSearchTrackContext)
+            });
+            var panel = new StackPanel
+            {
+                Spacing = 2,
+                Margin = new Thickness(0, 7),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            panel.Children.Add(title);
+            panel.Children.Add(context);
+            return panel;
+        })
+    };
+
     private void ConfigureSearchGrid(
         DataGrid grid,
         params (string Header, string Binding, double Width, string Key, bool DefaultVisible)[] columns)
@@ -395,12 +528,21 @@ public partial class MainWindow : Window
             nameof(SearchAlbumsDataGrid) => "SearchAlbums",
             _ => "SearchArtists"
         };
+        var useDefaultOrder = !_settings.DataGridColumnOrders.ContainsKey(widthKey);
         CaptureColumnWidths(widthKey, grid);
         grid.Columns.Clear();
         grid.Columns.Add(CreateFavoriteColumn());
-        grid.Columns.Add(CreateSourceBadgeColumn());
+        grid.Columns.Add(CreateSearchSourceColumn());
         foreach (var column in columns)
         {
+            if (grid == SearchTracksDataGrid && column.Key == "title")
+            {
+                var titleColumn = CreateSearchTrackTitleColumn(column.Header);
+                titleColumn.Tag = column.Key;
+                titleColumn.IsVisible = column.DefaultVisible;
+                grid.Columns.Add(titleColumn);
+                continue;
+            }
             var entityType = grid == SearchArtistsDataGrid && column.Binding == nameof(ContentRow.Title)
                 ? "Artist"
                 : grid == SearchAlbumsDataGrid && column.Binding == nameof(ContentRow.Title)
@@ -427,5 +569,30 @@ public partial class MainWindow : Window
         }
         DataGridColumnChooser.Apply(grid, widthKey, _settings);
         RestoreColumnWidths(widthKey, grid);
+        if (grid == SearchTracksDataGrid)
+        {
+            var duration = grid.Columns.Single(column => Equals(column.Tag, "duration"));
+            duration.MinWidth = 72;
+            if (useDefaultOrder)
+                duration.DisplayIndex = 3;
+        }
+    }
+
+    /// <summary>Displays local and server provenance in words for search result rows.</summary>
+    private static string GetSearchSourceLabel(ContentRow? row)
+    {
+        if (row is null)
+            return string.Empty;
+
+        var strings = LocalizationManager.Current;
+        if (row.LogicalAlbumParts is { Count: > 0 } parts)
+            return string.Join(" + ", parts.Select(part => part.Server is { } server
+                ? GetLibraryServerLabel(server) : strings.LocalSource).Distinct(StringComparer.CurrentCultureIgnoreCase));
+
+        if (row.EntityType == "UnifiedArtist")
+            return row.OrynivoServer is null
+                ? $"{strings.LocalSource} + {strings.OrynivoServerDialogTitle}" : strings.OrynivoServerDialogTitle;
+
+        return row.OrynivoServer is { } owner ? GetLibraryServerLabel(owner) : strings.LocalSource;
     }
 }

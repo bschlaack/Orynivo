@@ -34,7 +34,9 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   Progress in Settings and the preview includes a remaining-time estimate based
   only on completed provider-search durations. Manual artist-image searches use
   an editable query, try Fanart.tv first when a key exists, and use Wikimedia
-  Commons only as the fallback.
+  Commons only as the fallback. Only the latest search may update results,
+  status, or progress. Closing the dialog cancels the active search. Release
+  preview bitmaps when their results are cleared.
 - Add or update English XML documentation for affected public/internal members.
 
 ## Client Invariants
@@ -52,6 +54,29 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   claim hardware bit-perfect verification, native DSD/DoP or gapless sessions
   for this initial single-track path. Plan and hardware acceptance live in
   `../docs/COREAUDIO-PLAN.md`.
+- Keep main window placement within the monitor's working area in physical
+  pixels, including native decorations. Lower the logical minimum when the
+  scaled working area requires it. Preserve normal dragging between monitors.
+- Keep Orynivo Server, duplicate review, Track information, and Listening
+  history actions outside their scrolling content. Fit those windows with
+  `WindowWorkArea`. Allow server action groups to wrap within narrow work areas.
+  Setup inputs need localized automation names and connection status needs a
+  polite live region beside the action buttons.
+- When embedded Settings opens, hide the covered content from keyboard
+  navigation and focus the selected section. On completion, restore focus to the
+  opener or the sidebar Settings button. Equalizer filter inputs must wrap
+  within the Settings content area.
+- Dashboard remote counts use the compact summary first. Fetch track facets only
+  for servers without a summary and validate the profile's remote favorites by
+  ID without enumerating the full catalog.
+- Keep the shared muted text and input placeholders readable in both themes.
+  Bind table favorite action names to the row state and current language.
+- Load local table thumbnails off the UI thread, deduplicate pending work per
+  row, and accept a result only for the current thumbnail request.
+- Album and artist artwork grids virtualize card containers around the viewport.
+  Use the wrap panel's measured geometry for A-Z navigation, and hydrate covers
+  from its realized containers. Restore Back selection and offset against the
+  full logical result.
 
 - Shuffle changes must refresh prepared gapless output through the existing
   coordinator, preserving position, pause and start ownership. Automatic queue
@@ -105,6 +130,16 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
 - Output Settings keeps the profile selector full-width above wrapping actions.
   Captions must wrap vertically and retain localized automation names; do not
   restore the fixed-width, single-row action grid.
+
+- Ordinary Tracks shows primary setup after a complete zero-row load with no
+  configured local or Orynivo Server source. Hide its editorial and filtering
+  controls during setup. Refresh Tracks when Settings adds the first source or
+  removes the last one. Emphasize **Add music folders** in Tracks and keep the
+  Orynivo Server and output actions visible as secondary options. Keep the
+  sidebar action as a fallback in other views.
+- The first profile prompt offers migration only when the catalog contains
+  legacy favorites or personal ratings. Profile creation and history retain
+  their existing ownership rules.
 
 - Empty-library setup uses the shared embedded Settings Library and
   OrynivoServers sections, plus AudioDevice through the shared transport
@@ -303,6 +338,20 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   Library search includes every configured Orynivo Server and returns only
   opaque `orynivo://` references; remote failures must be reported distinctly
   from genuine empty search results without exposing URLs or API keys.
+- Place desktop library search in the wrapping filter row. Show the scope beside
+  the field only when sources are restricted, and preserve the captured scope on
+  the results view, including empty and failed queries. Expose only user-facing
+  source names. Preserve query routing and ownership.
+- Keep the A-Z/# scrollbar visible whenever the letter rail overflows. Handle
+  letter dragging within the letter panel so the scrollbar remains independent.
+- Search result rows show readable source names. Keep **Duration** among the
+  leading default track columns, preserve custom arrangements, and collapse
+  empty result groups. Track search wraps the title and places artist and album
+  underneath it. In **Tracks**, allow two title lines. Show full track, artist,
+  and album names on keyboard focus in **Tracks** and the player. Keep player
+  metadata focusable when there is no linked library entry. Name unavailable
+  sources in the shared retry notice using configured or localized display
+  labels. Show no-match guidance only after a complete search with no results.
 - The mobile web remote is a separate opt-in LAN endpoint with its own port and
   generated bearer token; never reuse MCP enablement, permissions, or tokens.
   Its public page may be loaded without authentication so a user can enter the
@@ -444,7 +493,13 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   closes.
 - The embedded Settings host must span the complete bounded main-content grid.
   Its active section scrolls inside that bound while the bottom Save and Cancel
-  action row remains visible; do not place the host only in auto-sized rows.
+  action row remains visible. In short or narrow clients, let Settings use the
+  full client and fit audio controls to the section width.
+- At a client height of 640 logical pixels or less, compact sidebar spacing and
+  the transport. Narrow the sidebar in short, narrow windows while keeping
+  navigation labels and keyboard access. Restore regular dimensions as space
+  increases. Show localized guidance when there is no current media item and
+  Play is unavailable. Keep media metadata visible while playback is paused.
 - The transport output-lock button reflects actual ownership: a closed lock
   means an active player holds the configured device, and an open lock means no
   player owns it. Explicit release snapshots local, remote, radio, or podcast
@@ -1329,13 +1384,16 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   `PodcastDownloadCache.SelectForEviction` (least recently used first, newest
   always kept). The limit is `AppSettings.PodcastDownloadLimitMb`. Episode rows
   carry a download marker and their own context flyout, attached from
-  `TrackDataGrid_OnLoadingRow` when the row data context is an episode.
+  `TrackDataGrid_OnLoadingRow` when the row data context is an episode. Enter
+  and **Play** on the selected row must share the double-click playback path.
 - `ReferenceTrackPickerDialog` is the shared search dialog for picking a
   similarity reference track. It never touches the database or the network
   itself: the caller supplies the search through `Search` (the editor receives
   it via `ReferenceTrackPicker`), and `MainWindow.SearchReferenceTracksAsync`
   queries the local index plus every configured Orynivo Server, returning only
-  credential-free `local`/`server:<id>` identities.
+  credential-free `local`/`server:<id>` identities. Clear selection immediately
+  on input changes and allow only the current search to publish results or
+  errors. Wrap result labels and confirm the selected result with Enter.
 
 - The smart-playlist editor (`SmartPlaylistDialog`) must show every stored
   criterion and must never drop a criterion it cannot rebuild from its own input
@@ -1344,7 +1402,8 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   is carried across a save through the pure, tested
   `SmartPlaylistCriteriaEditing.ResolveSimilarityReference`; it is removed only
   through the explicit **Remove reference** action. The reference label lookup
-  runs off the UI thread.
+  runs off the UI thread. Fit the editor to the scaled work area so its pinned
+  **Save** and **Cancel** actions remain visible while criteria scroll.
 - Keep the application-level `DataGridSortIconMinWidth` override at zero. The
   Fluent DataGrid theme otherwise reserves 32 px for an absent sort glyph in
   every column header, obscuring labels in compact columns; a visible sort glyph
@@ -1376,6 +1435,28 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   primary entity name as an `EntityLinkButtonTheme` link to the identical
   destination. Link clicks must be handled independently so they neither invoke
   the surrounding card's double-click handler nor trigger playback.
+- Keep library rows and artwork directly below the header in Albums and Tracks.
+  Attach their localized guidance to the related header controls and preserve
+  empty-state and first-run setup behavior.
+- Keep Tracks search beside its filters when the localized controls leave room
+  for a readable search field. Let the field wrap on narrower windows.
+- Anchor the Tracks filter to its trigger and retain the focused option when
+  counts refresh after a selection. Keep the count column aligned and expose
+  full option names to tooltips and assistive technology.
+- Open the Tracks filter before loading counts. Closing the popup or leaving its
+  view cancels pending requests and revokes their right to update the popup.
+  Calculate counts from a selection snapshot off the dispatcher and show only
+  the current request's counts.
+- In the server directory browser, Enter on the list opens its selected entry.
+  The Select button confirms the displayed folder.
+- Decode podcast covers off the dispatcher at the requested width. Discard
+  results from cancelled view or playback requests.
+- Keep keyboard and screen-reader access to the playback timeline on the same
+  guarded seek path used by pointer input.
+- Fit the Infinite Mix editor to the scaled work area so its pinned actions
+  remain reachable while the settings body scrolls.
+- Queue Dashboard album cover decoding off the dispatcher and reject results
+  when the row's artwork has been replaced.
 - Non-Dashboard hero and intro surfaces use the normal card background and the
   shared cyan-violet highlight gradient as their persistent border. They use a
   consistent 14-px radius on all four corners. The artwork-backed Dashboard
@@ -1423,8 +1504,19 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   mislabels that queue row as local. Keep this context memory-only and never
   persist its authenticated playback URL or API key.
 - The Up Next table uses the same selectable track-column set as the Tracks
-  view. Album and artist cells remain navigation links, and queue refreshes
-  during track transitions must restore the prior pixel scroll offset.
+  view. By default, title, artist, and album come first in Tracks and follow the
+  position in Up Next. Tracks defaults **Genre**, **Duration**, **Format**, and
+  **Personal rating** to hidden and sizes **Source** to its localized heading.
+  The column chooser still offers these columns and restores saved user
+  selections. Both tables keep readable minimum widths for the identity columns
+  and allow horizontal scrolling. Tracks artist and album links wrap to two
+  lines and offer the full name on hover. Reveal the full track title on
+  keyboard focus in the Tracks grid and in the player. The desktop clear action
+  confirms before changing the queue. Album and artist cells remain navigation
+  links, and queue refreshes during track transitions must restore the prior
+  pixel scroll offset.
+- In the shared view header, keep primary navigation, wrapping actions, and
+  search readable at the minimum window width.
 - Interface languages include German, English, French, Spanish, Russian, and
   Simplified Chinese (`zh-CN`), and Hindi (`hi-IN`). New visible strings must be
   added to every complete built-in language resource in LocalizationManager.cs.
@@ -1518,24 +1610,52 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   current-architecture FFmpeg and FFprobe release assets into the per-user cache
   and restore executable Unix permissions before prepending that cache to the
   process `PATH`.
+- Dashboard greeting actions precede the four library counters in reading and
+  keyboard order. Let the greeting grow and its groups reflow with available
+  width so no action or counter is covered or clipped. Condense spacing and omit
+  the welcome overline and invitation in short populated Dashboard viewports.
+  With no configured library source, surface music folder, Orynivo Server, and
+  output setup actions in the greeting, with music folder setup first. Hide the
+  other Dashboard sections and skip their refresh until a source is configured.
+  The shared music folder setup action opens the Settings folder picker and uses
+  the existing directory scan flow.
+- Dashboard **Random playback** selects an available local track and starts it
+  through the shared playback coordinator. Preserve the active **Up Next**
+  entries, their order, and the queue position at random-play admission. Discard
+  stale random selections when a newer playback action owns the transport.
+- With empty listening history, the Dashboard uses a compact Recently Played
+  hint and gives Recently Added the full width. Once history is available, the
+  media section shows both carousels side by side. Persisting a completed or
+  interrupted play refreshes Recently Played and Play again in place on an open
+  Dashboard. Guard updates against navigation and profile changes.
 - Dashboard Recently Played and Recently Added use 20-item horizontal carousels
   with smoothly animated vector previous/next controls placed in the header
   immediately before Show all; controls must never overlay the cards or change
   visibility. At either end they remain reserved, disabled, and visually muted
-  so the header layout cannot shift. Keep a clear gap before Show all. Their
-  Show all views contain up to 100 items.
+  so the header layout cannot shift. Keep a clear gap before Show all. In narrow
+  panels, give the heading its own row for localized word wrapping. Album
+  artwork source badges keep their abbreviations and expose the source name on
+  hover and keyboard focus. The Show all views contain up to 100 items. Playable
+  Recently Played cards expose a named Play button with a visible keyboard focus
+  state. Enter and Space use the same in-place replay path as pointer
+  activation. Interactive favorite buttons expose a checked state and a
+  localized action name with the track title. Refresh the action name on toggle
+  and keep keyboard focus visible. Disable the toggle when a track has no
+  writable favorite target.
 - Dashboard builds write one sanitized phase summary to the bounded rolling
   `logs/dashboard-performance.log`. Keep this persistence off the UI thread and
   never add media names, paths, server URLs, API keys, or other credentials to
   the diagnostic payload.
-- Dashboard retains four section hosts (hero, media, recommendations, stats) and
-  refreshes their data independently. Compare display fingerprints before
-  rebuilding; unchanged controls retain scroll and animation state. Rebuild
-  retained data immediately on language, theme or responsive-layout changes,
-  without awaiting network data. Coalesce in-flight expensive source phases.
-  Guard section publication by build, root navigation, catalog generation and
-  outer Back ownership. The shared Dashboard surface must never replace Show all
-  pages after navigation.
+- Dashboard retains five section hosts (hero, replay, media, recommendations,
+  stats). Replay shares the current profile's Recently Played load and publishes
+  as soon as history is available. Use the existing in-place playback path and
+  hide the replay slot when no entry is playable. Compare section fingerprints
+  before rebuilding; unchanged controls retain scroll and animation state.
+  Rebuild retained data immediately on language, theme or responsive-layout
+  changes, without awaiting network data. Coalesce in-flight expensive source
+  phases. Guard section publication by build, root navigation, catalog
+  generation and outer Back ownership. The shared Dashboard surface must never
+  replace Show all pages after navigation.
 - Dashboard/Genre Cloud bypass the blocking content overlay and final whole-view
   fade. Render retained content before awaiting revalidation. Genre Cloud keeps
   stale bounded session entries after ordinary catalog notifications, but clears
@@ -1590,11 +1710,11 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   overlap, invalidation, recovery, eligibility and LRU behavior without a
   window. Navigation cancellation and load versions reject stale publication;
   register remote playback metadata only after that guard. Partial/failed shared
-  views expose a localized notice with an unavailable-source count and in-place
-  retry. Keep usable rows interactive while retrying, suppress duplicate
-  retries, and retain source-aware selection and scroll position at publication.
-  Deferred restore callbacks must reject abandoned loads; runtime language
-  changes refresh the notice. Successful empty catalogs and navigation
+  views expose a localized notice with unavailable source display names and
+  in-place retry. Keep usable rows interactive while retrying, suppress
+  duplicate retries, and retain source-aware selection and scroll position at
+  publication. Deferred restore callbacks must reject abandoned loads; runtime
+  language changes refresh the notice. Successful empty catalogs and navigation
   cancellation show no failure notice. Global and server-scoped library searches
   share cancellation/version ownership, captured source/profile/favorite/filter
   context, strict full-search reads, and at most three concurrent server loads.
@@ -1715,6 +1835,14 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   `ArtistNameNormalizer.CreateComparisonKey`, matching the shared Artists view.
 - Dashboard hero summary badges reuse the shared album, track, artist, and
   favorite navigation vectors while retaining their individual tinted circles.
+- Lay out the Dashboard library counters to the right of the greeting when the
+  hero has room for all four. Keep the greeting actions ahead of wrapping
+  counters in narrow layouts and preserve keyboard access to Up Next. In short
+  windows, share the Dashboard title row with Search when space allows.
+- In short Dashboard viewports, compact the library counters where their labels
+  fit and lay recent media cards out horizontally. Keep playback and card
+  actions available through resizing. Keep the first album card’s source badge
+  visible at the minimum client size.
 - The four Dashboard overview cards use an edge-aligned equal-width/equal-height
   grid. Listening trends use daily points for short/current-month periods,
   monthly points for the year, no more than seven X-axis labels, and a rounded
@@ -1746,7 +1874,12 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   regroup successive per-channel bytes into ALSA U32 words without bit reversal;
   retain the same serialized seek/write and native-first/DoP-fallback rules.
 - Local `cue://` tracks and `mka://chapter/` tracks both resolve through the
-  shared segment-aware PCM playback, waveform, queue, and history paths.
+  shared segment-aware PCM playback, waveform, queue, and history paths. Remote
+  virtual segments use server-transcoded FLAC by default. On Linux, direct ALSA
+  with DoP enabled can request the separate range-readable DSF representation
+  for DSF CUE tracks when original-quality streaming is selected. Use FLAC when
+  the server returns 404 or 415. Limit DSF output to the declared sample count
+  so the final padded storage block adds no audible samples.
 - Windows-specific code stays in this project and must be excluded from the
   Linux and macOS targets in `Orynivo.csproj`. The compatibility types currently
   live under `Compatibility/Linux`; shared non-Windows PCM playback uses OpenAL,

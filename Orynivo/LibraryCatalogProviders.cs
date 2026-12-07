@@ -97,6 +97,8 @@ internal sealed record LibraryCatalogAlbum(
 /// <param name="MusicBrainzRatingVotes">Number of contributing MusicBrainz votes.</param>
 /// <param name="MusicBrainzTrackId">MusicBrainz recording identifier.</param>
 /// <param name="MusicBrainzRatingFetchedAt">Unix timestamp of the latest MusicBrainz rating lookup.</param>
+/// <param name="CamelotKey">Harmonic key in Camelot notation.</param>
+/// <param name="IsOrynivoVirtualSegment">Whether the server delivers this segment as transcoded FLAC.</param>
 internal sealed record LibraryCatalogTrack(
     LibraryCatalogSource Source,
     long Id,
@@ -135,7 +137,8 @@ internal sealed record LibraryCatalogTrack(
     int? MusicBrainzRatingVotes = null,
     string? MusicBrainzTrackId = null,
     long? MusicBrainzRatingFetchedAt = null,
-    string? CamelotKey = null);
+    string? CamelotKey = null,
+    bool IsOrynivoVirtualSegment = false);
 
 /// <summary>Common catalog surface for local and remote music libraries.</summary>
 internal interface ILibraryCatalogProvider
@@ -598,6 +601,7 @@ internal sealed class OrynivoServerLibraryCatalogProvider : ILibraryCatalogProvi
             track.MusicBrainzRatingVotes,
             track.MusicBrainzTrackId,
             track.MusicBrainzRatingFetchedAt,
-            track.CamelotKey);
+            track.CamelotKey,
+            track.IsCueTrack || CueSheetParser.IsVirtualPath(track.Path));
     }
 }

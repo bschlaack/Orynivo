@@ -28,6 +28,7 @@ public partial class DuplicateResolutionDialog : Window
     public DuplicateResolutionDialog(IReadOnlyList<LibraryDuplicateGroup> groups)
     {
         InitializeComponent();
+        WindowWorkArea.Track(this);
         _groups = groups;
         BuildGroups();
         UpdateSummary();

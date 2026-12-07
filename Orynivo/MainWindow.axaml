@@ -81,12 +81,16 @@
                                    Stretch="UniformToFill"/>
                             <Border Classes="coverOverlay"
                                     Background="#5F000000">
-                                <TextBlock Text="↗"
-                                           HorizontalAlignment="Right"
-                                           VerticalAlignment="Top"
-                                           Margin="0,8,8,0"
-                                           FontSize="{DynamicResource FontSizeSubtitle}"
-                                           Foreground="{DynamicResource AppAccentTextBrush}"/>
+                                <Border HorizontalAlignment="Right"
+                                        VerticalAlignment="Top"
+                                        Margin="0,8,8,0"
+                                        Padding="5,1"
+                                        CornerRadius="4"
+                                        Background="#CC000000">
+                                    <TextBlock Text="↗"
+                                               FontSize="{DynamicResource FontSizeSubtitle}"
+                                               Foreground="White"/>
+                                </Border>
                             </Border>
                             <Border IsVisible="{Binding Artwork, Converter={x:Static conv:ObjectConverters.IsNull}}"
                                     VerticalAlignment="Bottom"
@@ -154,6 +158,11 @@
                                 Background="{DynamicResource AppSurfaceHoverBrush}"
                                 BorderBrush="{DynamicResource AppAccentBrush}"
                                 BorderThickness="1"
+                                Classes="sourceBadge"
+                                Focusable="True"
+                                AutomationProperties.Name="{Binding SourceName}"
+                                ToolTip.Placement="TopEdgeAlignedLeft"
+                                ToolTip.IsOpen="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}, Mode=OneWay}"
                                 ToolTip.Tip="{Binding SourceName}">
                             <TextBlock Text="{Binding SourceBadge}"
                                        FontSize="10"
@@ -415,6 +424,43 @@
             </Style>
         </ControlTheme>
 
+        <ControlTheme x:Key="DashboardFavoriteButtonTheme" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{DynamicResource AppFavoriteBrush}"/>
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="FavoriteFrame"
+                            Background="Transparent"
+                            BorderBrush="Transparent"
+                            BorderThickness="1"
+                            CornerRadius="6">
+                        <Path x:Name="FavoriteHeart"
+                              Data="M 8,14 C 6,12 1,9 1,5.5 C 1,2.2 5.2,0.8 8,4 C 10.8,0.8 15,2.2 15,5.5 C 15,9 10,12 8,14 Z"
+                              Width="16" Height="16" Stretch="Uniform"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:checked /template/ Path#FavoriteHeart">
+                <Setter Property="Fill" Value="{DynamicResource AppFavoriteBrush}"/>
+            </Style>
+            <Style Selector="^:pointerover /template/ Border#FavoriteFrame">
+                <Setter Property="Background" Value="{DynamicResource AppSurfaceHoverBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ Border#FavoriteFrame">
+                <Setter Property="Background" Value="{DynamicResource AppSurfaceSelectedBrush}"/>
+            </Style>
+            <Style Selector="^:focus-visible /template/ Border#FavoriteFrame">
+                <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource AppAccentSoftBrush}"/>
+            </Style>
+            <Style Selector="^:disabled /template/ Border#FavoriteFrame">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Opacity" Value="0.5"/>
+            </Style>
+        </ControlTheme>
+
         <!-- Header filter button -->
         <ControlTheme x:Key="HeaderFilterButtonTheme" TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource AppButtonBrush}"/>
@@ -453,6 +499,23 @@
             <Style Selector="^.setupAction">
                 <Setter Property="FocusAdorner" Value="{x:Null}"/>
             </Style>
+            <Style Selector="^.setupPrimary">
+                <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}"/>
+                <Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}"/>
+            </Style>
+            <Style Selector="^.setupPrimary:pointerover /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AppAccentTextBrush}"/>
+            </Style>
+            <Style Selector="^.setupPrimary:pressed /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AppAccentTextBrush}"/>
+            </Style>
+            <Style Selector="^.setupPrimary:focus-visible /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AppAccentTextBrush}"/>
+            </Style>
             <Style Selector="^:disabled /template/ Border#Bd">
                 <Setter Property="Opacity" Value="0.38"/>
             </Style>
@@ -469,12 +532,13 @@
             <Setter Property="Padding" Value="0"/>
             <Setter Property="Template">
                 <ControlTemplate>
-                    <StackPanel Orientation="Horizontal"
-                                Spacing="7"
-                                VerticalAlignment="Center">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7"
+                          Margin="{TemplateBinding Padding}"
+                          VerticalAlignment="Center">
                         <Border x:Name="Box"
                                 Width="16"
                                 Height="16"
+                                VerticalAlignment="Center"
                                 Background="{DynamicResource AppInputBrush}"
                                 BorderBrush="{DynamicResource AppAccentBrush}"
                                 BorderThickness="1.2"
@@ -487,9 +551,11 @@
                                   StrokeJoin="Round"
                                   IsVisible="False"/>
                         </Border>
-                        <ContentPresenter Content="{TemplateBinding Content}"
+                        <ContentPresenter Grid.Column="1"
+                                          Content="{TemplateBinding Content}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="Center"/>
-                    </StackPanel>
+                    </Grid>
                 </ControlTemplate>
             </Setter>
             <Style Selector="^:pointerover">
@@ -671,7 +737,7 @@
             </Style>
             <Style Selector="^:disabled">
                 <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
-                <Setter Property="Opacity" Value="0.3"/>
+                <Setter Property="Opacity" Value="0.65"/>
                 <Setter Property="Cursor" Value="Arrow"/>
             </Style>
         </ControlTheme>
@@ -694,6 +760,10 @@
                                TextTrimming="CharacterEllipsis"/>
                 </ControlTemplate>
             </Setter>
+            <Style Selector="^.trackIdentity /template/ TextBlock#Text">
+                <Setter Property="TextWrapping" Value="Wrap"/>
+                <Setter Property="MaxLines" Value="2"/>
+            </Style>
             <Style Selector="^:pointerover /template/ TextBlock#Text">
                 <Setter Property="Foreground" Value="{DynamicResource AppAccentBrush}"/>
                 <Setter Property="TextDecorations" Value="Underline"/>
@@ -734,6 +804,20 @@
     </Window.Resources>
 
     <Window.Styles>
+        <Style Selector="Button.trackFavoriteAction">
+            <Setter Property="AutomationProperties.Name" Value="{DynamicResource L_BulkFavorite}"/>
+            <Setter Property="ToolTip.Tip" Value="{DynamicResource L_BulkFavorite}"/>
+        </Style>
+        <Style Selector="Button.trackFavoriteAction.isFavorite">
+            <Setter Property="AutomationProperties.Name" Value="{DynamicResource L_BulkUnfavorite}"/>
+            <Setter Property="ToolTip.Tip" Value="{DynamicResource L_BulkUnfavorite}"/>
+        </Style>
+        <Style Selector="ToggleButton.trackFavoriteAction">
+            <Setter Property="ToolTip.Tip" Value="{DynamicResource L_BulkFavorite}"/>
+        </Style>
+        <Style Selector="ToggleButton.trackFavoriteAction:checked">
+            <Setter Property="ToolTip.Tip" Value="{DynamicResource L_BulkUnfavorite}"/>
+        </Style>
         <!-- Implicit DataGrid styles -->
         <Style Selector="DataGrid">
             <Setter Property="Background" Value="{DynamicResource AppContentBrush}"/>
@@ -761,6 +845,16 @@
         </Style>
         <Style Selector="ComboBoxItem">
             <Setter Property="FontSize" Value="11"/>
+        </Style>
+        <Style Selector="ListBox#NavListBox.compact-shell ListBoxItem /template/ Border#Bd">
+            <Setter Property="Padding" Value="12,3,10,3"/>
+            <Setter Property="Margin" Value="8,1"/>
+        </Style>
+        <Style Selector="Border.sourceBadge:focus-visible">
+            <Setter Property="Background" Value="{DynamicResource AppAccentSoftBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.fullTitleOnFocus:focus-visible">
+            <Setter Property="Background" Value="{DynamicResource AppAccentSoftBrush}"/>
         </Style>
         <Style Selector="DataGridColumnHeader">
             <Setter Property="Background" Value="{DynamicResource AppColumnHeaderBrush}"/>
@@ -955,7 +1049,7 @@
         </Grid.RowDefinitions>
 
         <!-- ═══ SIDEBAR ═══ -->
-        <Grid Grid.Column="0" Grid.Row="0" Background="{DynamicResource AppSidebarBrush}">
+        <Grid x:Name="MainSidebar" Grid.Column="0" Grid.Row="0" Background="{DynamicResource AppSidebarBrush}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
@@ -966,15 +1060,17 @@
             </Grid.RowDefinitions>
 
             <!-- App title -->
-            <Border Padding="20,18,20,16" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource AppHeaderBorderBrush}">
+            <Border x:Name="SidebarHeader" Padding="20,18,20,16" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource AppHeaderBorderBrush}">
                 <StackPanel>
-                    <Image Height="58"
+                    <Image x:Name="SidebarLogo" Height="58"
                            HorizontalAlignment="Left"
                            Source="avares://Orynivo/Assets/DashboardLogo.png"
                            Stretch="Uniform"/>
                     <TextBlock x:Name="SelectedDriverTextBlock"
-                               Foreground="{DynamicResource AppMutedTextBrush}" FontSize="{DynamicResource FontSizeMeta}" Margin="4,8,4,0"
+                               Foreground="{DynamicResource AppSecondaryTextBrush}" FontSize="{DynamicResource FontSizeCaption}" Margin="4,8,4,0"
                                Text="{DynamicResource L_NoDeviceSelected}"
+                               ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                               TextWrapping="Wrap" MaxLines="2"
                                TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
             </Border>
@@ -1243,7 +1339,7 @@
                 </StackPanel>
                 <TextBlock x:Name="StatusTextBlock"
                            Padding="24,4,24,8"
-                           Foreground="{DynamicResource AppMutedTextBrush}" FontSize="{DynamicResource FontSizeMeta}"
+                           Foreground="{DynamicResource AppSecondaryTextBrush}" FontSize="{DynamicResource FontSizeCaption}"
                            TextWrapping="Wrap"/>
             </StackPanel>
 
@@ -1264,7 +1360,7 @@
                                VerticalAlignment="Center"/>
                 </StackPanel>
             </Button>
-            <Button Grid.Row="4"
+            <Button x:Name="SidebarSettingsButton" Grid.Row="4"
                     HorizontalAlignment="Stretch"
                     FontSize="{DynamicResource FontSizeBody}"
                     Theme="{StaticResource SidebarBtnTheme}"
@@ -1282,6 +1378,7 @@
 
         <!-- ═══ CONTENT ═══ -->
         <Grid Grid.Column="1" Grid.Row="0" Background="{DynamicResource AppContentBrush}">
+          <Grid x:Name="MainContentView">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
@@ -1290,7 +1387,7 @@
             </Grid.RowDefinitions>
 
             <!-- Header -->
-            <Border Background="{DynamicResource AppHeaderBrush}"
+            <Border x:Name="ContentHeaderBorder" Background="{DynamicResource AppHeaderBrush}"
                     BorderThickness="0,0,0,1" BorderBrush="{DynamicResource AppHeaderBorderBrush}"
                     Padding="28,19">
                 <Grid>
@@ -1298,15 +1395,11 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <Button x:Name="BackButton"
@@ -1330,7 +1423,9 @@
                         <TextBlock x:Name="ContentTitleTextBlock"
                                    Grid.Column="1"
                                    FontSize="{DynamicResource FontSizeTitleLarge}" FontWeight="SemiBold" Foreground="{DynamicResource AppPrimaryTextBrush}"
-                                   VerticalAlignment="Top"/>
+                                   VerticalAlignment="Top"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                         <StackPanel Grid.Column="2"
                                     Orientation="Horizontal"
                                     VerticalAlignment="Center">
@@ -1358,26 +1453,28 @@
                                 </StackPanel>
                             </Button>
                         </StackPanel>
+                        <WrapPanel x:Name="ContentHeaderControls" Grid.Row="1" Grid.ColumnSpan="3"
+                                   Margin="0,12,0,0"
+                                   Orientation="Horizontal"
+                                   HorizontalAlignment="Stretch">
                         <CheckBox x:Name="EntityFavoritesOnlyCheckBox"
-                                Grid.Column="3"
-                                Margin="14,0,0,0"
+                                Margin="0,0,8,8"
                                 VerticalAlignment="Center"
                                 IsVisible="False"
                                 Theme="{StaticResource HeaderCheckBoxTheme}"
                                 Content="{DynamicResource L_Favorites}"
                                 IsCheckedChanged="EntityFavoritesOnlyCheckBox_OnChanged"/>
                         <Button x:Name="TrackFilterButton"
-                                Grid.Column="4"
-                                Margin="14,0,0,0"
+                                Margin="0,0,8,8"
                                 Padding="12,5"
                                 VerticalAlignment="Center"
                                 IsVisible="False"
                                 Theme="{StaticResource HeaderFilterButtonTheme}"
                                 Content="{DynamicResource L_Filter}"
+                                ToolTip.Tip="{DynamicResource L_TracksIntroHint}"
                                 Click="TrackFilterButton_OnClick"/>
                         <Button x:Name="SaveSmartPlaylistButton"
-                                Grid.Column="5"
-                                Margin="8,0,0,0"
+                                Margin="0,0,8,8"
                                 Padding="12,5"
                                 VerticalAlignment="Center"
                                 IsVisible="False"
@@ -1387,12 +1484,11 @@
                                 Click="SaveSmartPlaylistButton_OnClick">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="⚡" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{DynamicResource L_SaveSmartPlaylist}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="SaveSmartPlaylistLabel" Text="{DynamicResource L_SaveSmartPlaylist}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                         <Button x:Name="RestoreQueueButton"
-                                Grid.Column="4"
-                                Margin="8,0,0,0"
+                                Margin="0,0,8,8"
                                 Padding="12,5"
                                 VerticalAlignment="Center"
                                 IsVisible="False"
@@ -1401,35 +1497,31 @@
                                 Content="{DynamicResource L_RestoreQueue}"
                                 Click="RestoreQueueButton_OnClick"/>
                         <Button x:Name="InfiniteMixButton"
-                                Grid.Column="3"
-                                Margin="8,0,0,0"
+                                Margin="0,0,8,8"
                                 Padding="12,5"
                                 VerticalAlignment="Center"
                                 IsVisible="False"
                                 Theme="{StaticResource HeaderFilterButtonTheme}"
                                 Content="{DynamicResource L_InfiniteMixStart}"
                                 Click="InfiniteMixButton_OnClick"/>
-                        <StackPanel x:Name="InfiniteMixActionsPanel"
-                                    Grid.Column="4"
-                                    Orientation="Horizontal"
-                                    VerticalAlignment="Center"
+                        <WrapPanel x:Name="InfiniteMixActionsPanel"
+                                   Orientation="Horizontal"
                                     IsVisible="False">
                             <Button x:Name="InfiniteMixAdjustButton"
-                                    Margin="8,0,0,0"
+                                    Margin="0,0,8,8"
                                     Padding="12,5"
                                     Theme="{StaticResource HeaderFilterButtonTheme}"
                                     Content="{DynamicResource L_InfiniteMixAdjust}"
                                     Click="InfiniteMixAdjustButton_OnClick"/>
                             <Button x:Name="InfiniteMixReplaceNextButton"
-                                    Margin="8,0,0,0"
+                                    Margin="0,0,8,8"
                                     Padding="12,5"
                                     Theme="{StaticResource HeaderFilterButtonTheme}"
                                     Content="{DynamicResource L_InfiniteMixReplaceNext}"
                                     Click="InfiniteMixReplaceNextButton_OnClick"/>
-                        </StackPanel>
+                        </WrapPanel>
                         <Button x:Name="ClearQueueButton"
-                                Grid.Column="5"
-                                Margin="8,0,0,0"
+                                Margin="0,0,8,8"
                                 Padding="12,5"
                                 VerticalAlignment="Center"
                                 IsVisible="False"
@@ -1437,36 +1529,26 @@
                                 Content="{DynamicResource L_ClearQueue}"
                                 Click="ClearQueueButton_OnClick"/>
                         <Button x:Name="SaveQueueAsPlaylistButton"
-                                Grid.Column="6"
-                                Margin="8,0,0,0"
+                                Margin="0,0,8,8"
                                 Padding="12,5"
                                 VerticalAlignment="Center"
                                 IsVisible="False"
                                 Theme="{StaticResource HeaderFilterButtonTheme}"
                                 Content="{DynamicResource L_SaveQueueAsPlaylist}"
                                 Click="SaveQueueAsPlaylistButton_OnClick"/>
-                        <TextBox x:Name="SearchTextBox"
-                                Grid.Column="6"
-                                 Width="250"
-                                 Height="36"
-                                 Margin="20,0,0,0"
-                                 VerticalContentAlignment="Center"
-                                 Background="{DynamicResource AppInputBrush}"
-                                 Foreground="{DynamicResource AppPrimaryTextBrush}"
-                                 BorderBrush="{DynamicResource AppHeaderBorderBrush}"
-                                 CornerRadius="18"
-                                 PlaceholderText="{DynamicResource L_Search}"
-                                 ToolTip.Tip="{DynamicResource L_Search}"
-                                 TextChanged="SearchTextBox_OnTextChanged"/>
                         <Border x:Name="AlbumViewModeBorder"
-                                Grid.Column="7"
-                                Margin="20,0,0,0"
+                                Margin="0,0,8,8"
                                 Padding="3"
                                 Background="{DynamicResource AppButtonBrush}"
                                 BorderBrush="{DynamicResource AppButtonBorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="14"
                                 IsVisible="False">
+                            <Border.Styles>
+                                <Style Selector="Border#AlbumViewModeBorder.albums-view">
+                                    <Setter Property="ToolTip.Tip" Value="{DynamicResource L_AlbumsIntroHint}"/>
+                                </Style>
+                            </Border.Styles>
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton x:Name="AlbumTableViewRadioButton"
                                              GroupName="AlbumViewMode"
@@ -1484,8 +1566,7 @@
                             </StackPanel>
                         </Border>
                         <Border x:Name="PlexViewModeBorder"
-                                Grid.Column="7"
-                                Margin="20,0,0,0"
+                                Margin="0,0,8,8"
                                 Padding="3"
                                 Background="{DynamicResource AppButtonBrush}"
                                 BorderBrush="{DynamicResource AppButtonBorderBrush}"
@@ -1529,8 +1610,7 @@
                             </StackPanel>
                         </Border>
                         <Border x:Name="OrynivoServerViewModeBorder"
-                                Grid.Column="7"
-                                Margin="20,0,0,0"
+                                Margin="0,0,8,8"
                                 Padding="3"
                                 Background="{DynamicResource AppButtonBrush}"
                                 BorderBrush="{DynamicResource AppButtonBorderBrush}"
@@ -1560,31 +1640,59 @@
                                              IsCheckedChanged="OrynivoServerViewModeRadioButton_OnChecked"/>
                             </StackPanel>
                         </Border>
-                        <StackPanel x:Name="BulkEditBar"
-                                    Grid.Row="1"
-                                    Grid.ColumnSpan="8"
-                                    Margin="0,14,0,0"
-                                    Orientation="Horizontal"
-                                    Spacing="10"
-                                    VerticalAlignment="Center"
-                                    IsVisible="False">
+                            <TextBox x:Name="SearchTextBox"
+                                     Width="352"
+                                     Height="36"
+                                     Margin="0,0,8,8"
+                                     VerticalAlignment="Center"
+                                     VerticalContentAlignment="Center"
+                                     Background="{DynamicResource AppInputBrush}"
+                                     Foreground="{DynamicResource AppPrimaryTextBrush}"
+                                     BorderBrush="{DynamicResource AppHeaderBorderBrush}"
+                                     CornerRadius="18"
+                                     PlaceholderText="{DynamicResource L_Search}"
+                                     ToolTip.Tip="{DynamicResource L_Search}"
+                                     TextChanged="SearchTextBox_OnTextChanged"/>
+                            <Border VerticalAlignment="Center"
+                                    IsVisible="{Binding IsVisible, ElementName=SearchTextBox}">
+                                <TextBlock x:Name="SearchScopeTextBlock"
+                                           Margin="0,0,8,8"
+                                           MaxWidth="244"
+                                           IsVisible="False"
+                                           Foreground="{DynamicResource AppSecondaryTextBrush}"
+                                           FontSize="{DynamicResource FontSizeCaption}"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                            </Border>
+                        </WrapPanel>
+                        <WrapPanel x:Name="BulkEditBar"
+                                   Grid.Row="2"
+                                   Grid.ColumnSpan="3"
+                                   Margin="0,14,0,0"
+                                   Orientation="Horizontal"
+                                   VerticalAlignment="Center"
+                                   IsVisible="False">
                             <TextBlock x:Name="BulkSelectionTextBlock"
+                                       Margin="0,0,10,8"
                                        VerticalAlignment="Center"
                                        FontSize="{DynamicResource FontSizeCaption}"
                                        Foreground="{DynamicResource AppMutedTextBrush}"/>
                             <Button x:Name="BulkFavoriteButton"
+                                    Margin="0,0,10,8"
                                     Padding="12,5"
                                     VerticalAlignment="Center"
                                     Theme="{StaticResource HeaderFilterButtonTheme}"
                                     Content="{DynamicResource L_BulkFavorite}"
                                     Click="BulkFavoriteButton_OnClick"/>
                             <Button x:Name="BulkUnfavoriteButton"
+                                    Margin="0,0,10,8"
                                     Padding="12,5"
                                     VerticalAlignment="Center"
                                     Theme="{StaticResource HeaderFilterButtonTheme}"
                                     Content="{DynamicResource L_BulkUnfavorite}"
                                     Click="BulkUnfavoriteButton_OnClick"/>
                             <ComboBox x:Name="BulkRatingComboBox"
+                                      Margin="0,0,10,8"
                                       Width="190"
                                       Height="30"
                                       VerticalAlignment="Center"
@@ -1594,6 +1702,7 @@
                                       ToolTip.Tip="{DynamicResource L_BulkRating}"
                                       SelectionChanged="BulkRatingComboBox_OnSelectionChanged"/>
                             <TextBox x:Name="BulkGenreTextBox"
+                                     Margin="0,0,10,8"
                                      Width="170"
                                      Height="30"
                                      VerticalAlignment="Center"
@@ -1603,14 +1712,15 @@
                                      PlaceholderText="{DynamicResource L_BulkGenre}"
                                      ToolTip.Tip="{DynamicResource L_BulkGenreTooltip}"/>
                             <Button x:Name="BulkGenreApplyButton"
+                                    Margin="0,0,10,8"
                                     Padding="12,5"
                                     VerticalAlignment="Center"
                                     Theme="{StaticResource HeaderFilterButtonTheme}"
                                     Content="{DynamicResource L_BulkGenreApply}"
                                     Click="BulkGenreApplyButton_OnClick"/>
-                        </StackPanel>
-                        <Border x:Name="LibraryLoadNotice" Grid.Row="2"
-                                Grid.ColumnSpan="8" Margin="0,12,0,0" Padding="12"
+                        </WrapPanel>
+                        <Border x:Name="LibraryLoadNotice" Grid.Row="3"
+                                Grid.ColumnSpan="3" Margin="0,12,0,0" Padding="12"
                                 IsVisible="False" CornerRadius="8"
                                 Background="{DynamicResource AppInputBrush}"
                                 BorderBrush="{DynamicResource AppHeaderBorderBrush}"
@@ -1630,8 +1740,8 @@
                                            FontSize="{DynamicResource FontSizeBody}"/>
                             </DockPanel>
                         </Border>
-                        <Border x:Name="LibraryEmptyNotice" Grid.Row="2"
-                                Grid.ColumnSpan="8" Margin="0,12,0,0" Padding="12"
+                        <Border x:Name="LibraryEmptyNotice" Grid.Row="3"
+                                Grid.ColumnSpan="3" Margin="0,12,0,0" Padding="12"
                                 IsVisible="False" CornerRadius="8"
                                 Background="{DynamicResource AppInputBrush}"
                                 BorderBrush="{DynamicResource AppHeaderBorderBrush}"
@@ -1656,10 +1766,11 @@
             <Popup x:Name="TrackFilterPopup"
                    Grid.Row="0"
                    PlacementTarget="{Binding ElementName=TrackFilterButton}"
-                   Placement="Bottom"
+                   Placement="BottomEdgeAlignedLeft"
+                   VerticalOffset="8"
+                   ShouldUseOverlayLayer="True"
                    IsLightDismissEnabled="True">
-                <Border Margin="0,8,0,0"
-                        Width="640"
+                <Border Width="440"
                         MaxHeight="430"
                         Padding="14"
                         CornerRadius="10"
@@ -1668,10 +1779,49 @@
                         BorderThickness="1">
                     <ScrollViewer VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel x:Name="TrackFilterPanel"/>
+                        <StackPanel x:Name="TrackFilterPanel" KeyDown="TrackFilterPanel_OnKeyDown"/>
                     </ScrollViewer>
                 </Border>
             </Popup>
+
+            <Border x:Name="TracksSetupPanel"
+                    Grid.Row="1" Margin="28,18,28,12" Padding="26,22"
+                    HorizontalAlignment="Left" VerticalAlignment="Top" MaxWidth="580"
+                    Background="{DynamicResource AppSurfaceBrush}"
+                    BorderBrush="{DynamicResource AppHeaderBorderBrush}"
+                    BorderThickness="1" CornerRadius="14" IsVisible="False">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{DynamicResource L_LibrarySetupTitle}"
+                               FontSize="{DynamicResource FontSizeTitle}" FontWeight="SemiBold"
+                               Foreground="{DynamicResource AppPrimaryTextBrush}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{DynamicResource L_LibraryEmptyHint}"
+                               Foreground="{DynamicResource AppSecondaryTextBrush}"
+                               FontSize="{DynamicResource FontSizeBody}" TextWrapping="Wrap"/>
+                    <WrapPanel Orientation="Horizontal">
+                        <Button x:Name="TracksSetupDirectoriesButton"
+                                Classes="setupAction setupPrimary" Margin="0,0,8,6" Padding="14,8"
+                                AutomationProperties.Name="{DynamicResource L_LibrarySetupAddFolders}"
+                                Theme="{StaticResource HeaderFilterButtonTheme}"
+                                Click="LibrarySetupButton_OnClick">
+                            <TextBlock Text="{DynamicResource L_LibrarySetupAddFolders}" TextWrapping="Wrap"/>
+                        </Button>
+                        <Button x:Name="TracksSetupServerButton"
+                                Classes="setupAction" Margin="0,0,8,6" Padding="14,8"
+                                AutomationProperties.Name="{DynamicResource L_LibrarySetupConnectServer}"
+                                Theme="{StaticResource HeaderFilterButtonTheme}"
+                                Click="LibraryServerSetupButton_OnClick">
+                            <TextBlock Text="{DynamicResource L_LibrarySetupConnectServer}" TextWrapping="Wrap"/>
+                        </Button>
+                        <Button x:Name="TracksSetupOutputButton"
+                                Classes="setupAction" Margin="0,0,0,6" Padding="14,8"
+                                AutomationProperties.Name="{DynamicResource L_OutputDevice}"
+                                Theme="{StaticResource HeaderFilterButtonTheme}"
+                                Click="OutputPickerSettingsButton_OnClick">
+                            <TextBlock Text="{DynamicResource L_OutputDevice}" TextWrapping="Wrap"/>
+                        </Button>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
 
             <Border x:Name="LibraryIntroCard"
                     Grid.Row="1"
@@ -2503,8 +2653,17 @@
                         </Grid>
                     </Border>
 
-                    <Grid Grid.Row="1" Margin="28,0,28,24">
+                    <Grid Grid.Row="1" Margin="28,0,28,24" RowDefinitions="Auto,*">
+                        <Button x:Name="PodcastEpisodePlayButton"
+                                Margin="0,0,0,8"
+                                Padding="16,0"
+                                HorizontalAlignment="Left"
+                                Theme="{StaticResource HeaderFilterButtonTheme}"
+                                Content="{DynamicResource L_PlayRadio}"
+                                IsEnabled="{ReflectionBinding #PodcastEpisodesDataGrid.SelectedItem, Converter={x:Static conv:ObjectConverters.IsNotNull}}"
+                                Click="PodcastEpisodePlayButton_OnClick"/>
                         <DataGrid x:Name="PodcastEpisodesDataGrid"
+                                  Grid.Row="1"
                                   x:DataType="local:PodcastEpisodeViewModel"
                                   Background="{DynamicResource AppContentBrush}"
                                   BorderThickness="0"
@@ -2517,7 +2676,8 @@
                                   IsReadOnly="True"
                                   SelectionMode="Single"
                                   LoadingRow="TrackDataGrid_OnLoadingRow"
-                            DoubleTapped="PodcastEpisodesDataGrid_OnMouseDoubleClick">
+                                  KeyDown="PodcastEpisodesDataGrid_OnKeyDown"
+                                  DoubleTapped="PodcastEpisodesDataGrid_OnMouseDoubleClick">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="{DynamicResource L_PodcastStatus}"
                                                     Binding="{Binding Status}"
@@ -2545,6 +2705,7 @@
                             </DataGrid.Columns>
                         </DataGrid>
                         <TextBlock x:Name="PodcastEpisodesStatusTextBlock"
+                                   Grid.Row="1"
                                    Margin="12"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
@@ -2739,6 +2900,7 @@
 
                 <!-- Content DataGrid -->
                 <DataGrid x:Name="ContentDataGrid"
+                          HorizontalScrollBarVisibility="Auto"
                           Classes="viewSurface"
                           Grid.Row="1"
                           Background="{DynamicResource AppContentBrush}"
@@ -2778,7 +2940,18 @@
                           Background="{DynamicResource AppContentBrush}"
                           VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="18">
-                    <Border Background="{DynamicResource AppSurfaceBrush}"
+                    <TextBlock x:Name="SearchResultsScopeTextBlock"
+                               IsVisible="False"
+                               Margin="2,0,0,12"
+                               Foreground="{DynamicResource AppSecondaryTextBrush}"
+                               FontSize="{DynamicResource FontSizeCaption}"
+                               TextWrapping="Wrap"/>
+                    <TextBlock x:Name="SearchEmptyTextBlock"
+                               IsVisible="False"
+                               Margin="2,0,0,0"
+                               Foreground="{DynamicResource AppPrimaryTextBrush}"
+                               TextWrapping="Wrap"/>
+                    <Border x:Name="SearchTracksSection" Background="{DynamicResource AppSurfaceBrush}"
                             BorderBrush="{DynamicResource AppAccentBrush}"
                             BorderThickness="1"
                             CornerRadius="0,24,0,24"
@@ -2791,7 +2964,7 @@
                                        Foreground="{DynamicResource AppPrimaryTextBrush}"
                                        Margin="0,0,0,10"/>
                             <DataGrid x:Name="SearchTracksDataGrid"
-                                      MinHeight="180"
+                                      RowHeight="NaN"
                                       MaxHeight="280"
                                       Background="{DynamicResource AppSurfaceBrush}"
                                       BorderThickness="0"
@@ -2804,14 +2977,9 @@
                                       HorizontalGridLinesBrush="{DynamicResource AppGridLineBrush}"
                                       LoadingRow="TrackDataGrid_OnLoadingRow"
                                       DoubleTapped="SearchTracksDataGrid_OnMouseDoubleClick"/>
-                            <TextBlock x:Name="SearchTracksEmptyTextBlock"
-                                       IsVisible="False"
-                                       Foreground="{DynamicResource AppSecondaryTextBrush}"
-                                       Margin="2,10,0,0"
-                                       TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
-                    <Border Background="{DynamicResource AppSurfaceBrush}"
+                    <Border x:Name="SearchAlbumsSection" Background="{DynamicResource AppSurfaceBrush}"
                             BorderBrush="{DynamicResource AppAccentBrush}"
                             BorderThickness="1"
                             CornerRadius="0,24,0,24"
@@ -2824,7 +2992,6 @@
                                        Foreground="{DynamicResource AppPrimaryTextBrush}"
                                        Margin="0,0,0,10"/>
                             <DataGrid x:Name="SearchAlbumsDataGrid"
-                                      MinHeight="160"
                                       MaxHeight="240"
                                       Background="{DynamicResource AppSurfaceBrush}"
                                       BorderThickness="0"
@@ -2837,14 +3004,9 @@
                                       HorizontalGridLinesBrush="{DynamicResource AppGridLineBrush}"
                                       LoadingRow="PlaylistDataGrid_OnLoadingRow"
                                       DoubleTapped="SearchAlbumsDataGrid_OnMouseDoubleClick"/>
-                            <TextBlock x:Name="SearchAlbumsEmptyTextBlock"
-                                       IsVisible="False"
-                                       Foreground="{DynamicResource AppSecondaryTextBrush}"
-                                       Margin="2,10,0,0"
-                                       TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
-                    <Border Background="{DynamicResource AppSurfaceBrush}"
+                    <Border x:Name="SearchArtistsSection" Background="{DynamicResource AppSurfaceBrush}"
                             BorderBrush="{DynamicResource AppAccentBrush}"
                             BorderThickness="1"
                             CornerRadius="0,24,0,24"
@@ -2856,7 +3018,6 @@
                                        Foreground="{DynamicResource AppPrimaryTextBrush}"
                                        Margin="0,0,0,10"/>
                             <DataGrid x:Name="SearchArtistsDataGrid"
-                                      MinHeight="140"
                                       MaxHeight="220"
                                       Background="{DynamicResource AppSurfaceBrush}"
                                       BorderThickness="0"
@@ -2868,11 +3029,6 @@
                                       GridLinesVisibility="Horizontal"
                                       HorizontalGridLinesBrush="{DynamicResource AppGridLineBrush}"
                                       DoubleTapped="SearchArtistsDataGrid_OnMouseDoubleClick"/>
-                            <TextBlock x:Name="SearchArtistsEmptyTextBlock"
-                                       IsVisible="False"
-                                       Foreground="{DynamicResource AppSecondaryTextBrush}"
-                                       Margin="2,10,0,0"
-                                       TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -2896,12 +3052,14 @@
                      Background="{DynamicResource AppContentBrush}"
                      BorderThickness="0"
                      ItemTemplate="{StaticResource AlbumArtworkCardTemplate}"
+                     AutoScrollToSelectedItem="False"
+                     ContainerPrepared="ArtworkListBox_OnContainerPrepared"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      KeyDown="AlbumArtworkListBox_OnKeyDown"
                      DoubleTapped="AlbumArtworkListBox_OnMouseDoubleClick">
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
                         <controls:VirtualizingWrapPanel Margin="16"
-                                                        HorizontalAlignment="Left"
                                                         VerticalAlignment="Top"
                                                         ItemWidth="196"
                                                         ItemHeight="292"/>
@@ -2924,12 +3082,14 @@
                      IsVisible="False"
                      Background="{DynamicResource AppContentBrush}"
                      BorderThickness="0"
+                     AutoScrollToSelectedItem="False"
+                     ContainerPrepared="ArtworkListBox_OnContainerPrepared"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      KeyDown="ArtistArtworkListBox_OnKeyDown"
                      DoubleTapped="ArtistArtworkListBox_OnMouseDoubleClick">
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
                         <controls:VirtualizingWrapPanel Margin="16"
-                                                        HorizontalAlignment="Left"
                                                         VerticalAlignment="Top"
                                                         ItemWidth="216"
                                                         ItemHeight="272"/>
@@ -2970,12 +3130,16 @@
                                                    Stretch="UniformToFill"/>
                                             <Border Classes="coverOverlay"
                                                     Background="#52000000">
-                                                <TextBlock Text="↗"
-                                                           HorizontalAlignment="Right"
-                                                           VerticalAlignment="Top"
-                                                           Margin="0,8,8,0"
-                                                           FontSize="{DynamicResource FontSizeSubtitle}"
-                                                           Foreground="{DynamicResource AppAccentTextBrush}"/>
+                                                <Border HorizontalAlignment="Right"
+                                                        VerticalAlignment="Top"
+                                                        Margin="0,8,8,0"
+                                                        Padding="5,1"
+                                                        CornerRadius="4"
+                                                        Background="#CC000000">
+                                                    <TextBlock Text="↗"
+                                                               FontSize="{DynamicResource FontSizeSubtitle}"
+                                                               Foreground="White"/>
+                                                </Border>
                                             </Border>
                                         </Grid>
                                     </Border>
@@ -3014,6 +3178,11 @@
                                                 Background="{DynamicResource AppSurfaceHoverBrush}"
                                                 BorderBrush="{DynamicResource AppAccentBrush}"
                                                 BorderThickness="1"
+                                                Classes="sourceBadge"
+                                                Focusable="True"
+                                                AutomationProperties.Name="{Binding SourceName}"
+                                                ToolTip.Placement="TopEdgeAlignedLeft"
+                                                ToolTip.IsOpen="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}, Mode=OneWay}"
                                                 ToolTip.Tip="{Binding SourceName}">
                                             <TextBlock Text="{Binding SourceBadge}"
                                                        FontSize="10"
@@ -3032,21 +3201,27 @@
 
             <Border x:Name="AlphabetIndexBorder"
                     Grid.Row="3"
-                    Width="30"
+                    Width="42"
                     Margin="0,0,8,0"
                     HorizontalAlignment="Right"
                     IsVisible="False"
                     Background="{DynamicResource AppContentBrush}"
                     BorderBrush="{DynamicResource AppGridLineBrush}"
                     BorderThickness="1,0,0,0"
-                    PointerPressed="AlphabetIndexBorder_OnPreviewMouseLeftButtonDown"
-                    PointerReleased="AlphabetIndexBorder_OnPreviewMouseLeftButtonUp"
-                    PointerMoved="AlphabetIndexBorder_OnPreviewMouseMove"
                     ZIndex="10">
-                <UniformGrid x:Name="AlphabetIndexPanel"
-                             Rows="27"
-                             Columns="1"
-                             Margin="0,4"/>
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Auto"
+                              AllowAutoHide="False">
+                    <UniformGrid x:Name="AlphabetIndexPanel"
+                                 Rows="27"
+                                 Columns="1"
+                                 MinHeight="540"
+                                 Margin="0,4"
+                                 Background="Transparent"
+                                 PointerPressed="AlphabetIndexPanel_OnPointerPressed"
+                                 PointerReleased="AlphabetIndexPanel_OnPointerReleased"
+                                 PointerMoved="AlphabetIndexPanel_OnPointerMoved"/>
+                </ScrollViewer>
             </Border>
 
             <Border x:Name="ContentLoadingOverlay"
@@ -3535,16 +3710,11 @@
                 </ScrollViewer>
             </Grid>
 
-            <ContentControl x:Name="SettingsViewHost"
-                            Grid.Row="0"
-                            Grid.RowSpan="4"
-                            IsVisible="False"
-                            Background="{DynamicResource AppContentBrush}"
-                            ZIndex="100"/>
+          </Grid>
         </Grid>
 
         <!-- ═══ TRANSPORT BAR ═══ -->
-        <Border Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="1"
+        <Border x:Name="TransportBar" Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="1"
                 Background="{DynamicResource AppTransportBrush}"
                 BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppTransportBorderBrush}"
                 Padding="22,12">
@@ -3556,7 +3726,7 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- Now playing -->
-                <Grid VerticalAlignment="Center" Margin="0,0,16,0">
+                <Grid x:Name="NowPlayingPanel" VerticalAlignment="Center" Margin="0,0,16,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="84"/>
                         <ColumnDefinition Width="*"/>
@@ -3613,29 +3783,116 @@
                         <Image x:Name="NowPlayingArtworkImage" Stretch="UniformToFill"/>
                     </Border>
                     <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="TransportIdleHintTextBlock"
+                                   Text="{DynamicResource L_TransportIdleHint}"
+                                   AutomationProperties.Name="{DynamicResource L_TransportIdleHint}"
+                                   Foreground="{DynamicResource AppTransportPrimaryTextBrush}"
+                                   FontSize="{DynamicResource FontSizeBody}"
+                                   TextWrapping="Wrap">
+                            <TextBlock.IsVisible>
+                                <MultiBinding Converter="{x:Static conv:BoolConverters.And}">
+                                    <Binding Path="Text" ElementName="NowPlayingTitleBlock"
+                                             Converter="{x:Static conv:StringConverters.IsNullOrEmpty}"/>
+                                    <Binding Path="IsEnabled" ElementName="PlayButton"
+                                             Converter="{x:Static conv:BoolConverters.Not}"/>
+                                </MultiBinding>
+                            </TextBlock.IsVisible>
+                        </TextBlock>
                         <TextBlock x:Name="NowPlayingTitleBlock"
+                                   Classes="fullTitleOnFocus"
+                                   ToolTip.Placement="TopEdgeAlignedLeft"
+                                   Focusable="True"
+                                   IsVisible="{Binding Text, RelativeSource={RelativeSource Self}, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"
+                                   AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                   ToolTip.IsOpen="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}"
                                    Foreground="{DynamicResource AppTransportPrimaryTextBrush}" FontSize="{DynamicResource FontSizeBody}" FontWeight="SemiBold"
-                                   TextTrimming="CharacterEllipsis"/>
+                                   TextTrimming="CharacterEllipsis">
+                            <ToolTip.Tip>
+                                <TextBlock Text="{Binding Text, ElementName=NowPlayingTitleBlock}"
+                                           TextWrapping="Wrap" MaxWidth="270"/>
+                            </ToolTip.Tip>
+                        </TextBlock>
                         <Button x:Name="NowPlayingAlbumButton"
                                 Content="{Binding Text, ElementName=NowPlayingAlbumBlock}"
+                                ToolTip.IsOpen="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}"
+                                ToolTip.Placement="TopEdgeAlignedLeft"
+                                ToolTip.ShowOnDisabled="True"
                                 Foreground="{DynamicResource AppSecondaryTextBrush}"
                                 FontSize="{DynamicResource FontSizeMeta}"
                                 Margin="0,2,0,0"
                                 IsEnabled="False"
                                 IsVisible="False"
                                 Theme="{StaticResource EntityLinkButtonTheme}"
-                                Click="NowPlayingAlbumButton_OnClick"/>
-                        <TextBlock x:Name="NowPlayingAlbumBlock" IsVisible="False"/>
+                                Click="NowPlayingAlbumButton_OnClick">
+                            <ToolTip.Tip>
+                                <TextBlock Text="{Binding Text, ElementName=NowPlayingAlbumBlock}"
+                                           TextWrapping="Wrap" MaxWidth="270"/>
+                            </ToolTip.Tip>
+                        </Button>
+                        <TextBlock x:Name="NowPlayingAlbumBlock"
+                                   Classes="fullTitleOnFocus"
+                                   Focusable="True"
+                                   AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                   ToolTip.IsOpen="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}"
+                                   ToolTip.Placement="TopEdgeAlignedLeft"
+                                   Foreground="{DynamicResource AppSecondaryTextBrush}"
+                                   FontSize="{DynamicResource FontSizeMeta}"
+                                   Margin="0,2,0,0"
+                                   TextTrimming="CharacterEllipsis">
+                            <TextBlock.IsVisible>
+                                <MultiBinding Converter="{x:Static conv:BoolConverters.And}">
+                                    <Binding Path="IsEnabled" ElementName="NowPlayingAlbumButton"
+                                             Converter="{x:Static conv:BoolConverters.Not}"/>
+                                    <Binding Path="Text" RelativeSource="{RelativeSource Self}"
+                                             Converter="{x:Static conv:StringConverters.IsNotNullOrEmpty}"/>
+                                </MultiBinding>
+                            </TextBlock.IsVisible>
+                            <ToolTip.Tip>
+                                <TextBlock Text="{Binding Text, ElementName=NowPlayingAlbumBlock}"
+                                           TextWrapping="Wrap" MaxWidth="270"/>
+                            </ToolTip.Tip>
+                        </TextBlock>
                         <Button x:Name="NowPlayingArtistButton"
                                 Content="{Binding Text, ElementName=NowPlayingArtistBlock}"
+                                ToolTip.IsOpen="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}"
+                                ToolTip.Placement="TopEdgeAlignedLeft"
+                                ToolTip.ShowOnDisabled="True"
                                 Foreground="{DynamicResource AppSecondaryTextBrush}"
                                 FontSize="{DynamicResource FontSizeMeta}"
                                 Margin="0,2,0,0"
                                 IsEnabled="False"
+                                IsVisible="{Binding IsEnabled, RelativeSource={RelativeSource Self}}"
                                 Theme="{StaticResource EntityLinkButtonTheme}"
-                                Click="NowPlayingArtistButton_OnClick"/>
-                        <TextBlock x:Name="NowPlayingArtistBlock" IsVisible="False"/>
-                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                Click="NowPlayingArtistButton_OnClick">
+                            <ToolTip.Tip>
+                                <TextBlock Text="{Binding Text, ElementName=NowPlayingArtistBlock}"
+                                           TextWrapping="Wrap" MaxWidth="270"/>
+                            </ToolTip.Tip>
+                        </Button>
+                        <TextBlock x:Name="NowPlayingArtistBlock"
+                                   Classes="fullTitleOnFocus"
+                                   Focusable="True"
+                                   AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                   ToolTip.IsOpen="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}"
+                                   ToolTip.Placement="TopEdgeAlignedLeft"
+                                   Foreground="{DynamicResource AppSecondaryTextBrush}"
+                                   FontSize="{DynamicResource FontSizeMeta}"
+                                   Margin="0,2,0,0"
+                                   TextTrimming="CharacterEllipsis">
+                            <TextBlock.IsVisible>
+                                <MultiBinding Converter="{x:Static conv:BoolConverters.And}">
+                                    <Binding Path="IsEnabled" ElementName="NowPlayingArtistButton"
+                                             Converter="{x:Static conv:BoolConverters.Not}"/>
+                                    <Binding Path="Text" RelativeSource="{RelativeSource Self}"
+                                             Converter="{x:Static conv:StringConverters.IsNotNullOrEmpty}"/>
+                                </MultiBinding>
+                            </TextBlock.IsVisible>
+                            <ToolTip.Tip>
+                                <TextBlock Text="{Binding Text, ElementName=NowPlayingArtistBlock}"
+                                           TextWrapping="Wrap" MaxWidth="270"/>
+                            </ToolTip.Tip>
+                        </TextBlock>
+                        <Grid ColumnDefinitions="Auto,*" Margin="0,2,0,0">
                             <Border x:Name="ReplayGainBadgeBorder"
                                     IsVisible="False"
                                     Margin="0,0,6,0"
@@ -3649,10 +3906,11 @@
                                            FontWeight="SemiBold"/>
                             </Border>
                             <TextBlock x:Name="FileInfoTextBlock"
+                                       Grid.Column="1"
                                        Foreground="{DynamicResource AppMutedTextBrush}"
                                        FontSize="{DynamicResource FontSizeMeta}"
                                        TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
+                        </Grid>
                     </StackPanel>
                 </Grid>
 
@@ -3811,6 +4069,7 @@
                                    VerticalAlignment="Center" HorizontalAlignment="Right"
                                    Margin="0,0,8,0" Text="0:00"/>
                         <controls:WaveformProgressControl x:Name="PositionSlider"
+                                                          AutomationProperties.Name="{DynamicResource L_Playback}"
                                                           Grid.Column="1"
                                                           Height="42"
                                                           Minimum="0" Maximum="1" IsEnabled="False"/>
@@ -3999,6 +4258,11 @@
                 </StackPanel>
             </Grid>
         </Border>
+
+        <ContentControl x:Name="SettingsViewHost"
+                        Grid.Column="1"
+                        IsVisible="False"
+                        Background="{DynamicResource AppContentBrush}"/>
 
     </Grid>
 </Window>

@@ -220,6 +220,66 @@ public static class TrackSearchIndex
             SearchInFields(searcher, analyzer, ["album_artist"], queryText, maxResults));
     }
 
+    /// <summary>Streams track-category hits in bounded relevance-ordered batches.</summary>
+    /// <param name="queryText">Free-text query; partial words are matched.</param>
+    /// <param name="batchSize">Maximum Lucene hits in each batch.</param>
+    /// <param name="cancellationToken">Token that abandons the current search.</param>
+    /// <returns>Successive batches of track IDs and relevance scores.</returns>
+    public static IEnumerable<SearchHitIds> SearchTrackBatches(
+        string queryText, int batchSize = 500, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(queryText) || !Exists())
+            yield break;
+
+        using var directory = FSDirectory.Open(Root);
+        using var reader = DirectoryReader.Open(directory);
+        var searcher = new IndexSearcher(reader);
+        using var analyzer = CreateAnalyzer();
+        var query = BuildPartialWordQuery(analyzer, ["title", "artist", "album"], queryText);
+        if (query is null)
+            yield break;
+
+        foreach (var batch in SearchBatches(searcher, query, batchSize, cancellationToken))
+            yield return batch;
+    }
+
+    /// <summary>Pages one Lucene query without collecting its complete match set.</summary>
+    /// <param name="searcher">Searcher owning the current index snapshot.</param>
+    /// <param name="query">Query to page in score order.</param>
+    /// <param name="batchSize">Maximum Lucene hits in each page.</param>
+    /// <param name="cancellationToken">Token that abandons paging.</param>
+    /// <returns>Successive batches of IDs and relevance scores.</returns>
+    internal static IEnumerable<SearchHitIds> SearchBatches(
+        IndexSearcher searcher, Query query, int batchSize, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchSize);
+        ScoreDoc? after = null;
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var hits = searcher.SearchAfter(after, query, batchSize).ScoreDocs;
+            if (hits.Length == 0)
+                yield break;
+
+            var result = new List<long>(hits.Length);
+            var scores = new Dictionary<long, float>(hits.Length);
+            foreach (var hit in hits)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var doc = searcher.Doc(hit.Doc);
+                if (long.TryParse(doc.Get("id"), out var id))
+                {
+                    result.Add(id);
+                    scores[id] = hit.Score;
+                }
+            }
+            yield return new SearchHitIds(result, scores);
+            after = hits[^1];
+            if (hits.Length < batchSize)
+                yield break;
+        }
+    }
+
     private static Document ToDocument(TrackRecord t)
     {
         var doc = new Document

@@ -44,6 +44,8 @@ namespace Orynivo;
 /// </summary>
 public partial class MainWindow : Window
 {
+    /// <summary>Creates a favorite column with a localized action name that follows each row state.</summary>
+    /// <returns>The favorite action column.</returns>
     private DataGridColumn CreateFavoriteColumn() =>
         new DataGridTemplateColumn
         {
@@ -71,12 +73,16 @@ public partial class MainWindow : Window
                     FontSize = 17
                 };
                 button.Bind(Button.ContentProperty, new Binding(nameof(ContentRow.FavoriteGlyph)));
+                button.Classes.Add("trackFavoriteAction");
+                button.BindClass("isFavorite", new Binding(nameof(ContentRow.IsFavorite)), button);
                 button.Bind(Button.TagProperty, new Binding("."));
                 button.Click += FavoriteButton_OnClick;
                 return button;
             })
         };
 
+    /// <summary>Creates a sortable source badge column with a localized heading.</summary>
+    /// <returns>The source badge column.</returns>
     private DataGridColumn CreateSourceBadgeColumn()
     {
         var column = new DataGridTemplateColumn
@@ -137,13 +143,23 @@ public partial class MainWindow : Window
         return column;
     }
 
+    /// <summary>Creates a sortable artist or album navigation column.</summary>
+    /// <param name="header">The localized column heading.</param>
+    /// <param name="property">The bound content-row property.</param>
+    /// <param name="width">The default fixed width in pixels.</param>
+    /// <param name="star">Whether the column shares remaining width.</param>
+    /// <param name="entityType">The artist or album navigation target.</param>
+    /// <param name="starWeight">The proportional width allocation.</param>
+    /// <param name="wrapIdentity">Whether identity text uses two compact lines.</param>
+    /// <returns>The configured navigation column.</returns>
     private DataGridTemplateColumn CreateEntityLinkColumn(
         string header,
         string property,
         double width,
         bool star,
         string entityType,
-        double starWeight = 1)
+        double starWeight = 1,
+        bool wrapIdentity = false)
     {
         EventHandler<RoutedEventArgs> clickHandler = entityType == "Artist"
             ? ArtistLinkButton_OnClick
@@ -156,12 +172,35 @@ public partial class MainWindow : Window
             Width = star
                 ? new DataGridLength(starWeight, DataGridLengthUnitType.Star)
                 : new DataGridLength(width),
-            CellTemplate = new FuncDataTemplate<ContentRow>((row, _) =>
+            CellTemplate = new FuncDataTemplate<ContentRow>((_, _) =>
             {
                 var button = new Button
                 {
                     Theme = FindResource<ControlTheme>("EntityLinkButtonTheme")
                 };
+                if (wrapIdentity)
+                {
+                    button.Classes.Add("trackIdentity");
+                    var fullName = new TextBlock
+                    {
+                        TextWrapping = TextWrapping.Wrap,
+                        MaxWidth = 360,
+                        Foreground = FindResource<IBrush>("AppPrimaryTextBrush")
+                    };
+                    fullName.Bind(TextBlock.TextProperty, new Binding(nameof(Button.Content)) { Source = button });
+                    button.Bind(ToolTip.IsOpenProperty,
+                        new Binding(nameof(IsKeyboardFocusWithin)) { Source = button });
+                    ToolTip.SetPlacement(button, PlacementMode.BottomEdgeAlignedLeft);
+                    ToolTip.SetTip(button, new ToolTip
+                    {
+                        Background = FindResource<IBrush>("AppSurfaceBrush"),
+                        Foreground = FindResource<IBrush>("AppPrimaryTextBrush"),
+                        BorderBrush = FindResource<IBrush>("AppGridLineBrush"),
+                        BorderThickness = new Thickness(1),
+                        Padding = new Thickness(8, 4),
+                        Content = fullName
+                    });
+                }
                 button.Bind(Button.ContentProperty, new Binding(property));
                 button.Bind(Button.TagProperty, new Binding("."));
                 button.Click += clickHandler;
@@ -578,12 +617,21 @@ public partial class MainWindow : Window
                 AddTrackColumns(includeFavorite: true, includeSource: true, includeGenreByDefault: true);
                 AddQueueActions();
                 break;
-            default: // Tracks
+            case "Tracks":
+                AddTrackColumns(includeFavorite: true, includeSource: true, includeGenreByDefault: false, includeDurationAndFormatByDefault: false);
+                break;
+            default:
                 AddTrackColumns(includeFavorite: true, includeSource: true, includeGenreByDefault: true);
                 break;
         }
 
+        var useDefaultQueueOrder = view == "Queue" && !_settings.DataGridColumnOrders.ContainsKey(widthKey);
+        var useDefaultTrackOrder = view == "Tracks" && !_settings.DataGridColumnOrders.ContainsKey(widthKey);
         DataGridColumnChooser.Apply(grid, widthKey, _settings);
+        if (view == "Queue")
+            SetQueueIdentityColumns(grid, useDefaultQueueOrder);
+        else if (view == "Tracks")
+            SetTrackIdentityColumns(grid, useDefaultTrackOrder);
         RestoreColumnWidths(widthKey, grid);
 
         void AddEntityLink(
@@ -596,7 +644,8 @@ public partial class MainWindow : Window
             double starWeight = 1,
             bool defaultVisible = true)
         {
-            var column = CreateEntityLinkColumn(header, prop, width, star, entityType, starWeight);
+            var column = CreateEntityLinkColumn(header, prop, width, star, entityType, starWeight,
+                wrapIdentity: view == "Tracks");
             column.Tag = key;
             column.IsVisible = defaultVisible;
             grid.Columns.Add(column);
@@ -633,6 +682,42 @@ public partial class MainWindow : Window
                     })
                 };
             }
+            else if (view == "Tracks" && key == "title")
+            {
+                column = new DataGridTemplateColumn
+                {
+                    Header = header,
+                    SortMemberPath = GetContentRowSortMemberPath(prop),
+                    Width = new DataGridLength(starWeight, DataGridLengthUnitType.Star),
+                    CellTemplate = new FuncDataTemplate<ContentRow>((row, _) =>
+                    {
+                        var title = new TextBlock
+                        {
+                            Focusable = true,
+                            TextWrapping = TextWrapping.Wrap,
+                            MaxLines = 2,
+                            TextTrimming = TextTrimming.CharacterEllipsis
+                        };
+                        title.Bind(TextBlock.TextProperty, new Binding(prop));
+                        var fullTitle = new TextBlock
+                        {
+                            TextWrapping = TextWrapping.Wrap,
+                            TextTrimming = TextTrimming.None,
+                            MaxLines = 0,
+                            MaxWidth = 270
+                        };
+                        fullTitle.Bind(TextBlock.TextProperty, new Binding(prop) { Source = row });
+                        ToolTip.SetTip(title, fullTitle);
+                        title.Bind(Avalonia.Automation.AutomationProperties.NameProperty,
+                            new Binding(prop));
+                        title.Bind(ToolTip.IsOpenProperty,
+                            new Binding(nameof(IsKeyboardFocusWithin)) { Source = title });
+                        title.Classes.Add("fullTitleOnFocus");
+                        ToolTip.SetPlacement(title, PlacementMode.BottomEdgeAlignedLeft);
+                        return title;
+                    }, supportsRecycling: false)
+                };
+            }
             else
             {
                 column = new DataGridTextColumn
@@ -648,18 +733,22 @@ public partial class MainWindow : Window
             grid.Columns.Add(column);
         }
 
-        void AddTrackColumns(bool includeFavorite, bool includeSource, bool includeGenreByDefault)
+        void AddTrackColumns(
+            bool includeFavorite,
+            bool includeSource,
+            bool includeGenreByDefault,
+            bool includeDurationAndFormatByDefault = true)
         {
             if (includeFavorite)
                 AddFavorite();
             if (includeSource)
                 AddSourceBadge();
-            Add(LocalizationManager.Current.Title, nameof(ContentRow.Title), 0, "title", star: true, starWeight: 2.3);
-            AddEntityLink(LocalizationManager.Current.Artist, nameof(ContentRow.Artist), 0, "artist", true, "Artist", 1.05);
-            AddEntityLink(LocalizationManager.Current.Album, nameof(ContentRow.Album), 0, "album", true, "Album", 1.05);
+            Add(LocalizationManager.Current.Title, nameof(ContentRow.Title), 0, "title", star: true, starWeight: view == "Tracks" ? 1.5 : 2.3);
+            AddEntityLink(LocalizationManager.Current.Artist, nameof(ContentRow.Artist), 0, "artist", true, "Artist", view == "Tracks" ? 1.25 : 1.05);
+            AddEntityLink(LocalizationManager.Current.Album, nameof(ContentRow.Album), 0, "album", true, "Album", view == "Tracks" ? 1.25 : 1.05);
             Add(LocalizationManager.Current.Genre, nameof(ContentRow.Genre), 120, "genre", defaultVisible: includeGenreByDefault);
-            Add(LocalizationManager.Current.Duration, nameof(ContentRow.Duration), 80, "duration", right: true);
-            Add(LocalizationManager.Current.Format, nameof(ContentRow.Format), 80, "format");
+            Add(LocalizationManager.Current.Duration, nameof(ContentRow.Duration), 80, "duration", right: true, defaultVisible: includeDurationAndFormatByDefault);
+            Add(LocalizationManager.Current.Format, nameof(ContentRow.Format), 80, "format", defaultVisible: includeDurationAndFormatByDefault);
             Add(LocalizationManager.Current.AlbumArtist, nameof(ContentRow.AlbumArtist), 180, "albumArtist", defaultVisible: false);
             Add(LocalizationManager.Current.Year, nameof(ContentRow.Year), 80, "year", right: true, defaultVisible: false);
             Add(LocalizationManager.Current.TrackNumber, nameof(ContentRow.TrackNumber), 90, "trackNumber", right: true, defaultVisible: false);
@@ -676,7 +765,9 @@ public partial class MainWindow : Window
             Add(LocalizationManager.Current.AddedAt, nameof(ContentRow.AddedAt), 110, "addedAt", defaultVisible: false);
             Add(LocalizationManager.Current.ReplayGainTrackColumn, nameof(ContentRow.ReplayGainTrack), 120, "replayGainTrack", right: true, defaultVisible: false);
             Add(LocalizationManager.Current.ReplayGainAlbumColumn, nameof(ContentRow.ReplayGainAlbum), 120, "replayGainAlbum", right: true, defaultVisible: false);
-            grid.Columns.Add(CreatePersonalRatingColumn());
+            var personalRatingColumn = CreatePersonalRatingColumn();
+            personalRatingColumn.IsVisible = view != "Tracks";
+            grid.Columns.Add(personalRatingColumn);
             var musicBrainzRatingColumn = CreateMusicBrainzRatingColumn();
             musicBrainzRatingColumn.IsVisible = false;
             grid.Columns.Add(musicBrainzRatingColumn);
@@ -760,6 +851,51 @@ public partial class MainWindow : Window
                     return panel;
                 })
             });
+        }
+    }
+
+    /// <summary>Keeps queue titles, artists and albums readable when metadata overflows.</summary>
+    /// <param name="grid">The queue table.</param>
+    /// <param name="useDefaultOrder">Whether the queue has no saved column order.</param>
+    private static void SetQueueIdentityColumns(DataGrid grid, bool useDefaultOrder)
+    {
+        SetIdentityColumnMinimums(grid, useDefaultOrder, 1);
+    }
+
+    /// <summary>Fits the default Tracks identities and source heading at compact widths.</summary>
+    /// <param name="grid">The Tracks table.</param>
+    /// <param name="useDefaultOrder">Whether the user has not saved a column order.</param>
+    private static void SetTrackIdentityColumns(DataGrid grid, bool useDefaultOrder)
+    {
+        SetIdentityColumnMinimums(grid, useDefaultOrder, 0);
+        // Size the localized source heading before restoring any user-set width.
+        // Extra metadata remains available through the column chooser and scroll bar.
+        var sourceColumn = grid.Columns.Single(column => Equals(column.Tag, "source"));
+        sourceColumn.Width = DataGridLength.SizeToHeader;
+    }
+
+    /// <summary>Applies readable minimum widths and an optional default identity order.</summary>
+    /// <param name="grid">The table whose identity columns are being configured.</param>
+    /// <param name="useDefaultOrder">Whether the user has not saved a column order.</param>
+    /// <param name="firstDisplayIndex">The display index of the title column.</param>
+    private static void SetIdentityColumnMinimums(
+        DataGrid grid,
+        bool useDefaultOrder,
+        int firstDisplayIndex)
+    {
+        var identityColumns = new[]
+        {
+            (Key: "title", MinWidth: 144d),
+            (Key: "artist", MinWidth: 104d),
+            (Key: "album", MinWidth: 110d)
+        };
+        for (var index = 0; index < identityColumns.Length; index++)
+        {
+            var (key, minWidth) = identityColumns[index];
+            var column = grid.Columns.Single(column => Equals(column.Tag, key));
+            column.MinWidth = minWidth;
+            if (useDefaultOrder)
+                column.DisplayIndex = index + firstDisplayIndex;
         }
     }
 }

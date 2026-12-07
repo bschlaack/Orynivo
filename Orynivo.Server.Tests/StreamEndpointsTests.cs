@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -159,6 +160,83 @@ public sealed class StreamEndpointsTests : IAsyncLifetime
         File.Delete(MediaPath);
         using var missing = Request(); using var response = await _client.SendAsync(missing);
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    /// <summary>Serves an unaligned CUE segment with exact channel bytes and a regenerated DSF header.</summary>
+    /// <returns>The endpoint assertion task.</returns>
+    [Fact]
+    public async Task DsfCueSegment_ProjectsChannelsAndSupportsRanges()
+    {
+        const int block = 4096;
+        const int headerSize = 92;
+        const int rate = 5644800;
+        const int firstByte = 4092;
+        const int segmentBytes = 4100;
+        var source = new byte[headerSize + block * 6];
+        "DSD "u8.CopyTo(source);
+        BinaryPrimitives.WriteInt64LittleEndian(source.AsSpan(4), 28);
+        BinaryPrimitives.WriteInt64LittleEndian(source.AsSpan(12), source.Length);
+        "fmt "u8.CopyTo(source.AsSpan(28));
+        BinaryPrimitives.WriteInt64LittleEndian(source.AsSpan(32), 52);
+        BinaryPrimitives.WriteInt32LittleEndian(source.AsSpan(40), 1);
+        BinaryPrimitives.WriteInt32LittleEndian(source.AsSpan(48), 2);
+        BinaryPrimitives.WriteInt32LittleEndian(source.AsSpan(52), 2);
+        BinaryPrimitives.WriteInt32LittleEndian(source.AsSpan(56), rate);
+        BinaryPrimitives.WriteInt32LittleEndian(source.AsSpan(60), 1);
+        BinaryPrimitives.WriteInt64LittleEndian(source.AsSpan(64), block * 3 * 8);
+        BinaryPrimitives.WriteInt32LittleEndian(source.AsSpan(72), block);
+        "data"u8.CopyTo(source.AsSpan(80));
+        BinaryPrimitives.WriteInt64LittleEndian(source.AsSpan(84), block * 6 + 12);
+        for (var index = headerSize; index < source.Length; index++)
+            source[index] = (byte)(index % 251);
+
+        var path = Path.Combine(_root, "album.dsf");
+        await File.WriteAllBytesAsync(path, source);
+        long id;
+        using (var db = new AudioDatabase(DatabasePath))
+        {
+            db.Upsert(new TrackRecord
+            {
+                Path = "cue://track/002?sheet=album.cue",
+                SourcePath = path,
+                FileName = "album.dsf",
+                SegmentStart = firstByte * 8d / rate,
+                SegmentEnd = (firstByte + segmentBytes) * 8d / rate,
+                Format = "dsf"
+            });
+            id = db.GetTrackListPage(0, 10).Single(track => track.Path.StartsWith("cue://")).Id;
+        }
+
+        var route = $"/api/stream/{id}/dsf";
+        using var request = Request(route);
+        using var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("audio/dsf", response.Content.Headers.ContentType!.MediaType);
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        Assert.Equal(headerSize + 4 * block, bytes.Length);
+        Assert.Equal(bytes.Length, BinaryPrimitives.ReadInt64LittleEndian(bytes.AsSpan(12)));
+        Assert.Equal(segmentBytes * 8, BinaryPrimitives.ReadInt64LittleEndian(bytes.AsSpan(64)));
+        for (var channel = 0; channel < 2; channel++)
+        {
+            for (var index = 0; index < 2 * block; index++)
+            {
+                var sourceByte = firstByte + index;
+                var sourceOffset = headerSize + (sourceByte / block * 2 + channel) * block + sourceByte % block;
+                var outputOffset = headerSize + (index / block * 2 + channel) * block + index % block;
+                Assert.Equal(index < segmentBytes ? source[sourceOffset] : (byte)0, bytes[outputOffset]);
+            }
+        }
+
+        using var range = Request(route);
+        range.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(4091, 10010);
+        using var partial = await _client.SendAsync(range);
+        Assert.Equal(HttpStatusCode.PartialContent, partial.StatusCode);
+        Assert.Equal($"bytes 4091-10010/{bytes.Length}", partial.Content.Headers.ContentRange!.ToString());
+        Assert.Equal(bytes[4091..10011], await partial.Content.ReadAsByteArrayAsync());
+
+        using var unsupported = Request($"/api/stream/{_trackId}/dsf");
+        using var unsupportedResponse = await _client.SendAsync(unsupported);
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, unsupportedResponse.StatusCode);
     }
 
     /// <summary>Invalid transcode options reject before any FFmpeg process is needed.</summary>

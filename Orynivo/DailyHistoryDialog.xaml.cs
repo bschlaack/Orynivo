@@ -84,6 +84,7 @@ public partial class DailyHistoryDialog : Window
             HistoryDataGrid);
         DataGridColumnChooser.Attach(HistoryDataGrid, "DailyHistory", _settings);
         Opened += (_, _) => WindowChrome.ApplyTheme(this);
+        WindowWorkArea.Track(this);
         KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape) Close(false);

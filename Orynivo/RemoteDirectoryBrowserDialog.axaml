@@ -125,7 +125,8 @@
                  BorderBrush="{DynamicResource AppInputBorderBrush}"
                  BorderThickness="1"
                  ItemContainerTheme="{StaticResource ServerDirectoryListItemTheme}"
-                 DoubleTapped="DirectoryListBox_OnDoubleTapped"/>
+                 DoubleTapped="DirectoryListBox_OnDoubleTapped"
+                 KeyDown="DirectoryListBox_OnKeyDown"/>
 
         <TextBlock x:Name="StatusTextBlock"
                    Grid.Row="3"

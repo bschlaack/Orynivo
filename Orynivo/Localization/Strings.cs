@@ -530,6 +530,8 @@ public sealed record LocalizedStrings(
     /// <summary>Gets the feed-address column label.</summary>
     public string FeedUrl { get; init; } = "";
     public string SearchResultSummary { get; init; } = "";
+    /// <summary>Gets the message for a successful library search with no matching items.</summary>
+    public string LibrarySearchNoMatches { get; init; } = "";
     public string RecentAlbums { get; init; } = "";
     /// <summary>Gets the dashboard album-recommendations section title.</summary>
     public string AlbumRecommendations { get; init; } = "";
@@ -763,6 +765,8 @@ public sealed record LocalizedStrings(
     public string NoPreviousQueue { get; init; } = "";
     /// <summary>Gets the Up Next action label for clearing the complete queue.</summary>
     public string ClearQueue { get; init; } = "";
+    /// <summary>Asks before removing all tracks from Up Next.</summary>
+    public string QueueClearConfirm { get; init; } = "";
     /// <summary>Gets the status shown after the queue has been cleared.</summary>
     public string QueueCleared { get; init; } = "";
     /// <summary>Gets the dashboard "recently played" section title.</summary>
@@ -779,8 +783,12 @@ public sealed record LocalizedStrings(
     public string DashboardWelcomeBack { get; init; } = "";
     /// <summary>Gets the longer dashboard hero invitation.</summary>
     public string DashboardHeroHint { get; init; } = "";
+    /// <summary>Gets the empty-state message shown before any tracks have been played.</summary>
+    public string DashboardRecentlyPlayedEmpty { get; init; } = "";
     /// <summary>Gets the dashboard random-play action label.</summary>
     public string DashboardRandomPlayback { get; init; } = "";
+    /// <summary>Gets the dashboard action for replaying a recent track.</summary>
+    public string DashboardReplay { get; init; } = "";
     /// <summary>Gets the action label that starts the automatically replenished history-informed mix.</summary>
     public string InfiniteMixStart { get; init; } = "";
     /// <summary>Gets the action that starts Infinite Mix from the genres represented by the cloud.</summary>
@@ -1068,6 +1076,8 @@ public sealed record LocalizedStrings(
     public string OrynivoServerUrl { get; init; } = "";
     /// <summary>Gets the API key field label in the Orynivo Server dialog.</summary>
     public string OrynivoServerApiKey { get; init; } = "";
+    /// <summary>Gets the server profile selector label in the Orynivo Server dialog.</summary>
+    public string OrynivoServerProfile { get; init; } = "";
     /// <summary>Gets the Test Connection button label in the Orynivo Server dialog.</summary>
     public string OrynivoTestConnection { get; init; } = "";
     /// <summary>Gets the testing-in-progress message in the Orynivo Server dialog.</summary>
@@ -1220,22 +1230,43 @@ public sealed record LocalizedStrings(
     public string EditSmartPlaylist { get; init; } = "";
     /// <summary>Gets the hint shown under the Library header when no local directories or Orynivo Servers are configured.</summary>
     public string LibraryEmptyHint { get; init; } = "";
+
+    /// <summary>Gets the heading shown when Tracks needs its first music source.</summary>
+    public string LibrarySetupTitle { get; init; } = "";
+
+    /// <summary>Gets the label for opening music folder setup from Tracks.</summary>
+    public string LibrarySetupAddFolders { get; init; } = "";
+
+    /// <summary>Gets the label for opening Orynivo Server setup from Tracks.</summary>
+    public string LibrarySetupConnectServer { get; init; } = "";
+
+    /// <summary>Gets the initial-profile option for importing legacy favorites and ratings.</summary>
+    public string UserProfileMigrateLegacyData { get; init; } = "";
+
+    /// <summary>Gets the replay action name formatted with a history track title.</summary>
+    public string PlayHistoryTrack { get; init; } = "";
     /// <summary>Gets local folder scan and first-playback guidance shown in Settings.</summary>
     public string LibraryScanHint { get; init; } = "";
     /// <summary>Gets guidance for a successful library view without displayed entries.</summary>
     public string LibraryViewEmptyHint { get; init; } = "";
-    /// <summary>Gets the incomplete catalog notice with an unavailable-source count.</summary>
+    /// <summary>Gets the incomplete catalog notice with unavailable source display names.</summary>
     public string LibraryLoadPartial { get; init; } = "";
-    /// <summary>Gets the failed catalog notice with an unavailable-source count.</summary>
+    /// <summary>Gets the failed catalog notice with unavailable source display names.</summary>
     public string LibraryLoadFailed { get; init; } = "";
     /// <summary>Gets the action label for retrying the current catalog.</summary>
     public string LibraryLoadRetry { get; init; } = "";
     /// <summary>Gets the busy label while retrying the current catalog.</summary>
     public string LibraryLoadRetrying { get; init; } = "";
-    /// <summary>Gets the incomplete search notice with an unavailable-source count.</summary>
+    /// <summary>Gets the incomplete search notice with the unavailable sources’ display names.</summary>
     public string SearchLoadPartial { get; init; } = "";
-    /// <summary>Gets the failed search notice with an unavailable-source count.</summary>
+    /// <summary>Gets the failed search notice with the unavailable sources’ display names.</summary>
     public string SearchLoadFailed { get; init; } = "";
+    /// <summary>Gets the label for searches across the local library and configured Orynivo Servers.</summary>
+    public string SearchScopeFullLibrary { get; init; } = "";
+    /// <summary>Gets the label for a search limited to one Orynivo Server.</summary>
+    public string SearchScopeServer { get; init; } = "";
+    /// <summary>Gets the label for a search narrowed to selected library sources.</summary>
+    public string SearchScopeSelectedSources { get; init; } = "";
     /// <summary>Gets the status message shown after a smart playlist was updated.</summary>
     public string SmartPlaylistUpdated { get; init; } = "";
     /// <summary>Gets the command label for importing an M3U8 playlist.</summary>
@@ -1530,6 +1561,8 @@ public sealed record LocalizedStrings(
 
     /// <summary>Shown when a saved-position seek fails while playback remains active.</summary>
     public string ResumeOnThisDeviceFailed { get; init; } = "";
+    /// <summary>Gets the prompt shown when no now-playing item is displayed.</summary>
+    public string TransportIdleHint { get; init; } = "";
     public string TransportPrevious { get; init; } = "";
     public string TransportPlayPause { get; init; } = "";
     public string TransportNext { get; init; } = "";
