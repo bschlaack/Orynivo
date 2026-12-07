@@ -1656,20 +1656,26 @@
                               Content="{DynamicResource L_McpServerEnabled}"
                               Theme="{StaticResource SettingsToggleTheme}"
                               Margin="0,0,0,16"/>
-                    <TextBlock Text="{DynamicResource L_McpServerPort}"
-                               FontSize="{DynamicResource FontSizeCaption}"
-                               FontWeight="SemiBold"
-                               Margin="0,0,0,6"/>
-                    <NumericUpDown x:Name="McpServerPortNumericUpDown"
-                                   AutomationProperties.Name="{DynamicResource L_McpServerPort}"
-                                   Height="30"
-                                   Minimum="1024"
-                                   Maximum="65535"
-                                   Increment="1"
-                                   FormatString="0"
-                                   ClipValueToMinMax="True"
-                                   HorizontalAlignment="Stretch"
-                                   Margin="0,0,0,12"/>
+                    <StackPanel x:Name="McpPortSettingsGroup" Spacing="6" Margin="0,0,0,12">
+                        <TextBlock Text="{DynamicResource L_McpServerPort}"
+                                   FontSize="{DynamicResource FontSizeCaption}"
+                                   FontWeight="SemiBold"/>
+                        <NumericUpDown x:Name="McpServerPortNumericUpDown"
+                                       AutomationProperties.Name="{DynamicResource L_McpServerPort}"
+                                       Height="30"
+                                       Minimum="1024"
+                                       Maximum="65535"
+                                       Increment="1"
+                                       FormatString="0"
+                                       ClipValueToMinMax="True"
+                                       HorizontalAlignment="Stretch"/>
+                        <TextBlock x:Name="McpServerStatusTextBlock"
+                                   IsVisible="False"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   FontSize="{DynamicResource FontSizeMeta}"
+                                   Foreground="{DynamicResource AppSecondaryTextBrush}"
+                                   TextWrapping="Wrap"/>
+                    </StackPanel>
                     <CheckBox x:Name="McpNetworkAccessCheckBox"
                               Content="{DynamicResource L_McpNetworkAccess}"
                               Theme="{StaticResource SettingsToggleTheme}"
@@ -1693,12 +1699,6 @@
                                 Click="GenerateMcpAccessToken_Click"
                                 Margin="8,0,0,0"/>
                     </Grid>
-                    <TextBlock x:Name="McpServerStatusTextBlock"
-                               FontSize="{DynamicResource FontSizeMeta}"
-                               Foreground="{DynamicResource AppMutedTextBrush}"
-                               TextWrapping="Wrap"
-                               Margin="0,0,0,20"/>
-
                     <TextBlock Text="{DynamicResource L_McpToolsHeader}"
                                FontSize="{DynamicResource FontSizeBody}"
                                FontWeight="SemiBold"

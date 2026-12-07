@@ -346,15 +346,23 @@ public partial class MainWindow : Window
                 return;
             completionHandled = true;
             SettingsViewHost.IsEnabled = false;
+            var applied = true;
             try
             {
                 if (accepted)
-                    await ApplySettingsAsync(view);
+                    applied = await ApplySettingsAsync(view);
             }
             finally
             {
-                CloseEmbeddedSettings(restoreFocus: true);
+                if (applied)
+                    CloseEmbeddedSettings(restoreFocus: true);
                 SettingsViewHost.IsEnabled = true;
+            }
+            if (!applied)
+            {
+                completionHandled = false;
+                view.FocusMcpRetry();
+                return;
             }
 
             if (hadLibrarySources != HasConfiguredLibrarySources && _currentTopLevelTag == "Tracks" &&
@@ -362,6 +370,7 @@ public partial class MainWindow : Window
                 await ShowTopLevelViewAsync("Tracks");
         };
         SettingsViewHost.Content = view;
+        view.SetMcpRuntimeStatus(_mcpServer.IsRunning, _mcpStartFailed);
         SettingsViewHost.IsVisible = true;
         MainContentView.IsVisible = false;
         SizeChanged += OnEmbeddedSettingsWindowSizeChanged;
@@ -804,13 +813,13 @@ public partial class MainWindow : Window
             isHeld ? "IconLockClosed" : "IconLockOpen");
         OutputDeviceLockButton.IsEnabled = _browserAudioClientId is null && (isHeld ||
             (_audioDeviceExplicitlyReleased && !string.IsNullOrWhiteSpace(_releasedOutputPath)));
-        ToolTip.SetTip(
-            OutputDeviceLockButton,
-            isHeld
-                ? LocalizationManager.Current.ReleaseOutputDevice
-                : _audioDeviceExplicitlyReleased
-                    ? LocalizationManager.Current.ReacquireOutputDevice
-                    : LocalizationManager.Current.OutputDeviceReleased);
+        var action = isHeld
+            ? LocalizationManager.Current.ReleaseOutputDevice
+            : _audioDeviceExplicitlyReleased
+                ? LocalizationManager.Current.ReacquireOutputDevice
+                : LocalizationManager.Current.OutputDeviceReleased;
+        ToolTip.SetTip(OutputDeviceLockButton, action);
+        Avalonia.Automation.AutomationProperties.SetName(OutputDeviceLockButton, action);
     }
 
     /// <summary>Clears the one-shot playback snapshot after the output device was reacquired normally.</summary>
@@ -823,7 +832,10 @@ public partial class MainWindow : Window
         _releasedOutputWasPaused = false;
     }
 
-    private async Task ApplySettingsAsync(SettingsView window)
+    /// <summary>Applies settings and indicates whether the settings editor can close.</summary>
+    /// <param name="window">The settings editor supplying the accepted values.</param>
+    /// <returns>False when an MCP start failure needs correction and retry.</returns>
+    private async Task<bool> ApplySettingsAsync(SettingsView window)
     {
             var themeChanged = _settings.Theme != window.SelectedTheme;
             var languageChanged = _settings.Language != window.SelectedLanguage;
@@ -1015,16 +1027,16 @@ public partial class MainWindow : Window
             ApplyLoudnessNormalizationSettings(
                 _player,
                 _currentRadioStation is not null || _currentPodcastPlayback is not null);
-            if (mcpChanged)
+            if (mcpChanged || (_settings.McpServerEnabled && !_mcpServer.IsRunning))
             {
                 if (_settings.McpServerEnabled)
-                    await _mcpServer.StartAsync(
-                        _settings.McpServerPort,
-                        _mcpBridge,
-                        _settings.McpNetworkAccessEnabled,
-                        _settings.McpAccessToken);
+                    await StartConfiguredMcpServerAsync();
                 else
+                {
                     await _mcpServer.StopAsync();
+                    _mcpStartFailed = false;
+                    window.SetMcpRuntimeStatus(false, false);
+                }
             }
             if (mobileRemoteChanged)
             {
@@ -1102,7 +1114,9 @@ public partial class MainWindow : Window
             if (outputChanged)
                 _ = ConfigureEndpointVolumeSynchronizationAsync();
 
-            StatusTextBlock.Text = _settings.OutputBackend switch
+            StatusTextBlock.Text = _mcpStartFailed
+                ? LocalizationManager.Current.McpServerStartFailed
+                : _settings.OutputBackend switch
             {
                 OutputBackend.Asio or OutputBackend.CwAsio when string.IsNullOrWhiteSpace(_settings.SelectedDriverName) =>
                     LocalizationManager.Current.SelectAsioDevice,
@@ -1114,6 +1128,29 @@ public partial class MainWindow : Window
                     string.Format(LocalizationManager.Current.NotImplemented, "KernelStreaming"),
                 _ => LocalizationManager.Current.SettingsSaved
             };
+            if (_mcpStartFailed)
+                window.SetMcpRuntimeStatus(false, true);
+            return !_mcpStartFailed;
+    }
+
+    /// <summary>Starts the configured MCP server and exposes a localized, credential-free failure state.</summary>
+    /// <returns>A task that completes after publishing the server state.</returns>
+    private async Task StartConfiguredMcpServerAsync()
+    {
+        try
+        {
+            await _mcpServer.StartAsync(_settings.McpServerPort, _mcpBridge,
+                _settings.McpNetworkAccessEnabled, _settings.McpAccessToken);
+            _mcpStartFailed = false;
+        }
+        catch (Exception)
+        {
+            _mcpStartFailed = true;
+            StatusTextBlock.Text = LocalizationManager.Current.McpServerStartFailed;
+        }
+
+        if (SettingsViewHost.Content is SettingsView view)
+            view.SetMcpRuntimeStatus(_mcpServer.IsRunning, _mcpStartFailed);
     }
 
     private float GetReplayGainFactorFromDatabase(string filePath)

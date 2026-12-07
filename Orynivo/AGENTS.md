@@ -88,6 +88,10 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
 - Keep the MCP port and token fields and the transport quick pickers named
   through localized automation properties. Give picker Settings actions distinct
   names and tooltips that identify their destination.
+- Keep the MCP runtime status separate from its enable setting. Report sanitized
+  start failures and retry when Settings is saved with MCP enabled and stopped.
+- Keep the audio output lock action name and tooltip in sync. The now-playing
+  cover exposes the same menu to keyboard and pointer users.
 - Keep transport controls in separate rows when the playback and action groups
   cannot fit with their gap. Reflow when the resume action appears or disappears
   at a fixed window width.

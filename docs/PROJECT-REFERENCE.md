@@ -1092,7 +1092,9 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   `Authorization: Bearer <McpAccessToken>` and compares the generated 256-bit
   token in constant time; maps MCP at `/mcp`; logging is cleared so Kestrel
   output does not appear in the player console; `IAsyncDisposable` —
-  `DisposeAsync` delegates to `StopAsync`
+  `DisposeAsync` delegates to `StopAsync`. Lifecycle operations are serialized
+  and failed starts dispose their host. Settings displays the runtime state and
+  reattempts startup on save when MCP is enabled and stopped.
 - Mobile radio and podcast browsing uses
   `Orynivo/MainWindow.MobileRemote.Media.cs` and dispatcher-bound bridge
   adapters. Authenticated `GET /remote/api/media/radio` and
@@ -2765,6 +2767,9 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
 - The now-playing favorite tooltip and accessible name follow the add or remove
   action in the active language. Shuffle exposes its on/off state through the
   transport toggle's automation peer.
+- The output lock tooltip and accessible name follow the current release or
+  reacquire action. The now-playing cover is a named button that opens the
+  shared cover menu with keyboard activation or a context click.
 - When the transport area becomes narrow, the centered previous/play/next group
   shifts right only enough to keep a 12 DIP gap from the left action buttons.
   When both groups cannot fit, the action buttons move to their own row above

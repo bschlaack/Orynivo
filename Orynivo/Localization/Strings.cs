@@ -1327,6 +1327,12 @@ public sealed record LocalizedStrings(
     public string M3u8ExportFailed { get; init; } = "";
     /// <summary>Gets the Settings navigation label for the MCP server section.</summary>
     public string McpServer { get; init; } = "";
+    /// <summary>Gets the message explaining how to retry a failed MCP server start.</summary>
+    public string McpServerStartFailed { get; init; } = "";
+    /// <summary>Gets the label for an MCP server that is currently stopped.</summary>
+    public string McpServerStopped { get; init; } = "";
+    /// <summary>Gets the accessible label for the now-playing artwork menu.</summary>
+    public string NowPlayingCoverActions { get; init; } = "";
     /// <summary>Gets the hint text explaining what the MCP server does.</summary>
     public string McpServerHint { get; init; } = "";
     /// <summary>Gets the label for the MCP server enable checkbox.</summary>

@@ -15,6 +15,7 @@ namespace Orynivo.Mcp;
 /// </summary>
 public sealed class McpServerService : IAsyncDisposable
 {
+    private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
     private WebApplication? _app;
 
     /// <summary>Gets the port this server is currently listening on, or -1 when stopped.</summary>
@@ -40,11 +41,23 @@ public sealed class McpServerService : IAsyncDisposable
         string? accessToken = null,
         CancellationToken ct = default)
     {
-        await StopAsync(ct);
+        await _lifecycleGate.WaitAsync(ct);
+        try
+        {
+            await StopCoreAsync(ct);
+            if (allowNetworkAccess && string.IsNullOrWhiteSpace(accessToken))
+                throw new InvalidOperationException("MCP network access requires an access token.");
+            await StartCoreAsync(port, bridge, allowNetworkAccess, accessToken, ct);
+        }
+        finally
+        {
+            _lifecycleGate.Release();
+        }
+    }
 
-        if (allowNetworkAccess && string.IsNullOrWhiteSpace(accessToken))
-            throw new InvalidOperationException("MCP network access requires an access token.");
-
+    private async Task StartCoreAsync(int port, McpPlayerBridge bridge, bool allowNetworkAccess,
+        string? accessToken, CancellationToken ct)
+    {
         var builder = WebApplication.CreateBuilder();
 
         builder.WebHost.UseSetting("urls", $"http://{(allowNetworkAccess ? "0.0.0.0" : "localhost")}:{port}");
@@ -95,7 +108,15 @@ public sealed class McpServerService : IAsyncDisposable
         }
         app.MapMcp("/mcp");
 
-        await app.StartAsync(ct);
+        try
+        {
+            await app.StartAsync(ct);
+        }
+        catch
+        {
+            await app.DisposeAsync();
+            throw;
+        }
         _app = app;
         Port = port;
     }
@@ -108,6 +129,19 @@ public sealed class McpServerService : IAsyncDisposable
     /// <returns>A task that completes once the server has stopped.</returns>
     public async Task StopAsync(CancellationToken ct = default)
     {
+        await _lifecycleGate.WaitAsync(ct);
+        try
+        {
+            await StopCoreAsync(ct);
+        }
+        finally
+        {
+            _lifecycleGate.Release();
+        }
+    }
+
+    private async Task StopCoreAsync(CancellationToken ct)
+    {
         if (_app is null)
             return;
         var app = _app;
@@ -115,8 +149,8 @@ public sealed class McpServerService : IAsyncDisposable
         Port = -1;
         try
         {
-            await app.StopAsync(ct);
-            await app.DisposeAsync();
+            try { await app.StopAsync(ct); }
+            finally { await app.DisposeAsync(); }
         }
         catch
         {

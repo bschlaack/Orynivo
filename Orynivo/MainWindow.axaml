@@ -3732,10 +3732,38 @@
                         <ColumnDefinition Width="84"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <Border x:Name="NowPlayingArtworkBorder"
+                    <Button x:Name="NowPlayingArtworkBorder"
                             Width="72" Height="72" Background="{DynamicResource AppArtworkPlaceholderBrush}"
-                            CornerRadius="12" ClipToBounds="True">
-                        <Border.ContextFlyout>
+                            Cursor="Hand"
+                            AutomationProperties.Name="{DynamicResource L_NowPlayingCoverActions}"
+                            ToolTip.Tip="{DynamicResource L_NowPlayingCoverActions}"
+                            ContextFlyout="{Binding Flyout, RelativeSource={RelativeSource Self}}">
+                        <Button.Theme>
+                            <ControlTheme TargetType="Button">
+                                <Setter Property="FocusAdorner" Value="{x:Null}"/>
+                                <Setter Property="Template">
+                                    <ControlTemplate>
+                                        <Grid>
+                                            <Border Background="{TemplateBinding Background}"
+                                                    CornerRadius="12" ClipToBounds="True">
+                                                <ContentPresenter Content="{TemplateBinding Content}"/>
+                                            </Border>
+                                            <Border x:Name="CoverFocusRing" CornerRadius="12"
+                                                    BorderThickness="2" IsHitTestVisible="False"/>
+                                        </Grid>
+                                    </ControlTemplate>
+                                </Setter>
+                                <Style Selector="^:pointerover /template/ Border#CoverFocusRing">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}"/>
+                                    <Setter Property="Opacity" Value="0.65"/>
+                                </Style>
+                                <Style Selector="^:focus-visible /template/ Border#CoverFocusRing">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}"/>
+                                    <Setter Property="Opacity" Value="1"/>
+                                </Style>
+                            </ControlTheme>
+                        </Button.Theme>
+                        <Button.Flyout>
                             <MenuFlyout FlyoutPresenterTheme="{StaticResource AppMenuFlyoutPresenterTheme}"
                                         ItemContainerTheme="{StaticResource AppMenuFlyoutItemTheme}">
                                 <MenuItem Header="{DynamicResource L_OpenAlbum}"
@@ -3780,9 +3808,9 @@
                                     </MenuItem.Icon>
                                 </MenuItem>
                             </MenuFlyout>
-                        </Border.ContextFlyout>
+                        </Button.Flyout>
                         <Image x:Name="NowPlayingArtworkImage" Stretch="UniformToFill"/>
-                    </Border>
+                    </Button>
                     <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
                         <TextBlock x:Name="TransportIdleHintTextBlock"
                                    Text="{DynamicResource L_TransportIdleHint}"

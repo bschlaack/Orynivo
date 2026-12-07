@@ -250,6 +250,7 @@ public partial class MainWindow : Window
     private WindowsMediaTransportService? _windowsMediaTransport;
     private readonly Mcp.McpPlayerBridge _mcpBridge = new();
     private readonly Mcp.McpServerService _mcpServer = new();
+    private bool _mcpStartFailed;
     private readonly Remote.MobileRemoteServerService _mobileRemoteServer = new();
     private Orynivo.Web.WebBrowsingService? _webBrowsing;
     private static readonly object _webBrowsingLogLock = new();
@@ -473,11 +474,7 @@ public partial class MainWindow : Window
         if (_settings.McpServerEnabled)
         {
             StartupTimingLog.Write("MainWindow starting MCP server");
-            _ = _mcpServer.StartAsync(
-                _settings.McpServerPort,
-                _mcpBridge,
-                _settings.McpNetworkAccessEnabled,
-                _settings.McpAccessToken);
+            _ = StartConfiguredMcpServerAsync();
         }
         if (_settings.MobileRemoteEnabled)
             _ = _mobileRemoteServer.StartAsync(

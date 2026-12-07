@@ -10,6 +10,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Show MCP startup errors next to the port and let users retry by saving
+  Settings again.
+- Announce the correct action when releasing or reclaiming the audio output.
+  Open the now-playing cover menu from the keyboard.
+
 - Keep the Dashboard carousel scrollbars below the cards so the bottom of each
   card remains visible.
 

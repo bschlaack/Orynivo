@@ -49,6 +49,7 @@ internal static class Program
                 { UseHeadlessDrawing = false }).UseSkia().SetupWithoutStarting();
             EmptyLibraryWorkflows.Run(root);
             ShuffleWorkflows.Run();
+            PlaybackAndMcpAccessibilityWorkflows.Run();
             DirectorySetupWorkflows.Run(root);
             using var fixture = new ArtistWorkflowFixture(root);
             fixture.Run();
