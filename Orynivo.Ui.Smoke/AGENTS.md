@@ -86,7 +86,9 @@ affect the pure desktop unit tests.
   held HTTP. A new unshown window may simulate restart in the same temporary
   data root. Verify cached content before network completion, changed/unchanged
   publication, immediate presentation changes, failed/cold local fallback and
-  source-aware navigation. Inspect only synthetic preview bytes for secret
-  exclusion; never inspect personal caches. Drain shared snapshot tasks and
-  optional preview writes before transport teardown. These ordering checks do
-  not establish a native first-frame or millisecond latency budget.
+  source-aware navigation. Resolve Dashboard sections by their production names.
+  Restart checks cover persisted sections and allow the live replay card to be
+  absent. Inspect only synthetic preview bytes for secret exclusion; never
+  inspect personal caches. Drain shared snapshot tasks and optional preview
+  writes before transport teardown. These ordering checks do not establish a
+  native first-frame or millisecond latency budget.
