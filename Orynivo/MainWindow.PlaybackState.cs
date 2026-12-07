@@ -682,12 +682,11 @@ public partial class MainWindow : Window
 
     /// <summary>Applies shuffle immediately to navigation and the prepared gapless output.</summary>
     /// <param name="sender">The shuffle button.</param>
-    /// <param name="e">The routed click event.</param>
-    private async void ShuffleButton_OnClick(object? sender, RoutedEventArgs e)
+    /// <param name="e">The checked-state change event.</param>
+    private async void ShuffleButton_OnIsCheckedChanged(object? sender, RoutedEventArgs e)
     {
-        _shuffleEnabled = !_shuffleEnabled;
+        _shuffleEnabled = ShuffleButton.IsChecked == true;
         ResetShuffleHistory();
-        UpdateShuffleButton();
         RefreshQueueNavigationButtons();
         try { await RefreshActiveGaplessQueueAsync(); }
         catch (OperationCanceledException) { }
@@ -768,15 +767,4 @@ public partial class MainWindow : Window
         Enumerable.Range(0, _queue.Count).Any(index =>
             index != _queueIndex &&
             !_playedQueuePaths.Contains(_queue[index].FilePath));
-
-    private void UpdateShuffleButton()
-    {
-        ShuffleButton.Background = new SolidColorBrush(
-            _shuffleEnabled
-                ? Color.FromRgb(0x6C, 0x63, 0xFF)
-                : Color.FromRgb(0x25, 0x26, 0x40));
-        ShuffleButton.Foreground = _shuffleEnabled
-            ? Brushes.White
-            : new SolidColorBrush(Color.FromRgb(0xCC, 0xCC, 0xEE));
-    }
 }

@@ -2760,6 +2760,9 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
 - The transport action buttons for artist information, lyrics, favorite, and
   shuffle are left-aligned above the position slider; previous/play/next remain
   independently centered
+- The now-playing favorite tooltip and accessible name follow the add or remove
+  action in the active language. Shuffle exposes its on/off state through the
+  transport toggle's automation peer.
 - When the transport area becomes narrow, the centered previous/play/next group
   shifts right only enough to keep a 12 px gap from the left action buttons
 - The position slider keeps the standard thumb size but exposes a 30 px

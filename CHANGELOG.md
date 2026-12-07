@@ -18,6 +18,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   sessions and physical Mac/DAC/bit-perfect validation remain pending; see
   `docs/COREAUDIO-PLAN.md`.
 
+### Fixed
+
+- Keep first-run library setup actions uncapped in narrow sidebars and switch
+  setup visibility immediately between Tracks and the sidebar.
+- Announce the current favorite action and Shuffle state in the playback
+  controls. Use the active theme for Shuffle.
+
 ## [0.50.2] - 2026-12-06
 
 ### Fixed

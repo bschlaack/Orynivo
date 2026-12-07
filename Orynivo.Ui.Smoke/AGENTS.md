@@ -71,6 +71,9 @@ affect the pure desktop unit tests.
   this as headless key dispatch, not native OS or full-sidebar traversal proof.
 - Idle transport checks may call StopPlaybackCore only with no attached player;
   assert null detachment and never invoke factory, startup, resume or playback.
+- Exercise Shuffle through its Toggle automation provider with synthetic queue
+  data. Verify the now-playing favorite tooltip and automation name in both
+  states and all seven languages without persisting favorites.
 - Directory-add checks replace Settings DirectoryScanner with deterministic
   synthetic delegates before admission. Use only temporary empty folders; never
   invoke the real scanner or picker. Check publication before scan, progress,

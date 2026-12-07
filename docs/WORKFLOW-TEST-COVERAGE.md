@@ -108,11 +108,12 @@ other-platform UI runtime behavior and portable end-to-end latency need separate
 opt-in evidence. Fresh-profile first-playback usability remains a separate
 follow-up. Keep these boundaries when adding features or reporting verification.
 
-Shuffle adds one Windows group using the actual routed control across seven view
-tags, with a synthetic refresh adapter that cannot prepare audio. It checks
-enable/disable refresh, distinct-path exhaustion, duplicate exclusion and
-forward history after Previous through the real queue navigation methods. This
-does not exercise native gapless output or audible playback.
+The Windows transport group activates Shuffle through its Toggle automation
+provider across seven view tags. A synthetic refresh adapter checks enable and
+disable without preparing audio. Real queue navigation checks distinct-path
+exhaustion, duplicate exclusion and forward history after Previous. The group
+also checks the now-playing favorite tooltip and automation name in both states
+and all seven languages without persisting favorites.
 
 Fresh-profile setup adds ten Windows UI groups: source visibility (empty, local
 and server-only), compiled layout/focus/automation names across seven languages,

@@ -43,11 +43,11 @@ internal static class EmptyLibraryWorkflows
             "Empty-library setup is hidden or height capped.");
         settings.LibraryPaths.Add(root);
         ApplyVisibility(window);
-        Check(hint.MaxHeight == 0, "Local source did not collapse setup.");
+        Check(!hint.IsVisible, "Local source did not collapse setup.");
         settings.LibraryPaths.Clear();
         settings.OrynivoServers.Add(new OrynivoServerSettings { Id = "setup", Name = "Synthetic source" });
         ApplyVisibility(window);
-        Check(hint.MaxHeight == 0 && window.FindControl<ListBoxItem>("TracksNavItem")!.IsVisible,
+        Check(!hint.IsVisible && window.FindControl<ListBoxItem>("TracksNavItem")!.IsVisible,
             "Server-only configuration did not expose the unified library.");
         settings.OrynivoServers.Clear();
         ApplyVisibility(window);
@@ -62,6 +62,14 @@ internal static class EmptyLibraryWorkflows
         try
         {
             host.Show();
+            Dispatcher.UIThread.RunJobs();
+            // Admitted Tracks work from the source transition can own setup by this
+            // point. Exercise the same handoff used when the user leaves Tracks.
+            var setTracksSetupVisible = typeof(MainWindow).GetMethod("SetTracksSetupVisible", Private)!;
+            setTracksSetupVisible.Invoke(window, [true]);
+            Check(!hint.IsVisible, "Sidebar duplicated the visible Tracks setup.");
+            setTracksSetupVisible.Invoke(window, [false]);
+            Check(hint.IsVisible, "Sidebar did not regain setup after leaving Tracks.");
             foreach (var theme in new[] { AppTheme.Light, AppTheme.Dark })
             foreach (var language in Enum.GetValues<Language>())
             foreach (var width in new[] { 180d, 230d })
@@ -76,6 +84,9 @@ internal static class EmptyLibraryWorkflows
                 hint.Measure(new Size(width, 700));
                 hint.Arrange(new Rect(0, 0, width, hint.DesiredSize.Height));
                 Dispatcher.UIThread.RunJobs();
+                Check(Math.Abs(host.ClientSize.Width - width) <= 1 && hint.Bounds.Width <= width + 1,
+                    $"Setup row exceeds its host ({theme}, {language}, {width} DIP, {scaling}x; " +
+                    $"host {host.ClientSize.Width}, hint {hint.Bounds.Width}).");
                 foreach (var button in new[] { folders, servers, output })
                 {
                     var text = (TextBlock)button.Content!;
@@ -87,7 +98,11 @@ internal static class EmptyLibraryWorkflows
                     Check(point.HasValue && point.Value.X >= 0 && point.Value.Y >= 0 &&
                         point.Value.X + button.Bounds.Width <= hint.Bounds.Width + 1 &&
                         point.Value.Y + button.Bounds.Height <= hint.Bounds.Height + 1,
-                        "Setup action is clipped by the compiled hint row.");
+                        $"Setup action {button.Name} is clipped by the compiled hint row " +
+                        $"({theme}, {language}, {width} DIP, {scaling}x; origin {point}, " +
+                        $"button {button.Bounds.Size}, hint {hint.Bounds.Size}, desired {hint.DesiredSize}, " +
+                        $"maximum {hint.MaxHeight}, visibility {hint.IsVisible}, transitions {hint.Transitions?.Count}, " +
+                        $"host {host.ClientSize}, requested {host.Width}).");
                     Check(button.Focus() && ReferenceEquals(host.FocusManager!.GetFocusedElement(), button),
                         "Setup action cannot receive keyboard focus.");
                     Check(ControlAutomationPeer.CreatePeerForElement(button)!.GetName() == text.Text,
@@ -130,7 +145,7 @@ internal static class EmptyLibraryWorkflows
                 var view = (SettingsView)settingsHost.Content!;
                 Check(view.FindControl<Control>(entry.Item2)!.IsVisible,
                     "Setup action opened the wrong Settings section.");
-                typeof(MainWindow).GetMethod("CloseEmbeddedSettings", Private)!.Invoke(window, null);
+                CloseSettings(window);
             }
             Console.WriteLine("PASS: folder, server and output setup actions open their existing Settings sections");
             var originalProfiles = settings.OutputProfiles;
@@ -158,7 +173,7 @@ internal static class EmptyLibraryWorkflows
         }
         finally
         {
-            typeof(MainWindow).GetMethod("CloseEmbeddedSettings", Private)!.Invoke(window, null);
+            CloseSettings(window);
             Dispatcher.UIThread.RunJobs();
         }
         CheckFirstLocalSource(window, settings, root);
@@ -238,13 +253,13 @@ internal static class EmptyLibraryWorkflows
                 var settingsHost = window.FindControl<ContentControl>("SettingsViewHost")!;
                 Check(settingsHost.IsVisible && settingsHost.Content is SettingsView view &&
                     view.FindControl<Control>("LibraryPanel")!.IsVisible, "Enter did not activate actual folder Settings routing.");
-                typeof(MainWindow).GetMethod("CloseEmbeddedSettings", Private)!.Invoke(window, null);
+                CloseSettings(window);
             }
             Console.WriteLine("PASS: sidebar setup supports headless Tab, reverse Tab and Enter activation");
         }
         finally
         {
-            typeof(MainWindow).GetMethod("CloseEmbeddedSettings", Private)!.Invoke(window, null);
+            CloseSettings(window);
             host.Content = null; host.Close(); stack.Children.Remove(sidebar);
             sidebar.Items.Clear(); foreach (var item in items) sidebar.Items.Add(item);
             sidebar.Height = originalHeight; parent.Children.Insert(index, sidebar);
@@ -379,7 +394,7 @@ internal static class EmptyLibraryWorkflows
         finally
         {
             settings.LibraryPaths = [root]; settings.OrynivoServers.Clear();
-            typeof(MainWindow).GetMethod("CloseEmbeddedSettings", Private)!.Invoke(window, null);
+            CloseSettings(window);
             typeof(MainWindow).GetMethod("ClearUnifiedLibraryLoadNotice", Private)!.Invoke(window, null);
         }
         Check(!notice.IsVisible, "Abandoned navigation retained empty guidance.");
@@ -402,7 +417,7 @@ internal static class EmptyLibraryWorkflows
             window.FindControl<ListBoxItem>("TracksNavItem")!.IsVisible &&
             window.FindControl<ListBoxItem>("AlbumsNavItem")!.IsVisible &&
             window.FindControl<ListBoxItem>("ArtistsNavItem")!.IsVisible &&
-            window.FindControl<ListBoxItem>("LibraryEmptyHintItem")!.MaxHeight == 0,
+            !window.FindControl<ListBoxItem>("LibraryEmptyHintItem")!.IsVisible,
             "First local source did not reveal the library with copied roots.");
         settings.IsLocalLibrarySectionExpanded = false;
         typeof(MainWindow).GetMethod("SetConfiguredLibraryPaths", Private)!.Invoke(window,
@@ -524,6 +539,11 @@ internal static class EmptyLibraryWorkflows
     /// <param name="window">Unshown synthetic application window.</param>
     private static void ApplyVisibility(MainWindow window) =>
         typeof(MainWindow).GetMethod("ApplyLibrarySectionVisibility", Private)!.Invoke(window, null);
+
+    /// <summary>Closes embedded Settings while leaving focus with the isolated host.</summary>
+    /// <param name="window">Unshown synthetic application window.</param>
+    private static void CloseSettings(MainWindow window) =>
+        typeof(MainWindow).GetMethod("CloseEmbeddedSettings", Private)!.Invoke(window, [false]);
 
     /// <summary>Throws a fixed diagnostic without source or device details.</summary>
     /// <param name="condition">Expected invariant.</param>

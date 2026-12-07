@@ -81,6 +81,10 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
 - Shuffle changes must refresh prepared gapless output through the existing
   coordinator, preserving position, pause and start ownership. Automatic queue
   advancement must include forward shuffle history after Previous.
+- Use the transport Shuffle toggle state for both queue changes and automation.
+  Use the shared transport and accent resources for its checked and hover
+  states. Keep the now-playing favorite tooltip and automation name in sync with
+  the current add or remove action and active language.
 
 - Genre Cloud shares local facet input only until catalog/profile invalidation.
   Resolve selected albums by ID and load independent sources concurrently; never
@@ -145,7 +149,8 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   OrynivoServers sections, plus AudioDevice through the shared transport
   Settings action. Keep its buttons keyboard accessible with explicit localized
   automation names and the wrapped hint free of row-height caps. Do not animate
-  its unbounded maximum height or persist it as a sidebar leaf.
+  its unbounded maximum height or persist it as a sidebar leaf. The sidebar hint
+  yields immediately while Tracks owns setup.
 
 - Tracked headless workflow checks live in Orynivo.Ui.Smoke, separately from
   pure desktop unit tests. Its friend access is for synthetic production-adapter
