@@ -2,9 +2,16 @@ using System.Diagnostics;
 using System.Net;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Collections;
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
+using Avalonia.VisualTree;
 using Avalonia.Threading;
 using Avalonia.Interactivity;
+using Avalonia.Input;
 using Orynivo;
 using Orynivo.Library;
 using Orynivo.Localization;
@@ -18,6 +25,7 @@ internal static class ViewRefreshWorkflows
     /// <summary>Runs held source, unchanged publication, invalidation, restart and navigation checks.</summary>
     internal static void Run()
     {
+        CheckCarouselLayout();
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var windows = new List<MainWindow>();
         using var handler = new ViewRefreshHandler();
@@ -245,6 +253,106 @@ internal static class ViewRefreshWorkflows
                 Finish((Task)Get(window, "_previewWriteTask")!);
             }
             Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    /// <summary>Checks that overflowing Dashboard carousels reserve space below their cards.</summary>
+    private static void CheckCarouselLayout()
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var window = new MainWindow();
+        var settings = (AppSettings)typeof(MainWindow).GetField("_settings", flags)!.GetValue(window)!;
+        settings.ReduceMotion = true;
+        var history = Enumerable.Range(1, 3).Select(id => new DailyHistoryEntry(id, null,
+            string.Empty, DateTime.UnixEpoch, 60, 120, "track", "Synthetic track",
+            "Synthetic artist", "Synthetic album", null, null, null)).ToList();
+        var albumType = typeof(MainWindow).GetNestedType("DashboardAlbum", BindingFlags.NonPublic)!;
+        var albums = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(albumType))!;
+        foreach (var id in Enumerable.Range(1, 3))
+            albums.Add(Activator.CreateInstance(albumType, (long)id, "Synthetic album",
+                "Synthetic artist", null, 0L, null, null, false, false, null, null));
+
+        CheckStrip("DashboardCreateRecentlyPlayedStrip", [history, new Dictionary<long, string>(), new HashSet<long>()]);
+        CheckStrip("DashboardCreateRecentAlbumsStrip", [albums]);
+        Console.WriteLine("PASS: Dashboard carousel layout, accessible names and reduced motion");
+
+        void CheckStrip(string factory, object[] arguments)
+        {
+            var strip = (ScrollViewer)typeof(MainWindow).GetMethod(factory, flags)!.Invoke(window, arguments)!;
+            var host = new Window { Width = 330, SizeToContent = SizeToContent.Height, Content = strip };
+            try
+            {
+                host.Show();
+                Dispatcher.UIThread.RunJobs();
+                var viewport = strip.GetVisualDescendants().OfType<ScrollContentPresenter>().First();
+                var bar = strip.GetVisualDescendants().OfType<ScrollBar>()
+                    .Single(item => item.Name == "PART_HorizontalScrollBar");
+                var viewportBottom = viewport.TranslatePoint(new Point(0, viewport.Bounds.Height), strip)!.Value.Y;
+                var barTop = bar.TranslatePoint(default, strip)!.Value.Y;
+                if (!bar.IsVisible || bar.Bounds.Height <= 0 ||
+                    strip.Extent.Width <= strip.Viewport.Width || strip.Extent.Height > strip.Viewport.Height + 1 ||
+                    barTop < viewportBottom - 1)
+                    throw new InvalidOperationException($"Dashboard carousel scrollbar overlaps or clips its cards: {factory}.");
+            }
+            finally
+            {
+                host.Content = null;
+                host.Close();
+            }
+
+            var originalLanguage = settings.Language;
+            try
+            {
+                foreach (var language in Enum.GetValues<Language>())
+                {
+                    LocalizationManager.Apply(language);
+                    var title = factory == "DashboardCreateRecentAlbumsStrip"
+                        ? LocalizationManager.Current.RecentAlbums : LocalizationManager.Current.RecentlyPlayed;
+                    var testStrip = (ScrollViewer)typeof(MainWindow).GetMethod(factory, flags)!.Invoke(window, arguments)!;
+                    var card = (Border)typeof(MainWindow).GetMethod("DashboardBuildMediaSectionCard", flags)!
+                        .Invoke(window, [title, null, testStrip, testStrip, null, null])!;
+                    var testHost = new Window { Width = 330, SizeToContent = SizeToContent.Height, Content = card };
+                    try
+                    {
+                        testHost.Show();
+                        Dispatcher.UIThread.RunJobs();
+                        var buttons = card.GetVisualDescendants().OfType<Button>().ToArray();
+                        var previousName = string.Format(LocalizationManager.Current.DashboardCarouselPrevious, title);
+                        var nextName = string.Format(LocalizationManager.Current.DashboardCarouselNext, title);
+                        var previous = buttons.Single(button => AutomationProperties.GetName(button) == previousName);
+                        var next = buttons.Single(button => AutomationProperties.GetName(button) == nextName);
+                        if (previousName == nextName || previous.IsEnabled || !next.IsEnabled)
+                            throw new InvalidOperationException("Dashboard carousel arrow names or initial state are incorrect.");
+                        if (!Equals(ToolTip.GetTip(previous), previousName) || !Equals(ToolTip.GetTip(next), nextName))
+                            throw new InvalidOperationException("Dashboard carousel tooltips do not match their action names.");
+                        next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        if (testStrip.Offset.X <= 0 || !previous.IsEnabled)
+                            throw new InvalidOperationException("Reduced-motion carousel did not advance immediately.");
+                        previous.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        if (testStrip.Offset.X != 0 || previous.IsEnabled)
+                            throw new InvalidOperationException("Reduced-motion carousel did not return immediately.");
+                        if (!next.Focus(NavigationMethod.Tab))
+                            throw new InvalidOperationException("Dashboard carousel arrow could not receive focus.");
+                        for (var step = 0; step < 4 && next.IsEnabled; step++)
+                            next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        if (next.IsEnabled || !previous.IsFocused)
+                            throw new InvalidOperationException("Dashboard carousel lost focus at its forward boundary.");
+                        for (var step = 0; step < 4 && previous.IsEnabled; step++)
+                            previous.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        if (previous.IsEnabled || !next.IsFocused)
+                            throw new InvalidOperationException("Dashboard carousel lost focus at its backward boundary.");
+                    }
+                    finally
+                    {
+                        testHost.Content = null;
+                        testHost.Close();
+                    }
+                }
+            }
+            finally
+            {
+                LocalizationManager.Apply(originalLanguage);
+            }
         }
     }
 }

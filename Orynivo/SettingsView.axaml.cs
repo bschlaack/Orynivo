@@ -314,7 +314,7 @@ internal partial class SettingsView : UserControl
         MobileRemoteAccessTokenTextBox.Text       = settings.MobileRemoteAccessToken;
         InitMcpToolCheckBoxes(settings.DisabledMcpTools);
         UpdateSubsystemStatusBadges();
-        McpServerEnabledCheckBox.IsCheckedChanged += (_, _) => UpdateMcpStatusBadge();
+        SetMcpRuntimeStatus(false, false);
         McpNetworkAccessCheckBox.IsCheckedChanged += (_, _) =>
         {
             if (McpNetworkAccessCheckBox.IsChecked == true && string.IsNullOrWhiteSpace(McpAccessTokenTextBox.Text))
@@ -396,7 +396,7 @@ internal partial class SettingsView : UserControl
         NavListBox.SelectedIndex = 1;
     }
 
-    /// <summary>Updates the platform-appropriate audio and MCP subsystem status badges.</summary>
+    /// <summary>Updates the platform-appropriate audio subsystem status badges.</summary>
     private void UpdateSubsystemStatusBadges()
     {
         var loc = LocalizationManager.Current;
@@ -408,11 +408,7 @@ internal partial class SettingsView : UserControl
         var showAsio = OperatingSystem.IsWindows();
         AsioStatusPanel.IsVisible = showAsio;
         CwAsioStatusPanel.IsVisible = showAsio;
-        if (!showAsio)
-        {
-            UpdateMcpStatusBadge();
-            return;
-        }
+        if (!showAsio) return;
 
         bool asio = SteinbergAsioStream.IsAvailable;
         AsioStatusBadge.State = asio ? StatusBadgeState.Ok : StatusBadgeState.Off;
@@ -421,17 +417,35 @@ internal partial class SettingsView : UserControl
         bool cwAsio = SteinbergAsioStream.IsCwAsioAvailable;
         CwAsioStatusBadge.State = cwAsio ? StatusBadgeState.Ok : StatusBadgeState.Off;
         CwAsioStatusBadge.Text = cwAsio ? loc.StatusAvailable : loc.StatusUnavailable;
-
-        UpdateMcpStatusBadge();
     }
 
-    /// <summary>Updates the MCP server badge to reflect the current enable toggle state.</summary>
-    private void UpdateMcpStatusBadge()
+    /// <summary>Publishes the actual server state independently of the unsaved enable checkbox.</summary>
+    /// <param name="running">Whether the embedded server is accepting requests.</param>
+    /// <param name="startFailed">Whether the last attempt to start the server failed.</param>
+    internal void SetMcpRuntimeStatus(bool running, bool startFailed)
     {
         var loc = LocalizationManager.Current;
-        bool enabled = McpServerEnabledCheckBox.IsChecked == true;
-        McpStatusBadge.State = enabled ? StatusBadgeState.Ok : StatusBadgeState.Off;
-        McpStatusBadge.Text = enabled ? loc.StatusEnabled : loc.StatusDisabled;
+        McpStatusBadge.State = running ? StatusBadgeState.Ok :
+            startFailed ? StatusBadgeState.Warning : StatusBadgeState.Off;
+        McpStatusBadge.Text = running ? loc.StatusReady :
+            startFailed ? loc.StatusUnavailable : loc.McpServerStopped;
+        McpServerStatusTextBlock.IsVisible = startFailed;
+        McpServerStatusTextBlock.Text = startFailed ? loc.McpServerStartFailed : string.Empty;
+        Avalonia.Automation.AutomationProperties.SetHelpText(
+            McpServerPortNumericUpDown, McpServerStatusTextBlock.Text);
+    }
+
+    /// <summary>Returns focus to the MCP port so a failed start can be corrected and retried.</summary>
+    internal void FocusMcpRetry()
+    {
+        NavigateToSection("Mcp");
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (TopLevel.GetTopLevel(this) is null || !McpPortSettingsGroup.IsEffectivelyVisible)
+                return;
+            McpServerPortNumericUpDown.Focus(NavigationMethod.Tab);
+            McpPortSettingsGroup.BringIntoView();
+        }, DispatcherPriority.Loaded);
     }
 
     /// <summary>Updates the separate mobile-remote status and browser address.</summary>
@@ -3630,9 +3644,11 @@ internal partial class SettingsView : UserControl
     private void SaveButton_OnClick(object? sender, RoutedEventArgs e)
     {
         Interlocked.Increment(ref _equalizerPreviewVersion);
-        _settingsAccepted = true;
         CompletionRequested?.Invoke(this, true);
     }
+
+    /// <summary>Records that the form's values were saved and live previews should be retained.</summary>
+    internal void MarkSettingsAccepted() => _settingsAccepted = true;
 
     private void CancelButton_OnClick(object? sender, RoutedEventArgs e) =>
         CompletionRequested?.Invoke(this, false);

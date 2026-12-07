@@ -471,8 +471,9 @@ public partial class MainWindow : Window
                 new RowDefinition(new GridLength(1, GridUnitType.Star))
             }
         };
-        var previous = DashboardCreateCarouselButton(forward: false);
-        var next = DashboardCreateCarouselButton(forward: true);
+        var title = LocalizationManager.Current.AlbumRecommendations;
+        var previous = DashboardCreateCarouselButton(forward: false, title);
+        var next = DashboardCreateCarouselButton(forward: true, title);
         previous.Width = next.Width = 32;
         previous.Height = next.Height = 32;
         previous.IsEnabled = next.IsEnabled = albums.Count > 1;

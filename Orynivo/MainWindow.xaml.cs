@@ -250,6 +250,9 @@ public partial class MainWindow : Window
     private WindowsMediaTransportService? _windowsMediaTransport;
     private readonly Mcp.McpPlayerBridge _mcpBridge = new();
     private readonly Mcp.McpServerService _mcpServer = new();
+    private bool _mcpStartFailed;
+    private bool _mcpClosing;
+    private Task _mcpStartupTask = Task.CompletedTask;
     private readonly Remote.MobileRemoteServerService _mobileRemoteServer = new();
     private Orynivo.Web.WebBrowsingService? _webBrowsing;
     private static readonly object _webBrowsingLogLock = new();
@@ -473,11 +476,7 @@ public partial class MainWindow : Window
         if (_settings.McpServerEnabled)
         {
             StartupTimingLog.Write("MainWindow starting MCP server");
-            _ = _mcpServer.StartAsync(
-                _settings.McpServerPort,
-                _mcpBridge,
-                _settings.McpNetworkAccessEnabled,
-                _settings.McpAccessToken);
+            _mcpStartupTask = StartConfiguredMcpServerAsync();
         }
         if (_settings.MobileRemoteEnabled)
             _ = _mobileRemoteServer.StartAsync(
@@ -891,6 +890,7 @@ public partial class MainWindow : Window
         _uiDiagnosticsHeartbeatTimer?.Stop();
         _uiDiagnosticsHeartbeatTimer = null;
         CloseEmbeddedSettings();
+        _mcpClosing = true;
         _ = _mcpServer.StopAsync();
         _ = _mobileRemoteServer.StopAsync();
         ContentDataGrid.VerticalScroll -= ContentDataGrid_OnVerticalScroll;

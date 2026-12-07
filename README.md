@@ -472,6 +472,8 @@ using `2025-11-25`. Connect with an external AI assistant such as
 [Claude Desktop](https://claude.ai/download). Enable it under **Settings →
 Integration → MCP Server**, choose a port (default **49200**), and point your
 assistant at `http://localhost:49200/mcp`. It binds to `localhost` by default.
+Settings shows whether the MCP server is running. If startup fails when you
+save, your edits stay pending and you can change the port, retry or cancel.
 **Allow access from the local network** is an explicit opt-in setting that binds
 MCP to all interfaces and requires a generated bearer token in
 `Authorization: Bearer <token>` on every MCP request. Use HTTPS through a

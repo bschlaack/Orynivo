@@ -287,7 +287,7 @@ public partial class MainWindow : Window
     /// <param name="e">Button activation event.</param>
     private void SettingsButton_OnClick(object? sender, RoutedEventArgs e)
     {
-        if (SettingsViewHost.IsVisible)
+        if (SettingsViewHost.IsVisible || !SettingsViewHost.IsEnabled)
             return;
 
         _navigationRestores.Invalidate();
@@ -346,15 +346,27 @@ public partial class MainWindow : Window
                 return;
             completionHandled = true;
             SettingsViewHost.IsEnabled = false;
+            var applied = true;
+            bool ownsEditor;
             try
             {
                 if (accepted)
-                    await ApplySettingsAsync(view);
+                    applied = await ApplySettingsAsync(view);
             }
             finally
             {
-                CloseEmbeddedSettings(restoreFocus: true);
+                ownsEditor = ReferenceEquals(SettingsViewHost.Content, view);
+                if (applied && ownsEditor)
+                    CloseEmbeddedSettings(restoreFocus: true);
                 SettingsViewHost.IsEnabled = true;
+            }
+            if (!ownsEditor)
+                return;
+            if (!applied)
+            {
+                completionHandled = false;
+                view.FocusMcpRetry();
+                return;
             }
 
             if (hadLibrarySources != HasConfiguredLibrarySources && _currentTopLevelTag == "Tracks" &&
@@ -362,6 +374,7 @@ public partial class MainWindow : Window
                 await ShowTopLevelViewAsync("Tracks");
         };
         SettingsViewHost.Content = view;
+        view.SetMcpRuntimeStatus(_mcpServer.IsRunning, _mcpStartFailed);
         SettingsViewHost.IsVisible = true;
         MainContentView.IsVisible = false;
         SizeChanged += OnEmbeddedSettingsWindowSizeChanged;
@@ -804,13 +817,13 @@ public partial class MainWindow : Window
             isHeld ? "IconLockClosed" : "IconLockOpen");
         OutputDeviceLockButton.IsEnabled = _browserAudioClientId is null && (isHeld ||
             (_audioDeviceExplicitlyReleased && !string.IsNullOrWhiteSpace(_releasedOutputPath)));
-        ToolTip.SetTip(
-            OutputDeviceLockButton,
-            isHeld
-                ? LocalizationManager.Current.ReleaseOutputDevice
-                : _audioDeviceExplicitlyReleased
-                    ? LocalizationManager.Current.ReacquireOutputDevice
-                    : LocalizationManager.Current.OutputDeviceReleased);
+        var action = isHeld
+            ? LocalizationManager.Current.ReleaseOutputDevice
+            : _audioDeviceExplicitlyReleased
+                ? LocalizationManager.Current.ReacquireOutputDevice
+                : LocalizationManager.Current.OutputDeviceReleased;
+        ToolTip.SetTip(OutputDeviceLockButton, action);
+        Avalonia.Automation.AutomationProperties.SetName(OutputDeviceLockButton, action);
     }
 
     /// <summary>Clears the one-shot playback snapshot after the output device was reacquired normally.</summary>
@@ -823,7 +836,10 @@ public partial class MainWindow : Window
         _releasedOutputWasPaused = false;
     }
 
-    private async Task ApplySettingsAsync(SettingsView window)
+    /// <summary>Applies settings and indicates whether the settings editor can close.</summary>
+    /// <param name="window">The settings editor supplying the accepted values.</param>
+    /// <returns>False when an MCP start failure needs correction and retry.</returns>
+    private async Task<bool> ApplySettingsAsync(SettingsView window)
     {
             var themeChanged = _settings.Theme != window.SelectedTheme;
             var languageChanged = _settings.Language != window.SelectedLanguage;
@@ -855,11 +871,32 @@ public partial class MainWindow : Window
                 _settings.ShowMyPodcastsSection != window.ShowMyPodcastsSection ||
                 _settings.ShowPlexSection != window.ShowPlexSection;
             var motionChanged = _settings.ReduceMotion != window.ReduceMotionValue;
+            var mcpPort = window.McpServerPort;
+            var mcpNetworkAccess = window.McpNetworkAccessEnabled;
+            var mcpToken = window.McpAccessToken;
             var mcpChanged =
                 _settings.McpServerEnabled != window.McpServerEnabled ||
-                _settings.McpServerPort    != window.McpServerPort ||
-                _settings.McpNetworkAccessEnabled != window.McpNetworkAccessEnabled ||
-                !string.Equals(_settings.McpAccessToken, window.McpAccessToken, StringComparison.Ordinal);
+                _settings.McpServerPort != mcpPort ||
+                _settings.McpNetworkAccessEnabled != mcpNetworkAccess ||
+                !string.Equals(_settings.McpAccessToken, mcpToken, StringComparison.Ordinal);
+            await _mcpStartupTask;
+            if (_mcpClosing)
+                return false;
+            if (mcpChanged || (window.McpServerEnabled && !_mcpServer.IsRunning))
+            {
+                if (window.McpServerEnabled)
+                {
+                    if (!await TryStartPendingMcpServerAsync(window, mcpPort, mcpNetworkAccess, mcpToken))
+                        return false;
+                }
+                else
+                {
+                    await _mcpServer.StopAsync();
+                    _mcpStartFailed = false;
+                }
+            }
+            if (_mcpClosing)
+                return false;
             var mobileRemoteChanged =
                 _settings.MobileRemoteEnabled != window.MobileRemoteEnabled ||
                 _settings.MobileRemotePort != window.MobileRemotePort ||
@@ -956,9 +993,9 @@ public partial class MainWindow : Window
             if (!hadOrynivoServers && _settings.OrynivoServers.Count > 0)
                 _settings.IsLocalLibrarySectionExpanded = true;
             _settings.McpServerEnabled        = window.McpServerEnabled;
-            _settings.McpServerPort           = window.McpServerPort;
-            _settings.McpNetworkAccessEnabled = window.McpNetworkAccessEnabled;
-            _settings.McpAccessToken          = window.McpAccessToken;
+            _settings.McpServerPort           = mcpPort;
+            _settings.McpNetworkAccessEnabled = mcpNetworkAccess;
+            _settings.McpAccessToken          = mcpToken;
             _settings.MobileRemoteEnabled     = window.MobileRemoteEnabled;
             _settings.MobileRemotePort        = window.MobileRemotePort;
             _settings.MobileRemoteAccessToken = window.MobileRemoteAccessToken;
@@ -1005,6 +1042,7 @@ public partial class MainWindow : Window
                 }
             }
             await Task.Run(() => _settingsStore.Save(_settings));
+            window.MarkSettingsAccepted();
             _lastFmScrobbler.Configure(
                 _settings.LastFmScrobblingEnabled,
                 _settings.LastFmApiKey,
@@ -1015,17 +1053,6 @@ public partial class MainWindow : Window
             ApplyLoudnessNormalizationSettings(
                 _player,
                 _currentRadioStation is not null || _currentPodcastPlayback is not null);
-            if (mcpChanged)
-            {
-                if (_settings.McpServerEnabled)
-                    await _mcpServer.StartAsync(
-                        _settings.McpServerPort,
-                        _mcpBridge,
-                        _settings.McpNetworkAccessEnabled,
-                        _settings.McpAccessToken);
-                else
-                    await _mcpServer.StopAsync();
-            }
             if (mobileRemoteChanged)
             {
                 if (_settings.MobileRemoteEnabled)
@@ -1114,6 +1141,58 @@ public partial class MainWindow : Window
                     string.Format(LocalizationManager.Current.NotImplemented, "KernelStreaming"),
                 _ => LocalizationManager.Current.SettingsSaved
             };
+            return true;
+    }
+
+    /// <summary>Tries the pending MCP endpoint before applying settings and restores an active saved endpoint on failure.</summary>
+    /// <param name="view">The editor containing the uncommitted settings.</param>
+    /// <param name="port">The requested port.</param>
+    /// <param name="networkAccess">Whether the requested endpoint allows LAN access.</param>
+    /// <param name="token">The requested bearer credential.</param>
+    /// <returns>Whether the requested endpoint started before the window began closing.</returns>
+    private async Task<bool> TryStartPendingMcpServerAsync(SettingsView view, int port, bool networkAccess, string token)
+    {
+        var wasRunning = _mcpServer.IsRunning;
+        var savedToolPolicy = _mcpBridge.DisabledTools;
+        // A pending endpoint must not loosen either policy before Settings commits.
+        _mcpBridge.DisabledTools = new HashSet<string>(
+            (savedToolPolicy ?? []).Concat(view.DisabledMcpTools), StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            await _mcpServer.StartAsync(port, _mcpBridge, networkAccess, token);
+        }
+        catch (Exception)
+        {
+            _mcpBridge.DisabledTools = savedToolPolicy;
+            if (wasRunning && !_mcpClosing)
+                await StartConfiguredMcpServerAsync();
+            view.SetMcpRuntimeStatus(_mcpServer.IsRunning, true);
+            return false;
+        }
+
+        _mcpStartFailed = false;
+        view.SetMcpRuntimeStatus(true, false);
+        return !_mcpClosing;
+    }
+
+    /// <summary>Starts the configured MCP server and exposes a localized, credential-free failure state.</summary>
+    /// <returns>A task that completes after publishing the server state.</returns>
+    private async Task StartConfiguredMcpServerAsync()
+    {
+        try
+        {
+            await _mcpServer.StartAsync(_settings.McpServerPort, _mcpBridge,
+                _settings.McpNetworkAccessEnabled, _settings.McpAccessToken);
+            _mcpStartFailed = false;
+        }
+        catch (Exception)
+        {
+            _mcpStartFailed = true;
+            StatusTextBlock.Text = LocalizationManager.Current.McpServerStartFailed;
+        }
+
+        if (SettingsViewHost.Content is SettingsView view)
+            view.SetMcpRuntimeStatus(_mcpServer.IsRunning, _mcpStartFailed);
     }
 
     private float GetReplayGainFactorFromDatabase(string filePath)
