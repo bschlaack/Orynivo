@@ -1094,7 +1094,8 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   output does not appear in the player console; `IAsyncDisposable` —
   `DisposeAsync` delegates to `StopAsync`. Lifecycle operations are serialized
   and failed starts dispose their host. Settings displays the runtime state and
-  reattempts startup on save when MCP is enabled and stopped.
+  starts a pending endpoint before committing edits. A failure keeps edits
+  pending and attempts to restore the previously running endpoint.
 - Mobile radio and podcast browsing uses
   `Orynivo/MainWindow.MobileRemote.Media.cs` and dispatcher-bound bridge
   adapters. Authenticated `GET /remote/api/media/radio` and
@@ -2769,7 +2770,9 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   transport toggle's automation peer.
 - The output lock tooltip and accessible name follow the current release or
   reacquire action. The now-playing cover is a named button that opens the
-  shared cover menu with keyboard activation or a context click.
+  shared cover menu with keyboard activation or a context click. Actions require
+  a current target, and late search results must still own the now-playing
+  display.
 - When the transport area becomes narrow, the centered previous/play/next group
   shifts right only enough to keep a 12 DIP gap from the left action buttons.
   When both groups cannot fit, the action buttons move to their own row above

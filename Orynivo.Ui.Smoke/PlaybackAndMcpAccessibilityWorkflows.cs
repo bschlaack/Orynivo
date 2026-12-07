@@ -29,31 +29,59 @@ internal static class PlaybackAndMcpAccessibilityWorkflows
         var settingsHost = window.FindControl<ContentControl>("SettingsViewHost")!;
         settingsHost.Content = view;
         var server = (McpServerService)typeof(MainWindow).GetField("_mcpServer", flags)!.GetValue(window)!;
+        var bridge = (McpPlayerBridge)typeof(MainWindow).GetField("_mcpBridge", flags)!.GetValue(window)!;
+        var savedPolicy = bridge.DisabledTools;
         var obstruction = new TcpListener(IPAddress.Loopback, 0);
         try
         {
             obstruction.Start();
-            settings.McpServerEnabled = true;
-            settings.McpServerPort = ((IPEndPoint)obstruction.LocalEndpoint).Port;
-            settings.McpNetworkAccessEnabled = false;
-            var start = typeof(MainWindow).GetMethod("StartConfiguredMcpServerAsync", flags)!;
+            var pendingPort = ((IPEndPoint)obstruction.LocalEndpoint).Port;
+            var portField = view.FindControl<NumericUpDown>("McpServerPortNumericUpDown")!;
+            var enableField = view.FindControl<CheckBox>("McpServerEnabledCheckBox")!;
+            var motionField = view.FindControl<CheckBox>("ReduceMotionCheckBox")!;
+            var originalMotion = settings.ReduceMotion;
+            var originalPort = settings.McpServerPort;
+            portField.Value = pendingPort;
+            enableField.IsChecked = true;
+            motionField.IsChecked = !originalMotion;
+            var apply = typeof(MainWindow).GetMethod("ApplySettingsAsync", flags)!;
             var badge = view.FindControl<StatusBadge>("McpStatusBadge")!;
             var notice = view.FindControl<TextBlock>("McpServerStatusTextBlock")!;
-            Finish((Task)start.Invoke(window, null)!);
+            var rejected = (Task<bool>)apply.Invoke(window, [view])!;
+            Finish(rejected);
+            var persisted = new SettingsStore().Load();
+            Check(!rejected.Result && !settings.McpServerEnabled && settings.McpServerPort == originalPort &&
+                settings.ReduceMotion == originalMotion && !persisted.McpServerEnabled &&
+                persisted.McpServerPort == originalPort && persisted.ReduceMotion == originalMotion &&
+                ReferenceEquals(bridge.DisabledTools, savedPolicy),
+                "A failed MCP start applied or saved pending settings.");
             Check(!server.IsRunning && badge.State == StatusBadgeState.Warning &&
                 notice.IsVisible && notice.Text == LocalizationManager.Current.McpServerStartFailed &&
-                AutomationProperties.GetHelpText(view.FindControl<NumericUpDown>("McpServerPortNumericUpDown")!) == notice.Text,
+                AutomationProperties.GetHelpText(portField) == notice.Text,
                 "An occupied MCP port did not publish the failure state.");
             CheckMcpErrorLayout(view, notice);
             obstruction.Stop();
-            Finish((Task)start.Invoke(window, null)!);
-            Check(server.IsRunning && badge.State == StatusBadgeState.Ok && !notice.IsVisible,
+            var tryStart = typeof(MainWindow).GetMethod("TryStartPendingMcpServerAsync", flags)!;
+            var retry = (Task<bool>)tryStart.Invoke(window, [view, pendingPort, false, string.Empty])!;
+            Finish(retry);
+            Check(retry.Result && server.IsRunning && badge.State == StatusBadgeState.Ok && !notice.IsVisible,
                 "Retry did not clear the MCP failure after the port became available.");
+
+            settings.McpServerEnabled = true;
+            settings.McpServerPort = pendingPort;
+            obstruction.Start();
+            portField.Value = ((IPEndPoint)obstruction.LocalEndpoint).Port;
+            var rejectedReplacement = (Task<bool>)apply.Invoke(window, [view])!;
+            Finish(rejectedReplacement);
+            Check(!rejectedReplacement.Result && server.IsRunning && server.Port == pendingPort &&
+                badge.State == StatusBadgeState.Ok && notice.IsVisible,
+                "A failed MCP replacement did not restore the previously running endpoint.");
         }
         finally
         {
             obstruction.Stop();
             Finish(server.StopAsync());
+            bridge.DisabledTools = savedPolicy;
             view.Deactivate();
             settingsHost.Content = null;
         }
@@ -83,12 +111,22 @@ internal static class PlaybackAndMcpAccessibilityWorkflows
             Check(focusRing.BorderBrush is not null && focusRing.Opacity == 1, "The cover lost its keyboard focus ring.");
             Press(Key.Enter, PhysicalKey.Enter);
             Check(cover.Flyout is MenuFlyout { IsOpen: true }, "Enter did not open the cover menu.");
+            var menu = (MenuFlyout)cover.Flyout!;
+            Check(menu.Items.OfType<MenuItem>().All(item => !item.IsEnabled),
+                "Idle cover actions offered unavailable targets.");
             Press(Key.Escape, PhysicalKey.Escape);
             Check(cover.Flyout is MenuFlyout { IsOpen: false } &&
                 ReferenceEquals(host.FocusManager!.GetFocusedElement(), cover),
                 "Escape did not close the menu and restore focus to the cover.");
             Press(Key.Space, PhysicalKey.Space);
             Check(cover.Flyout is MenuFlyout { IsOpen: true }, "Space did not open the cover menu.");
+            menu.Hide();
+            typeof(MainWindow).GetField("_currentAlbumId", flags)!.SetValue(window, 123L);
+            Press(Key.Enter, PhysicalKey.Enter);
+            var actions = menu.Items.OfType<MenuItem>().ToDictionary(item => item.Name!);
+            Check(actions["NowPlayingCoverAlbumAction"].IsEnabled &&
+                actions["NowPlayingCoverSearchAction"].IsEnabled && !actions["NowPlayingCoverArtistAction"].IsEnabled,
+                "The cover menu did not reflect the available local album.");
         }
         finally
         {

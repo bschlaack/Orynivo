@@ -89,9 +89,12 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   through localized automation properties. Give picker Settings actions distinct
   names and tooltips that identify their destination.
 - Keep the MCP runtime status separate from its enable setting. Report sanitized
-  start failures and retry when Settings is saved with MCP enabled and stopped.
+  start failures. Start a pending endpoint before committing Settings. On
+  failure, preserve saved preferences and attempt to restore the prior running
+  endpoint.
 - Keep the audio output lock action name and tooltip in sync. The now-playing
-  cover exposes the same menu to keyboard and pointer users.
+  cover exposes the same menu to keyboard and pointer users. Disable actions
+  without a target and check playback ownership before publishing cover results.
 - Keep transport controls in separate rows when the playback and action groups
   cannot fit with their gap. Reflow when the resume action appears or disappears
   at a fixed window width.
@@ -1644,7 +1647,9 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   interrupted play refreshes Recently Played and Play again in place on an open
   Dashboard. Guard updates against navigation and profile changes.
 - Both Dashboard carousels reserve space below the cards for visible horizontal
-  scrollbars.
+  scrollbars. Name arrow actions with the direction and section, and jump to the
+  target offset when reduced motion is enabled. Keep keyboard focus on an
+  available arrow when reaching either end.
 - Dashboard Recently Played and Recently Added use 20-item horizontal carousels
   with smoothly animated vector previous/next controls placed in the header
   immediately before Show all; controls must never overlay the cards or change

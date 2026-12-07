@@ -3765,8 +3765,10 @@
                         </Button.Theme>
                         <Button.Flyout>
                             <MenuFlyout FlyoutPresenterTheme="{StaticResource AppMenuFlyoutPresenterTheme}"
-                                        ItemContainerTheme="{StaticResource AppMenuFlyoutItemTheme}">
-                                <MenuItem Header="{DynamicResource L_OpenAlbum}"
+                                        ItemContainerTheme="{StaticResource AppMenuFlyoutItemTheme}"
+                                        Opening="NowPlayingCoverFlyout_OnOpening">
+                                <MenuItem x:Name="NowPlayingCoverAlbumAction"
+                                          Header="{DynamicResource L_OpenAlbum}"
                                           Click="NowPlayingCoverOpenAlbumMenuItem_OnClick">
                                     <MenuItem.Icon>
                                         <Path Width="16" Height="16" Stretch="Uniform" Data="{StaticResource IconAlbum}"
@@ -3776,7 +3778,8 @@
                                               StrokeJoin="Round"/>
                                     </MenuItem.Icon>
                                 </MenuItem>
-                                <MenuItem Header="{DynamicResource L_OpenArtist}"
+                                <MenuItem x:Name="NowPlayingCoverArtistAction"
+                                          Header="{DynamicResource L_OpenArtist}"
                                           Click="NowPlayingCoverOpenArtistMenuItem_OnClick">
                                     <MenuItem.Icon>
                                         <Path Width="16" Height="16" Stretch="Uniform" Data="{StaticResource IconArtist}"
@@ -3786,7 +3789,8 @@
                                               StrokeJoin="Round"/>
                                     </MenuItem.Icon>
                                 </MenuItem>
-                                <MenuItem Header="{DynamicResource L_SearchCover}"
+                                <MenuItem x:Name="NowPlayingCoverSearchAction"
+                                          Header="{DynamicResource L_SearchCover}"
                                           Click="NowPlayingCoverSearchMenuItem_OnClick">
                                     <MenuItem.Icon>
                                         <Path Width="16" Height="16" Stretch="Uniform" Data="{StaticResource IconImageSearch}"
@@ -3797,7 +3801,8 @@
                                     </MenuItem.Icon>
                                 </MenuItem>
                                 <Separator/>
-                                <MenuItem Header="{DynamicResource L_ToggleFavorite}"
+                                <MenuItem x:Name="NowPlayingCoverFavoriteAction"
+                                          Header="{DynamicResource L_ToggleFavorite}"
                                           Click="NowPlayingCoverFavoriteMenuItem_OnClick">
                                     <MenuItem.Icon>
                                         <Path Width="16" Height="16" Stretch="Uniform" Data="{StaticResource IconFavorite}"

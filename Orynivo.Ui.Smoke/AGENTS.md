@@ -72,7 +72,8 @@ affect the pure desktop unit tests.
 - Idle transport checks may call StopPlaybackCore only with no attached player;
   assert null detachment and never invoke factory, startup, resume or playback.
 - Exercise MCP failure and retry on an isolated occupied loopback port, without
-  enabling LAN access. Check that the port and error fit together in a narrow
+  enabling LAN access. Check that failed saves preserve persisted settings and
+  recover the previously running endpoint. Check the port and error in a narrow
   bounded host. Host only the compiled cover button for keyboard-menu checks,
   and verify focus returns after Escape.
 - Exercise Shuffle through its Toggle automation provider with synthetic queue
@@ -92,7 +93,9 @@ affect the pure desktop unit tests.
   CI. Keep them uncommitted. Contrast assertions apply only to opaque theme
   colors, not physical monitors or accessibility certification.
 - Check both Dashboard carousels with overflowing synthetic cards in a bounded
-  host. The horizontal scrollbar must sit below the full card viewport.
+  host. The horizontal scrollbar must sit below the full card viewport. Check
+  that arrow names match the tooltips and focus stays in the carousel when the
+  active arrow reaches its boundary.
 - View preview checks use synthetic source/profile identity and deterministic
   held HTTP. A new unshown window may simulate restart in the same temporary
   data root. Verify cached content before network completion, changed/unchanged

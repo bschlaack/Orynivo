@@ -346,6 +346,19 @@ public partial class MainWindow : Window
         await OpenNowPlayingAlbumAsync();
     }
 
+    private void NowPlayingCoverFlyout_OnOpening(object? sender, EventArgs e)
+    {
+        var remote = _currentOrynivoTrackRow;
+        var canOpenAlbum = remote is { OrynivoServer: not null, AlbumId: not null } ||
+            _currentAlbumId is not null;
+        var canOpenArtist = remote is { OrynivoServer: not null, ArtistId: not null } ||
+            _currentArtistId is not null;
+        NowPlayingCoverAlbumAction.IsEnabled = canOpenAlbum;
+        NowPlayingCoverArtistAction.IsEnabled = canOpenArtist;
+        NowPlayingCoverSearchAction.IsEnabled = canOpenAlbum;
+        NowPlayingCoverFavoriteAction.IsEnabled = NowPlayingFavoriteButton.IsEnabled;
+    }
+
     private async void NowPlayingCoverOpenArtistMenuItem_OnClick(object? sender, RoutedEventArgs e)
     {
         e.Handled = true;
@@ -399,19 +412,23 @@ public partial class MainWindow : Window
 
     private async Task SearchNowPlayingCoverAsync()
     {
-        if (_currentOrynivoTrackRow is { OrynivoServer: { } server, AlbumId: long remoteAlbumId })
+        if (_currentOrynivoTrackRow is { OrynivoServer: { } server, AlbumId: long remoteAlbumId } originalTrack)
         {
             var row = new ContentRow
             {
                 Id = remoteAlbumId,
-                Title = _currentOrynivoTrackRow.Album ?? _currentAlbumTitle ?? LocalizationManager.Current.Unknown,
-                Artist = _currentOrynivoTrackRow.Artist,
-                AlbumArtist = _currentOrynivoTrackRow.AlbumArtist,
+                Title = originalTrack.Album ?? _currentAlbumTitle ?? LocalizationManager.Current.Unknown,
+                Artist = originalTrack.Artist,
+                AlbumArtist = originalTrack.AlbumArtist,
                 EntityType = "OrynivoAlbum",
                 ExternalId = remoteAlbumId.ToString(CultureInfo.InvariantCulture),
                 OrynivoServer = server
             };
             await OpenOrynivoAlbumCoverSearchAsync(server, remoteAlbumId, row);
+            if (!ReferenceEquals(_currentOrynivoTrackRow, originalTrack) ||
+                originalTrack.AlbumId != remoteAlbumId ||
+                !ReferenceEquals(originalTrack.OrynivoServer, server))
+                return;
             NowPlayingArtworkImage.Source = row.Thumbnail ?? row.Artwork ?? NowPlayingArtworkImage.Source;
             LyricsBackgroundImage.Source = row.Artwork ?? row.Thumbnail ?? LyricsBackgroundImage.Source;
             return;
@@ -420,6 +437,7 @@ public partial class MainWindow : Window
         if (_currentAlbumId is not long albumId)
             return;
 
+        var originalTrackId = _currentTrackId;
         var localRow = new ContentRow
         {
             Id = albumId,
@@ -428,6 +446,9 @@ public partial class MainWindow : Window
             EntityType = "Album"
         };
         await OpenCoverSearchAsync(localRow);
+        if (_currentOrynivoTrackRow is not null || _currentTrackId != originalTrackId ||
+            _currentAlbumId != albumId)
+            return;
         NowPlayingArtworkImage.Source = localRow.Thumbnail ?? localRow.Artwork ?? NowPlayingArtworkImage.Source;
         LyricsBackgroundImage.Source = localRow.Artwork ?? localRow.Thumbnail ?? LyricsBackgroundImage.Source;
     }

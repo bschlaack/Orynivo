@@ -423,43 +423,51 @@ public partial class MainWindow : Window
         header.Children.Add(heading);
         if (carousel is not null)
         {
-            var previous = DashboardCreateCarouselButton(forward: false);
-            var next = DashboardCreateCarouselButton(forward: true);
+            var previous = DashboardCreateCarouselButton(forward: false, title);
+            var next = DashboardCreateCarouselButton(forward: true, title);
             var isAnimating = false;
             previous.IsEnabled = false;
             next.IsEnabled = false;
 
             void UpdateButtons()
             {
+                if (isAnimating) return;
                 var compactHeader = densityUpdates is not null &&
                     DashboardScrollViewer.Bounds.Height is > 0 and < 510;
                 previous.IsVisible = next.IsVisible = !compactHeader ||
                     carousel.Extent.Width > carousel.Viewport.Width + 1;
-                previous.IsEnabled = !isAnimating && carousel.Offset.X > 1;
-                next.IsEnabled = !isAnimating &&
-                                 carousel.Offset.X + carousel.Viewport.Width < carousel.Extent.Width - 1;
+                var canGoBack = carousel.Offset.X > 1;
+                var canGoForward = carousel.Offset.X + carousel.Viewport.Width < carousel.Extent.Width - 1;
+                if (previous.IsFocused && !canGoBack && canGoForward)
+                {
+                    next.IsEnabled = true;
+                    next.Focus(NavigationMethod.Directional);
+                }
+                else if (next.IsFocused && !canGoForward && canGoBack)
+                {
+                    previous.IsEnabled = true;
+                    previous.Focus(NavigationMethod.Directional);
+                }
+                previous.IsEnabled = canGoBack;
+                next.IsEnabled = canGoForward;
                 previous.Opacity = previous.IsEnabled ? 0.92 : 0.35;
                 next.Opacity = next.IsEnabled ? 0.92 : 0.35;
             }
 
-            previous.Click += async (_, e) =>
+            async Task MoveAsync(double direction, RoutedEventArgs e)
             {
                 e.Handled = true;
+                if (isAnimating) return;
                 isAnimating = true;
-                UpdateButtons();
-                await DashboardScrollCarouselAsync(carousel, -1);
-                isAnimating = false;
-                UpdateButtons();
-            };
-            next.Click += async (_, e) =>
-            {
-                e.Handled = true;
-                isAnimating = true;
-                UpdateButtons();
-                await DashboardScrollCarouselAsync(carousel, 1);
-                isAnimating = false;
-                UpdateButtons();
-            };
+                try { await DashboardScrollCarouselAsync(carousel, direction); }
+                finally
+                {
+                    isAnimating = false;
+                    UpdateButtons();
+                }
+            }
+            previous.Click += async (_, e) => await MoveAsync(-1, e);
+            next.Click += async (_, e) => await MoveAsync(1, e);
             refreshCarouselButtons = UpdateButtons;
             carousel.ScrollChanged += (_, _) => UpdateButtons();
             carousel.SizeChanged += (_, _) => UpdateButtons();
@@ -649,13 +657,18 @@ public partial class MainWindow : Window
         return scroll;
     }
 
-    private static async Task DashboardScrollCarouselAsync(ScrollViewer scroll, double direction)
+    private async Task DashboardScrollCarouselAsync(ScrollViewer scroll, double direction)
     {
         var start = scroll.Offset.X;
         var step = Math.Max(180, scroll.Viewport.Width * 0.8);
         var maximum = Math.Max(0, scroll.Extent.Width - scroll.Viewport.Width);
         var target = Math.Clamp(start + direction * step, 0, maximum);
-        const int frameCount = 12;
+        var frameCount = MotionPreferences.ResolveStepCount(_settings.ReduceMotion, 12);
+        if (frameCount <= 1)
+        {
+            scroll.Offset = new Vector(target, scroll.Offset.Y);
+            return;
+        }
         for (var frame = 1; frame <= frameCount; frame++)
         {
             var progress = frame / (double)frameCount;
@@ -735,9 +748,14 @@ public partial class MainWindow : Window
             artistKeys);
     }
 
-    private Button DashboardCreateCarouselButton(bool forward)
+    private Button DashboardCreateCarouselButton(bool forward, string sectionTitle)
     {
         var button = CreateCalNavButton(string.Empty);
+        var label = string.Format(
+            forward ? LocalizationManager.Current.DashboardCarouselNext : LocalizationManager.Current.DashboardCarouselPrevious,
+            sectionTitle);
+        AutomationProperties.SetName(button, label);
+        ToolTip.SetTip(button, label);
         button.Width = 26;
         button.Height = 26;
         button.Margin = new Thickness(2, 0);

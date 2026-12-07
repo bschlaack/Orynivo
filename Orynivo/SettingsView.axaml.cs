@@ -3644,9 +3644,11 @@ internal partial class SettingsView : UserControl
     private void SaveButton_OnClick(object? sender, RoutedEventArgs e)
     {
         Interlocked.Increment(ref _equalizerPreviewVersion);
-        _settingsAccepted = true;
         CompletionRequested?.Invoke(this, true);
     }
+
+    /// <summary>Records that the form's values were saved and live previews should be retained.</summary>
+    internal void MarkSettingsAccepted() => _settingsAccepted = true;
 
     private void CancelButton_OnClick(object? sender, RoutedEventArgs e) =>
         CompletionRequested?.Invoke(this, false);

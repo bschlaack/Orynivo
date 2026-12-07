@@ -11,12 +11,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Show MCP startup errors next to the port and let users retry by saving
-  Settings again.
+  Settings again. Preserve saved settings and restore a running MCP endpoint
+  when its replacement fails to start.
 - Announce the correct action when releasing or reclaiming the audio output.
-  Open the now-playing cover menu from the keyboard.
+  Open the now-playing cover menu from the keyboard, disable unavailable
+  actions, and keep late cover results from overriding a newer track.
 
 - Keep the Dashboard carousel scrollbars below the cards so the bottom of each
-  card remains visible.
+  card remains visible. Name the navigation arrows for screen readers and
+  respect reduced motion when scrolling. Keep arrow focus within the carousel
+  when it reaches either end.
 
 ## [0.50.3] - 2026-12-07
 
