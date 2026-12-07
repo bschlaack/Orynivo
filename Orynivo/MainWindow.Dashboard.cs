@@ -342,17 +342,25 @@ public partial class MainWindow : Window
         }
         async Task RefreshRecommendationsAsync()
         {
-            var albums = await recommendationsTask;
-            if (!CanPublish()) return;
-            PublishDashboardSection(DashboardRecommendationsSection, new
+            try
             {
-                Albums = DashboardAlbumDisplayInputs(albums),
-                _dashboardRecommendationPeriod,
-                _dashboardRecommendationMood,
-                _settings.DashboardRecommendationStageView
-            },
-                () => DashboardBuildRecommendations(albums));
-            SaveViewPreview(previewIdentity, recommendationKey, SavePreviewAlbums(albums), previewVersion);
+                var albums = await recommendationsTask;
+                if (!CanPublish()) return;
+                PublishDashboardSection(DashboardRecommendationsSection, new
+                {
+                    Albums = DashboardAlbumDisplayInputs(albums),
+                    _dashboardRecommendationPeriod,
+                    _dashboardRecommendationMood,
+                    _settings.DashboardRecommendationStageView
+                },
+                    () => DashboardBuildRecommendations(albums));
+                SaveViewPreview(previewIdentity, recommendationKey, SavePreviewAlbums(albums), previewVersion);
+            }
+            finally
+            {
+                if (CanPublish() && _dashboardRecommendationFilterLoading)
+                    SetRecommendationFilterLoading(false);
+            }
         }
         async Task RefreshReplayAsync()
         {

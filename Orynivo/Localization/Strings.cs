@@ -553,6 +553,8 @@ public sealed record LocalizedStrings(
     public string RecommendationMoodHappy { get; init; } = "";
     /// <summary>Gets the melancholic recommendation mood option.</summary>
     public string RecommendationMoodMelancholic { get; init; } = "";
+    /// <summary>Gets the message shown while recommendations are updating.</summary>
+    public string RecommendationLoading { get; init; } = "";
     /// <summary>Gets the message shown when listening history yields no matching recommendations.</summary>
     public string RecommendationNoMatches { get; init; } = "";
     /// <summary>Gets the command label for starting playback from similar tracks.</summary>

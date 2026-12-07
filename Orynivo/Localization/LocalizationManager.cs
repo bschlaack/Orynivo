@@ -57,6 +57,7 @@ public static class LocalizationManager
         var resources = AvaloniaApp.Current!.Resources;
         resources["L_RecommendationPeriodLabel"] = Current.RecommendationPeriodLabel;
         resources["L_RecommendationMoodLabel"] = Current.RecommendationMoodLabel;
+        resources["L_RecommendationLoading"] = Current.RecommendationLoading;
         resources["L_CoreAudio"] = Current.CoreAudio;
         resources["L_CoreAudioOutputDevice"] = Current.CoreAudioOutputDevice;
         resources["L_CoreAudioMatchRate"] = Current.CoreAudioMatchRate;
@@ -1102,6 +1103,7 @@ public static class LocalizationManager
         RecommendationMoodEnergetic = "Energiegeladen",
         RecommendationMoodHappy = "Fröhlich",
         RecommendationMoodMelancholic = "Melancholisch",
+        RecommendationLoading = "Empfehlungen werden aktualisiert…",
         RecommendationNoMatches = "Noch nicht genügend passende Hörhistorie für Empfehlungen.",
         PlayMoreLikeThis = "Mehr wie dieser Titel", PlayMoodMix = "Stimmungs-Mix", SimilarTracksLoading = "Ähnliche Titel werden geladen …", SimilarTracksUnavailable = "Ähnlichkeitsdaten sind für diesen Titel nicht verfügbar.", SimilarTracksNoMatches = "Keine ähnlichen Titel gefunden.", SimilarTracksQueued = "{0:N0} ähnliche Titel wurden zur Wiedergabe vorbereitet.",
         RecommendationListView = "Liste",
@@ -2028,6 +2030,7 @@ public static class LocalizationManager
         RecommendationMoodEnergetic = "Energetic",
         RecommendationMoodHappy = "Happy",
         RecommendationMoodMelancholic = "Melancholic",
+        RecommendationLoading = "Updating recommendations…",
         RecommendationNoMatches = "Not enough matching listening history for recommendations yet.",
         PlayMoreLikeThis = "Play more like this", PlayMoodMix = "Mood mix", SimilarTracksLoading = "Loading similar tracks …", SimilarTracksUnavailable = "Similarity data is unavailable for this track.", SimilarTracksNoMatches = "No similar tracks found.", SimilarTracksQueued = "{0:N0} similar tracks are ready to play.",
         RecommendationListView = "List",
@@ -2952,6 +2955,7 @@ public static class LocalizationManager
         RecommendationMoodEnergetic = "Énergique",
         RecommendationMoodHappy = "Joyeuse",
         RecommendationMoodMelancholic = "Mélancolique",
+        RecommendationLoading = "Actualisation des recommandations…",
         RecommendationNoMatches = "Pas encore assez d’historique d’écoute correspondant pour proposer des recommandations.",
         PlayMoreLikeThis = "Écouter des titres similaires", PlayMoodMix = "Mix d’ambiance", SimilarTracksLoading = "Chargement des titres similaires …", SimilarTracksUnavailable = "Les données de similarité ne sont pas disponibles pour ce titre.", SimilarTracksNoMatches = "Aucun titre similaire trouvé.", SimilarTracksQueued = "{0:N0} titres similaires sont prêts à être lus.",
         RecommendationListView = "Liste",
@@ -3873,6 +3877,7 @@ public static class LocalizationManager
         RecommendationMoodEnergetic = "Enérgico",
         RecommendationMoodHappy = "Alegre",
         RecommendationMoodMelancholic = "Melancólico",
+        RecommendationLoading = "Actualizando recomendaciones…",
         RecommendationNoMatches = "Aún no hay suficiente historial de escucha coincidente para ofrecer recomendaciones.",
         PlayMoreLikeThis = "Reproducir temas similares", PlayMoodMix = "Mezcla por estado de ánimo", SimilarTracksLoading = "Cargando temas similares …", SimilarTracksUnavailable = "Los datos de similitud no están disponibles para este tema.", SimilarTracksNoMatches = "No se encontraron temas similares.", SimilarTracksQueued = "{0:N0} temas similares están listos para reproducirse.",
         RecommendationListView = "Lista",
@@ -4776,6 +4781,7 @@ private static readonly LocalizedStrings Russian = new(
         RecommendationMoodEnergetic = "Энергичное",
         RecommendationMoodHappy = "Радостное",
         RecommendationMoodMelancholic = "Меланхоличное",
+        RecommendationLoading = "Обновление рекомендаций…",
         RecommendationNoMatches = "Пока недостаточно подходящей истории прослушивания для рекомендаций.",
         PlayMoreLikeThis = "Слушать похожее",
         PlayMoodMix = "Микс по настроению",
@@ -5852,6 +5858,7 @@ private static readonly LocalizedStrings ChineseSimplified = new(
         RecommendationMoodEnergetic = "活力",
         RecommendationMoodHappy = "愉快",
         RecommendationMoodMelancholic = "忧郁",
+        RecommendationLoading = "正在更新推荐…",
         RecommendationNoMatches = "尚无足够的匹配收听记录来生成推荐。",
         PlayMoreLikeThis = "播放更多类似曲目",
         PlayMoodMix = "心情混音",
@@ -6928,6 +6935,7 @@ private static readonly LocalizedStrings ChineseSimplified = new(
         RecommendationMoodEnergetic = "ऊर्जावान",
         RecommendationMoodHappy = "खुशनुमा",
         RecommendationMoodMelancholic = "उदास",
+        RecommendationLoading = "सुझाव अपडेट किए जा रहे हैं…",
         RecommendationNoMatches = "सुझावों के लिए अभी पर्याप्त मेल खाता सुनने का इतिहास नहीं है।",
         PlayMoreLikeThis = "ऐसे और ट्रैक चलाएँ",
         PlayMoodMix = "मूड मिक्स",

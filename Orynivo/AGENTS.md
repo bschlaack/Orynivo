@@ -1848,8 +1848,10 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   Reserve the center before deduplicating side cards. Keep stage arrow focus
   during transitions, switch immediately with reduced motion, and let
   recommendation filters wrap at narrow widths. Link filters to visible
-  localized labels and restore the focused filter on section replacement.
-  Side-stage previews are excluded from tab navigation.
+  localized labels. Restore focus to the matching filter, view switch, or stage
+  arrow on section replacement. Retain the cards and show a localized loading
+  status during filter refresh. Side-stage previews are excluded from tab
+  navigation, and crossfading decks reject input during the transition.
   `AppSettings.DashboardRecommendationStageView` persists the List/Stage switch
   immediately and defaults to Stage.
 - Dashboard favorite counters must use the same currently resolvable local and

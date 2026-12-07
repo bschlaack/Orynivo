@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Preserve focus on Dashboard recommendation controls during refresh, show when
+  filter results are loading, and prevent input on crossfading cards.
+
 - Label the Dashboard recommendation filters, retain focus when their results
   refresh, and keep preview album actions out of the tab order.
 

@@ -44,6 +44,8 @@ namespace Orynivo;
 /// </summary>
 public partial class MainWindow : Window
 {
+    private bool _dashboardRecommendationFilterLoading;
+    private long _dashboardRecommendationFilterVersion;
     /// <summary>A recently added album for the dashboard, from the local library or a remote server.</summary>
     /// <param name="Id">Album identifier within its source library.</param>
     /// <param name="Title">Album title.</param>
@@ -384,6 +386,7 @@ public partial class MainWindow : Window
 
         var listMode = new RadioButton
         {
+            Name = "RecommendationListMode",
             GroupName = "DashboardRecommendationViewMode",
             Content = LocalizationManager.Current.RecommendationListView,
             Theme = FindResource<ControlTheme>("ViewModeRadioTheme"),
@@ -393,6 +396,7 @@ public partial class MainWindow : Window
         };
         var stageMode = new RadioButton
         {
+            Name = "RecommendationStageMode",
             GroupName = "DashboardRecommendationViewMode",
             Content = LocalizationManager.Current.RecommendationStageView,
             Theme = FindResource<ControlTheme>("ViewModeRadioTheme"),
@@ -428,6 +432,16 @@ public partial class MainWindow : Window
         };
 
         var contentHost = new Border();
+        var loadingStatus = new TextBlock
+        {
+            Name = "RecommendationLoadingStatus",
+            Text = LocalizationManager.Current.RecommendationLoading,
+            Foreground = FindResource<IBrush>("AppSecondaryTextBrush"),
+            FontSize = ResolveFontSize("FontSizeMeta"),
+            TextWrapping = TextWrapping.Wrap,
+            IsVisible = _dashboardRecommendationFilterLoading
+        };
+        AutomationProperties.SetLiveSetting(loadingStatus, AutomationLiveSetting.Polite);
         void ApplyViewMode()
         {
             contentHost.Child = albums.Count == 0
@@ -457,7 +471,7 @@ public partial class MainWindow : Window
         DashboardPanel.Children.Add(DashboardBuildMediaSectionCard(
             LocalizationManager.Current.AlbumRecommendations,
             null,
-            contentHost,
+            new StackPanel { Spacing = 6, Children = { loadingStatus, contentHost } },
             null,
             filters));
     }
@@ -502,6 +516,8 @@ public partial class MainWindow : Window
         var title = LocalizationManager.Current.AlbumRecommendations;
         var previous = DashboardCreateCarouselButton(forward: false, title);
         var next = DashboardCreateCarouselButton(forward: true, title);
+        previous.Name = "RecommendationStagePrevious";
+        next.Name = "RecommendationStageNext";
         previous.Width = next.Width = 32;
         previous.Height = next.Height = 32;
         previous.IsEnabled = next.IsEnabled = albums.Count > 1;
@@ -546,6 +562,8 @@ public partial class MainWindow : Window
                 return;
             }
 
+            oldDeck.IsEnabled = false;
+            newDeck.IsEnabled = false;
             newDeck.Opacity = 0;
             var oldMotion = new TransformGroup();
             var oldRotate = new RotateTransform();
@@ -578,6 +596,7 @@ public partial class MainWindow : Window
             }
 
             viewport.Children.Remove(oldDeck);
+            newDeck.IsEnabled = true;
             deck = newDeck;
             moving = false;
         }
@@ -694,7 +713,7 @@ public partial class MainWindow : Window
             return;
         }
         _dashboardRecommendationPeriod = (RecommendationPeriod)box.SelectedIndex;
-        await BuildDashboardAsync();
+        await RefreshRecommendationFiltersAsync();
     }
 
     private async void DashboardRecommendationMood_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -705,6 +724,31 @@ public partial class MainWindow : Window
             return;
         }
         _dashboardRecommendationMood = (RecommendationMood)box.SelectedIndex;
-        await BuildDashboardAsync();
+        await RefreshRecommendationFiltersAsync();
+    }
+
+    /// <summary>Keeps the current recommendations visible while the latest filter request settles.</summary>
+    /// <returns>The associated Dashboard refresh operation.</returns>
+    private async Task RefreshRecommendationFiltersAsync()
+    {
+        var version = ++_dashboardRecommendationFilterVersion;
+        SetRecommendationFilterLoading(true);
+        try { await BuildDashboardAsync(); }
+        finally
+        {
+            if (version == _dashboardRecommendationFilterVersion)
+                SetRecommendationFilterLoading(false);
+        }
+    }
+
+    /// <summary>Updates the live loading notice without replacing the recommendation cards.</summary>
+    /// <param name="loading">Whether a filter refresh is pending.</param>
+    private void SetRecommendationFilterLoading(bool loading)
+    {
+        _dashboardRecommendationFilterLoading = loading;
+        if (_dashboardSections[DashboardRecommendationsSection].Content is Control section &&
+            section.GetVisualDescendants().OfType<TextBlock>()
+                .FirstOrDefault(text => text.Name == "RecommendationLoadingStatus") is { } status)
+            status.IsVisible = loading;
     }
 }

@@ -1732,8 +1732,10 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   The current album keeps the interactive center position in small result sets.
   Stage arrows retain focus while paging, and filters wrap in narrow headers.
   Reduced motion replaces the album immediately without a stage transition.
-  Recommendation filters have visible labels and retain keyboard focus when
-  their section rebuilds. Side cards are excluded from tab navigation.
+  Recommendation filters have visible labels and a live refresh status while
+  prior cards remain visible. Filters, view switches, and stage arrows retain
+  keyboard focus when their section rebuilds. Side cards are excluded from tab
+  navigation. Cards accept input again when the new deck is fully visible.
 - `AppSettings.Volume` and `AppSettings.LastTrackPath` preserve volume and the
   last selected or played track; restoration requires both the file and database
   entry to exist

@@ -125,19 +125,23 @@ public partial class MainWindow
         DashboardPanel = staging;
         try { build(); }
         finally { DashboardPanel = visible; }
-        var focusedFilter = index == DashboardRecommendationsSection &&
+        var focusedControl = index == DashboardRecommendationsSection &&
             _dashboardSections[index].Content is Control current
-                ? current.GetVisualDescendants().OfType<ComboBox>()
-                    .FirstOrDefault(filter => filter.IsKeyboardFocusWithin)?.Name
+                ? current.GetVisualDescendants().OfType<Control>()
+                    .FirstOrDefault(control => control.IsKeyboardFocusWithin &&
+                        (control is ComboBox || control.Name is
+                            "RecommendationListMode" or "RecommendationStageMode" or
+                            "RecommendationStagePrevious" or "RecommendationStageNext"))?.Name
                 : null;
         _dashboardSections[index].Content = staging;
         _dashboardSections[index].IsVisible = staging.Children.Count > 0;
         _dashboardSectionFingerprints[index] = fingerprint;
         _dashboardSectionInputs[index] = inputs;
         _dashboardSectionBuilders[index] = build;
-        if (focusedFilter is not null)
-            staging.GetVisualDescendants().OfType<ComboBox>()
-                .FirstOrDefault(filter => filter.Name == focusedFilter)?.Focus(NavigationMethod.Tab);
+        if (focusedControl is not null)
+            staging.GetVisualDescendants().OfType<Control>()
+                .FirstOrDefault(control => control.Name == focusedControl && control.IsEnabled)
+                ?.Focus(NavigationMethod.Tab);
     }
 
     /// <summary>Fingerprints a Dashboard section's inputs and presentation settings.</summary>

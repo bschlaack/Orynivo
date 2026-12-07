@@ -307,6 +307,8 @@ internal static class ViewRefreshWorkflows
                 {
                     next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Check(next.IsFocused, "Recommendation stage arrow lost focus during navigation.");
+                    Check(viewport.Children.Count == 2 && viewport.Children.All(child => !child.IsEnabled),
+                        "A crossfading recommendation deck still accepts input.");
                     var deadline = Stopwatch.StartNew();
                     while (viewport.Children.Count != 1 && deadline.Elapsed < TimeSpan.FromSeconds(5))
                     {
@@ -314,6 +316,7 @@ internal static class ViewRefreshWorkflows
                         Thread.Sleep(5);
                     }
                     Check(viewport.Children.Count == 1, "Recommendation stage did not finish its transition.");
+                    Check(viewport.Children[0].IsEnabled, "The new recommendation deck remained disabled.");
                     Check(next.IsFocused, "Recommendation stage arrow lost focus after navigation.");
                     CheckCenter();
                 }
@@ -378,6 +381,23 @@ internal static class ViewRefreshWorkflows
             Check(narrowHost.FocusManager!.GetFocusedElement() is ComboBox focused &&
                 focused.Name == selectors[1].Name && !ReferenceEquals(focused, selectors[1]),
                 "Recommendation refresh did not restore focus to the matching filter.");
+            var mode = section.GetVisualDescendants().OfType<RadioButton>()
+                .Single(item => item.Name == "RecommendationStageMode");
+            Check(mode.Focus(NavigationMethod.Tab), "Recommendation mode switch could not receive focus.");
+            Publish(3);
+            Check(narrowHost.FocusManager.GetFocusedElement() is RadioButton focusedMode &&
+                focusedMode.Name == mode.Name && !ReferenceEquals(focusedMode, mode),
+                "Recommendation refresh did not restore focus to the matching mode switch.");
+            var retained = section.Content;
+            var setLoading = typeof(MainWindow).GetMethod("SetRecommendationFilterLoading", flags)!;
+            var notice = section.GetVisualDescendants().OfType<TextBlock>()
+                .Single(item => item.Name == "RecommendationLoadingStatus");
+            setLoading.Invoke(window, [true]);
+            Check(notice.IsVisible && notice.Text == LocalizationManager.Current.RecommendationLoading &&
+                AutomationProperties.GetLiveSetting(notice) == AutomationLiveSetting.Polite &&
+                ReferenceEquals(retained, section.Content), "Recommendation loading replaced content or lacked a live notice.");
+            setLoading.Invoke(window, [false]);
+            Check(!notice.IsVisible, "Recommendation loading notice did not clear.");
         }
         finally
         {
