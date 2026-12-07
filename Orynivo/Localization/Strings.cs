@@ -387,6 +387,10 @@ public sealed record LocalizedStrings(
     public string OutputDevicesLoading { get; init; } = "";
     /// <summary>Gets the parametric equalizer settings label.</summary>
     public string Equalizer { get; init; } = "";
+    /// <summary>Gets the label for opening the equalizer settings.</summary>
+    public string EqualizerSettings { get; init; } = "";
+    /// <summary>Gets the label for opening the audio output settings.</summary>
+    public string AudioOutputSettings { get; init; } = "";
     /// <summary>Gets the explanatory equalizer settings text.</summary>
     public string EqualizerHint { get; init; } = "";
     /// <summary>Gets the equalizer enable checkbox label.</summary>

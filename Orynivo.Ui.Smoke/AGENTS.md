@@ -74,6 +74,11 @@ affect the pure desktop unit tests.
 - Exercise Shuffle through its Toggle automation provider with synthetic queue
   data. Verify the now-playing favorite tooltip and automation name in both
   states and all seven languages without persisting favorites.
+- Check the compiled MCP fields and transport quick-picker automation names in
+  all seven languages. Compare the picker Settings tooltips to their names
+  without opening popups, starting the server or populating the token field.
+- Test transport reflow in a bounded host with both scaling factors. Change
+  resume action visibility at a fixed width and check both groups' bounds.
 - Directory-add checks replace Settings DirectoryScanner with deterministic
   synthetic delegates before admission. Use only temporary empty folders; never
   invoke the real scanner or picker. Check publication before scan, progress,

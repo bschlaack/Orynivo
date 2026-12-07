@@ -2766,7 +2766,10 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   action in the active language. Shuffle exposes its on/off state through the
   transport toggle's automation peer.
 - When the transport area becomes narrow, the centered previous/play/next group
-  shifts right only enough to keep a 12 px gap from the left action buttons
+  shifts right only enough to keep a 12 DIP gap from the left action buttons.
+  When both groups cannot fit, the action buttons move to their own row above
+  the position slider. Re-evaluate the layout when the resume action changes
+  visibility.
 - The position slider keeps the standard thumb size but exposes a 30 px
   transparent vertical hit area; clicking anywhere in that area updates the seek
   position while the visible track remains 3 px high

@@ -85,6 +85,12 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   Use the shared transport and accent resources for its checked and hover
   states. Keep the now-playing favorite tooltip and automation name in sync with
   the current add or remove action and active language.
+- Keep the MCP port and token fields and the transport quick pickers named
+  through localized automation properties. Give picker Settings actions distinct
+  names and tooltips that identify their destination.
+- Keep transport controls in separate rows when the playback and action groups
+  cannot fit with their gap. Reflow when the resume action appears or disappears
+  at a fixed window width.
 
 - Genre Cloud shares local facet input only until catalog/profile invalidation.
   Resolve selected albums by ID and load independent sources concurrently; never

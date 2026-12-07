@@ -3922,12 +3922,14 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <Grid x:Name="TransportControlsHeaderGrid"
+                          RowDefinitions="Auto,Auto"
                           Margin="0,0,0,10"
                           Loaded="TransportControlsHeaderGrid_OnLayoutChanged"
                           SizeChanged="TransportControlsHeaderGrid_OnSizeChanged">
                         <StackPanel x:Name="PlaybackControlsPanel"
                                     Orientation="Horizontal"
-                                    HorizontalAlignment="Center">
+                                    HorizontalAlignment="Center"
+                                    SizeChanged="TransportControlsHeaderGrid_OnSizeChanged">
                             <StackPanel.RenderTransform>
                                 <TranslateTransform/>
                             </StackPanel.RenderTransform>
@@ -3987,7 +3989,8 @@
                         </StackPanel>
                         <StackPanel x:Name="TransportActionPanel"
                                     Orientation="Horizontal"
-                                    HorizontalAlignment="Left">
+                                    HorizontalAlignment="Left"
+                                    SizeChanged="TransportControlsHeaderGrid_OnSizeChanged">
                             <Button x:Name="ArtistInfoButton"
                                     AutomationProperties.Name="{DynamicResource L_ShowArtistInfo}"
                                     Theme="{StaticResource TransportBtnTheme}"
@@ -4119,16 +4122,18 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <ComboBox x:Name="EqPickerComboBox"
+                                          AutomationProperties.Name="{DynamicResource L_Equalizer}"
                                           x:DataType="audio:EqualizerProfile"
                                           Height="30"
                                           HorizontalAlignment="Stretch"
                                           DisplayMemberBinding="{Binding Name}"
                                           SelectionChanged="EqPickerComboBox_OnSelectionChanged"/>
-                                <Button Grid.Column="1"
+                                <Button x:Name="EqPickerSettingsButton" Grid.Column="1"
                                         Width="34" Height="30"
                                         Margin="8,0,0,0"
                                         Theme="{StaticResource TransportBtnTheme}"
-                                        ToolTip.Tip="{DynamicResource L_Settings}"
+                                        AutomationProperties.Name="{DynamicResource L_EqualizerSettings}"
+                                        ToolTip.Tip="{DynamicResource L_EqualizerSettings}"
                                         Click="EqPickerSettingsButton_OnClick">
                                     <Path Width="14" Height="14" Stretch="Uniform" Data="{StaticResource IconSettings}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                 </Button>
@@ -4161,16 +4166,18 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <ComboBox x:Name="OutputPickerComboBox"
+                                      AutomationProperties.Name="{DynamicResource L_OutputProfile}"
                                       x:DataType="local:OutputProfile"
                                       Height="30"
                                       HorizontalAlignment="Stretch"
                                       DisplayMemberBinding="{Binding Name}"
                                       SelectionChanged="OutputPickerComboBox_OnSelectionChanged"/>
-                            <Button Grid.Column="1"
+                            <Button x:Name="OutputPickerSettingsButton" Grid.Column="1"
                                     Width="34" Height="30"
                                     Margin="8,0,0,0"
                                     Theme="{StaticResource TransportBtnTheme}"
-                                    ToolTip.Tip="{DynamicResource L_Settings}"
+                                    AutomationProperties.Name="{DynamicResource L_AudioOutputSettings}"
+                                    ToolTip.Tip="{DynamicResource L_AudioOutputSettings}"
                                     Click="OutputPickerSettingsButton_OnClick">
                                 <Path Width="14" Height="14" Stretch="Uniform" Data="{StaticResource IconSettings}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                             </Button>

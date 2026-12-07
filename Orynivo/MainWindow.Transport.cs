@@ -82,21 +82,19 @@ public partial class MainWindow : Window
     private void TransportControlsHeaderGrid_OnSizeChanged(object? sender, SizeChangedEventArgs e) =>
         Dispatcher.UIThread.Post(UpdateResponsivePlaybackControls);
 
+    /// <summary>Keeps playback centered when possible and gives actions their own row when space runs out.</summary>
     private void UpdateResponsivePlaybackControls()
     {
         const double gap = 12;
-        var centeredPlaybackLeft =
-            (TransportControlsHeaderGrid.Bounds.Width - PlaybackControlsPanel.Bounds.Width) / 2;
-        var requiredLeft = TransportActionPanel.Bounds.Width + gap;
-        var shift = Math.Max(0, requiredLeft - centeredPlaybackLeft);
-        var maximumShift = Math.Max(
-            0,
-            TransportControlsHeaderGrid.Bounds.Width -
-            PlaybackControlsPanel.Bounds.Width -
-            centeredPlaybackLeft);
+        var available = TransportControlsHeaderGrid.Bounds.Width;
+        var playbackWidth = PlaybackControlsPanel.Bounds.Width;
+        var actionWidth = TransportActionPanel.Bounds.Width;
+        var stacked = available < playbackWidth + actionWidth + gap;
+        Grid.SetRow(TransportActionPanel, stacked ? 1 : 0);
+        TransportActionPanel.Margin = stacked ? new Thickness(0, 4, 0, 0) : default;
 
         if (PlaybackControlsPanel.RenderTransform is Avalonia.Media.TranslateTransform translate)
-            translate.X = Math.Min(shift, maximumShift);
+            translate.X = stacked ? 0 : Math.Max(0, actionWidth + gap - (available - playbackWidth) / 2);
     }
 
     private void SetPlayPauseIcon(bool isPlaying)
