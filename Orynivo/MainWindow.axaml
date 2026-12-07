@@ -1158,6 +1158,7 @@
                 <ListBoxItem x:Name="LibraryEmptyHintItem"
                              Focusable="False"
                              IsVisible="False"
+                             MaxHeight="Infinity"
                              Theme="{StaticResource NavItemTheme}">
                     <ListBoxItem.Transitions>
                         <Transitions/>
@@ -3921,12 +3922,14 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <Grid x:Name="TransportControlsHeaderGrid"
+                          RowDefinitions="Auto,Auto"
                           Margin="0,0,0,10"
                           Loaded="TransportControlsHeaderGrid_OnLayoutChanged"
                           SizeChanged="TransportControlsHeaderGrid_OnSizeChanged">
                         <StackPanel x:Name="PlaybackControlsPanel"
                                     Orientation="Horizontal"
-                                    HorizontalAlignment="Center">
+                                    HorizontalAlignment="Center"
+                                    SizeChanged="TransportControlsHeaderGrid_OnSizeChanged">
                             <StackPanel.RenderTransform>
                                 <TranslateTransform/>
                             </StackPanel.RenderTransform>
@@ -3986,7 +3989,8 @@
                         </StackPanel>
                         <StackPanel x:Name="TransportActionPanel"
                                     Orientation="Horizontal"
-                                    HorizontalAlignment="Left">
+                                    HorizontalAlignment="Left"
+                                    SizeChanged="TransportControlsHeaderGrid_OnSizeChanged">
                             <Button x:Name="ArtistInfoButton"
                                     AutomationProperties.Name="{DynamicResource L_ShowArtistInfo}"
                                     Theme="{StaticResource TransportBtnTheme}"
@@ -4010,12 +4014,20 @@
                                       Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                             </Button>
                             <Button x:Name="NowPlayingFavoriteButton"
-                                    AutomationProperties.Name="{DynamicResource L_MarkAsFavorite}"
                                     Theme="{StaticResource TransportBtnTheme}"
                                     Margin="6,0,0,0"
                                     IsEnabled="False"
-                                    ToolTip.Tip="{DynamicResource L_MarkAsFavorite}"
                                     Click="NowPlayingFavoriteButton_OnClick">
+                                <Button.Styles>
+                                    <Style Selector="Button#NowPlayingFavoriteButton">
+                                        <Setter Property="AutomationProperties.Name" Value="{DynamicResource L_MarkAsFavorite}"/>
+                                        <Setter Property="ToolTip.Tip" Value="{DynamicResource L_MarkAsFavorite}"/>
+                                    </Style>
+                                    <Style Selector="Button#NowPlayingFavoriteButton.isFavorite">
+                                        <Setter Property="AutomationProperties.Name" Value="{DynamicResource L_BulkUnfavorite}"/>
+                                        <Setter Property="ToolTip.Tip" Value="{DynamicResource L_BulkUnfavorite}"/>
+                                    </Style>
+                                </Button.Styles>
                                 <TextBlock x:Name="NowPlayingFavoriteGlyph"
                                            Text="♡"
                                            FontFamily="Segoe UI Symbol"
@@ -4024,12 +4036,21 @@
                                            VerticalAlignment="Center"
                                            FontSize="15"/>
                             </Button>
-                            <Button x:Name="ShuffleButton"
-                                    AutomationProperties.Name="{DynamicResource L_Shuffle}"
-                                    Theme="{StaticResource TransportBtnTheme}"
-                                    Margin="6,0,0,0"
-                                    ToolTip.Tip="{DynamicResource L_Shuffle}"
-                                    Click="ShuffleButton_OnClick">
+                            <ToggleButton x:Name="ShuffleButton"
+                                          AutomationProperties.Name="{DynamicResource L_Shuffle}"
+                                          Theme="{StaticResource TransportBtnTheme}"
+                                          Margin="6,0,0,0"
+                                          ToolTip.Tip="{DynamicResource L_Shuffle}"
+                                          IsCheckedChanged="ShuffleButton_OnIsCheckedChanged">
+                                <ToggleButton.Styles>
+                                    <Style Selector="ToggleButton:checked:not(:disabled) /template/ Border#Bd">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}"/>
+                                        <Setter Property="BorderThickness" Value="1"/>
+                                    </Style>
+                                    <Style Selector="ToggleButton:checked:not(:disabled):not(:pointerover) /template/ Border#Bd">
+                                        <Setter Property="Background" Value="{DynamicResource AppAccentSoftBrush}"/>
+                                    </Style>
+                                </ToggleButton.Styles>
                                 <Viewbox Width="17" Height="17">
                                     <Canvas Width="18" Height="18">
                                         <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -4044,7 +4065,7 @@
                                               Data="M 14 1 L 18 4 L 14 7 Z M 14 11 L 18 14 L 14 17 Z"/>
                                     </Canvas>
                                 </Viewbox>
-                            </Button>
+                            </ToggleButton>
                             <Button x:Name="ResumePositionButton"
                                     Theme="{StaticResource TransportBtnTheme}"
                                     Margin="6,0,0,0"
@@ -4101,16 +4122,18 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <ComboBox x:Name="EqPickerComboBox"
+                                          AutomationProperties.Name="{DynamicResource L_Equalizer}"
                                           x:DataType="audio:EqualizerProfile"
                                           Height="30"
                                           HorizontalAlignment="Stretch"
                                           DisplayMemberBinding="{Binding Name}"
                                           SelectionChanged="EqPickerComboBox_OnSelectionChanged"/>
-                                <Button Grid.Column="1"
+                                <Button x:Name="EqPickerSettingsButton" Grid.Column="1"
                                         Width="34" Height="30"
                                         Margin="8,0,0,0"
                                         Theme="{StaticResource TransportBtnTheme}"
-                                        ToolTip.Tip="{DynamicResource L_Settings}"
+                                        AutomationProperties.Name="{DynamicResource L_EqualizerSettings}"
+                                        ToolTip.Tip="{DynamicResource L_EqualizerSettings}"
                                         Click="EqPickerSettingsButton_OnClick">
                                     <Path Width="14" Height="14" Stretch="Uniform" Data="{StaticResource IconSettings}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                 </Button>
@@ -4143,16 +4166,18 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <ComboBox x:Name="OutputPickerComboBox"
+                                      AutomationProperties.Name="{DynamicResource L_OutputProfile}"
                                       x:DataType="local:OutputProfile"
                                       Height="30"
                                       HorizontalAlignment="Stretch"
                                       DisplayMemberBinding="{Binding Name}"
                                       SelectionChanged="OutputPickerComboBox_OnSelectionChanged"/>
-                            <Button Grid.Column="1"
+                            <Button x:Name="OutputPickerSettingsButton" Grid.Column="1"
                                     Width="34" Height="30"
                                     Margin="8,0,0,0"
                                     Theme="{StaticResource TransportBtnTheme}"
-                                    ToolTip.Tip="{DynamicResource L_Settings}"
+                                    AutomationProperties.Name="{DynamicResource L_AudioOutputSettings}"
+                                    ToolTip.Tip="{DynamicResource L_AudioOutputSettings}"
                                     Click="OutputPickerSettingsButton_OnClick">
                                 <Path Width="14" Height="14" Stretch="Uniform" Data="{StaticResource IconSettings}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                             </Button>

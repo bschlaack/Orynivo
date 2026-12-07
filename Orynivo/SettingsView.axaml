@@ -1661,6 +1661,7 @@
                                FontWeight="SemiBold"
                                Margin="0,0,0,6"/>
                     <NumericUpDown x:Name="McpServerPortNumericUpDown"
+                                   AutomationProperties.Name="{DynamicResource L_McpServerPort}"
                                    Height="30"
                                    Minimum="1024"
                                    Maximum="65535"
@@ -1684,6 +1685,7 @@
                                Margin="0,0,0,6"/>
                     <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
                         <TextBox x:Name="McpAccessTokenTextBox"
+                                 AutomationProperties.Name="{DynamicResource L_McpAccessToken}"
                                  PasswordChar="●"
                                  PlaceholderText="{DynamicResource L_McpAccessTokenWatermark}"/>
                         <Button Grid.Column="1"

@@ -49,7 +49,8 @@ internal static class SearchWorkflows
         var tracks = window.FindControl<DataGrid>("SearchTracksDataGrid")!;
         var notice = window.FindControl<Border>("LibraryLoadNotice")!;
         var retry = window.FindControl<Button>("LibraryLoadRetryButton")!;
-        var empty = window.FindControl<TextBlock>("SearchTracksEmptyTextBlock")!;
+        var empty = window.FindControl<TextBlock>("SearchEmptyTextBlock")!;
+        var noticeMessage = window.FindControl<TextBlock>("LibraryLoadNoticeMessage")!;
         var metadata = (Dictionary<string, ContentRow>)Get("_orynivoTracksByUrl")!;
 
         try
@@ -76,8 +77,9 @@ internal static class SearchWorkflows
             {
                 LocalizationManager.Apply(language);
                 Call("RefreshLibrarySearchPresentation");
-                Check(window.FindControl<TextBlock>("LibraryLoadNoticeMessage")!.Text == string.Format(LocalizationManager.Current.SearchLoadPartial, 1),
-                    "Search notice did not change language");
+                Check(noticeMessage.Text ==
+                    string.Format(LocalizationManager.Current.SearchLoadPartial, servers[1].Name),
+                    "Search notice did not show the unavailable source in the active language");
             }
             var previousRows = tracks.ItemsSource;
             handler.FailedHosts.Clear();
@@ -100,11 +102,13 @@ internal static class SearchWorkflows
             Check(handler.Requests.Skip(requestsBefore).All(r => r.Host == "two.invalid"), "Excluded source was searched");
             Check(((LibraryLoadResult<ContentRow>)Get("_librarySearchLoadResult")!).Status == LibraryLoadStatus.Failed,
                 "Failed search looked empty");
-            Check(empty.Text == string.Format(LocalizationManager.Current.SearchLoadFailed, 1), "Failed search said no matches");
+            Check(notice.IsVisible && !empty.IsVisible &&
+                noticeMessage.Text == string.Format(LocalizationManager.Current.SearchLoadFailed, servers[1].Name),
+                "Failed search said no matches or omitted the unavailable source");
             handler.FailedHosts.Clear();
             handler.Empty = true;
             Finish(Search("empty"));
-            Check(!notice.IsVisible && empty.Text != string.Format(LocalizationManager.Current.SearchLoadFailed, 1),
+            Check(!notice.IsVisible && empty.IsVisible,
                 "Successful empty search retained error");
             handler.Empty = false;
             Console.WriteLine("PASS: source filtering, full failure and successful empty search");

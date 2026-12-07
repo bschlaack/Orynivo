@@ -48,6 +48,7 @@ internal static class Program
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions
                 { UseHeadlessDrawing = false }).UseSkia().SetupWithoutStarting();
             EmptyLibraryWorkflows.Run(root);
+            ShuffleWorkflows.Run();
             DirectorySetupWorkflows.Run(root);
             using var fixture = new ArtistWorkflowFixture(root);
             fixture.Run();
@@ -57,8 +58,8 @@ internal static class Program
             AlbumCacheWorkflows.Run();
             CatalogRecoveryWorkflows.Run();
             ViewRefreshWorkflows.Run();
-            ShuffleWorkflows.Run();
             BrowserOutputReclaimWorkflows.Run();
+            CoreAudioProfileWorkflows.Run();
             if (DenyExternalRequests.Requests != 0)
                 throw new InvalidOperationException("Cached workflows attempted external provider requests.");
             Console.WriteLine("All Windows UI smoke workflows passed.");

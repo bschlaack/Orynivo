@@ -66,19 +66,55 @@ routing discriminator: `alsa:` identifies direct ALSA; every other Linux device
 ID uses OpenAL. Existing profiles must be classified from that ID.
 
 macOS desktop builds target `net10.0` for `osx-arm64` and `osx-x64`. PCM
-playback uses Apple's system OpenAL framework. FFmpeg/FFprobe discovery checks
-the application and per-user cache, inherited `PATH`, and conventional Homebrew,
-MacPorts, pkgsrc, Fink, and per-user binary directories because Finder-launched
-apps receive a minimal `PATH`; missing tools are downloaded for the current
-architecture into the per-user cache. ALSA and native DSD output remain
-Linux-only. Tagged releases package self-contained `Orynivo.app` bundles for
-both Mac architectures as installable PKGs, portable ZIPs, and tar archives.
-Each bundle generates `Orynivo.icns` from `Logo/icon.png`, stores it under
-`Contents/Resources`, and declares it through `CFBundleIconFile`; every package
-is included in the signed release manifest. The desktop updater selects the
-current process architecture's signed `pkg`, verifies its digest, and opens it
-through `/usr/bin/open`; Orynivo must never invoke a privileged installer
-command directly.
+playback uses Apple's system OpenAL framework or the experimental native
+CoreAudio output. FFmpeg/FFprobe discovery checks the application and per-user
+cache, inherited `PATH`, and conventional Homebrew, MacPorts, pkgsrc, Fink, and
+per-user binary directories because Finder-launched apps receive a minimal
+`PATH`; missing tools are downloaded for the current architecture into the
+per-user cache. ALSA and native DSD output remain Linux-only. Tagged releases
+package self-contained `Orynivo.app` bundles for both Mac architectures as
+installable PKGs, portable ZIPs, and tar archives. Each bundle generates
+`Orynivo.icns` from `Logo/icon.png`, stores it under `Contents/Resources`, and
+declares it through `CFBundleIconFile`; every package is included in the signed
+release manifest. The desktop updater selects the current process architecture's
+signed `pkg`, verifies its digest, and opens it through `/usr/bin/open`; Orynivo
+must never invoke a privileged installer command directly.
+
+`Orynivo/Audio/CoreAudio/` implements experimental `OutputBackend.CoreAudio`
+(appended value 5; previous enum values are unchanged). Profiles persist the
+stable native UID/name in their existing device fields and four CoreAudio-only
+options. Settings cloning/normalization retain these fields; factory preparation
+captures immutable `CoreAudioOutputOptions` before awaiting. OpenAL remains a
+separate choice with its existing compatibility value and device IDs.
+
+`CoreAudioNativeDevice` resolves live UIDs and nominal rate/hog properties.
+`CoreAudioDeviceLease` retains UID admission through confirmed restoration,
+including failed startup. Successful sessions may explicitly keep their rate;
+failed startup always restores. It never adopts another hog owner or blindly
+overwrites observable external rate/ownership changes.
+
+`CoreAudioHalOutput` creates an output-only AUHAL unit at the confirmed nominal
+rate with a read-back-validated stereo S32 client format. Its callback uses
+`CoreAudioPcmRing` for bounded single-producer/single-consumer byte copies and
+underflow/paused silence. Property access, decoding, waits and UI work stay off
+the callback. Managed lifetime remains rooted until native disposal succeeds.
+After failed native stop/disposal, a non-quiescent output must retain its lease
+rather than reopen an outstanding callback's device. Native device/stream
+latency, safety offset and buffer frames bound the normal final-buffer tail.
+
+`CoreAudioAudioPlayer` reuses the segment-aware FFmpeg decoder through injected
+source/output boundaries. It serializes seek epochs and discards obsolete PCM,
+counts only consumed media frames, monitors device/rate/hog/output health every
+200 ms, and awaits output retirement before restoring the lease. It exposes
+sanitized localized failures, never decoder arguments or source locations.
+Ordinary PCM applies volume/ReplayGain/boost/EQ before the ring, preserving
+bytes at unity with EQ disabled. Profile bypass ignores all Orynivo DSP/gain and
+requires exclusive matched-rate stereo PCM; it does not establish physical
+bit-perfect output. The initial player is single-track, using existing queue
+advancement rather than claiming gapless sessions. Mixed-rate tracks open their
+own rate; crossfeed, loudness normalization, DoP and native DSD remain
+unsupported. See [the CoreAudio plan](COREAUDIO-PLAN.md) for remaining native
+acceptance.
 
 ## Orynivo.Core
 
@@ -1048,13 +1084,15 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   `SmartPlaylistCriteria` JSON; `clear_queue` empties the queue without stopping
   the current track; `replace_queue` atomically replaces the queue and starts
   playback of the first new track
-- `Orynivo/Mcp/McpServerService.cs`: starts/stops an embedded Kestrel HTTP/SSE
-  server using `WebApplication`; binds to `http://localhost:{port}` by default
-  or `http://0.0.0.0:{port}` only when `McpNetworkAccessEnabled` is explicitly
-  enabled; network mode requires `Authorization: Bearer <McpAccessToken>` and
-  compares the generated 256-bit token in constant time; maps MCP at `/mcp`;
-  logging is cleared so Kestrel output does not appear in the player console;
-  `IAsyncDisposable` — `DisposeAsync` delegates to `StopAsync`
+- `Orynivo/Mcp/McpServerService.cs`: starts/stops an embedded Kestrel server
+  using `WebApplication` and the official MCP C# SDK. Streamable HTTP supports
+  `2026-07-28` requests and the legacy `2025-11-25` handshake. The server binds
+  to `http://localhost:{port}` by default or `http://0.0.0.0:{port}` only when
+  `McpNetworkAccessEnabled` is explicitly enabled; network mode requires
+  `Authorization: Bearer <McpAccessToken>` and compares the generated 256-bit
+  token in constant time; maps MCP at `/mcp`; logging is cleared so Kestrel
+  output does not appear in the player console; `IAsyncDisposable` —
+  `DisposeAsync` delegates to `StopAsync`
 - Mobile radio and podcast browsing uses
   `Orynivo/MainWindow.MobileRemote.Media.cs` and dispatcher-bound bridge
   adapters. Authenticated `GET /remote/api/media/radio` and
@@ -2724,8 +2762,14 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
 - The transport action buttons for artist information, lyrics, favorite, and
   shuffle are left-aligned above the position slider; previous/play/next remain
   independently centered
+- The now-playing favorite tooltip and accessible name follow the add or remove
+  action in the active language. Shuffle exposes its on/off state through the
+  transport toggle's automation peer.
 - When the transport area becomes narrow, the centered previous/play/next group
-  shifts right only enough to keep a 12 px gap from the left action buttons
+  shifts right only enough to keep a 12 DIP gap from the left action buttons.
+  When both groups cannot fit, the action buttons move to their own row above
+  the position slider. Re-evaluate the layout when the resume action changes
+  visibility.
 - The position slider keeps the standard thumb size but exposes a 30 px
   transparent vertical hit area; clicking anywhere in that area updates the seek
   position while the visible track remains 3 px high

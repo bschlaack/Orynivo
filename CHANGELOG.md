@@ -4,6 +4,36 @@ All notable changes to Orynivo are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.50.3] - 2026-12-07
+
+### Added
+
+- Experimental macOS **CoreAudio** output alongside **OpenAL** in **Create
+  output** and **Configure output**. Native profiles select a stable device UID
+  and offer automatic sample-rate matching, optional exclusive hog mode,
+  restore-on-release and an unprocessed stereo PCM mode that bypasses software
+  volume and DSP. Ordinary mode supports volume, ReplayGain, PCM boost and EQ;
+  the maximum PCM rate remains a strict ceiling. Device/rate loss stops output,
+  and native cleanup precedes restoration. DSD converts to PCM. Gapless native
+  sessions and physical Mac/DAC/bit-perfect validation remain pending; see
+  `docs/COREAUDIO-PLAN.md`.
+
+### Changed
+
+- Update the embedded MCP Server to the official MCP C# SDK 2.4.1.
+
+### Fixed
+
+- Keep first-run library setup actions uncapped in narrow sidebars and switch
+  setup visibility immediately between Tracks and the sidebar.
+- Announce the current favorite action and Shuffle state in the playback
+  controls. Use the active theme for Shuffle.
+- Give MCP settings fields and the Equalizer and output quick pickers localized
+  screen reader names. Identify the Settings destination in each picker.
+
+- Keep playback and transport actions apart in narrow windows, including when
+  **Resume on this device** appears.
+
 ## [0.50.2] - 2026-12-06
 
 ### Fixed
