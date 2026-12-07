@@ -394,6 +394,9 @@ public partial class MainWindow : Window
         current.Dispose();
     }
 
+    /// <summary>Finalizes playback history and refreshes the visible Dashboard after persistence.</summary>
+    /// <param name="completed">Whether the track reached its natural end.</param>
+    /// <param name="positionSeconds">The final position, or the player position when omitted.</param>
     private void RecordPlaybackEnd(bool completed, double? positionSeconds = null)
     {
         _lastFmScrobbler.Complete(
@@ -402,6 +405,7 @@ public partial class MainWindow : Window
 
         if (_currentPlayHistoryId is not long historyId)
             return;
+        var historySaved = false;
         try
         {
             using var db = AudioDatabase.OpenDefault();
@@ -409,12 +413,15 @@ public partial class MainWindow : Window
                 historyId,
                 positionSeconds ?? _player?.Position.TotalSeconds ?? 0,
                 completed);
+            historySaved = true;
         }
         catch { }
         finally
         {
             _currentPlayHistoryId = null;
             InvalidateDashboardCatalogCache();
+            if (historySaved)
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = RefreshOpenDashboardHistoryAsync());
             _ = SyncProfileHistoryInBackgroundAsync();
         }
     }
@@ -529,6 +536,7 @@ public partial class MainWindow : Window
     private void MaybeStartNonGaplessFadeTransition(TimeSpan visiblePosition)
     {
         if (_nonGaplessFadeTransitionInProgress ||
+            _player is Audio.CoreAudio.CoreAudioAudioPlayer { BypassesProcessing: true } ||
             _settings.NonGaplessCrossfadeSeconds <= 0 ||
             _currentRadioStation is not null ||
             _currentPodcastPlayback is not null ||
@@ -674,12 +682,11 @@ public partial class MainWindow : Window
 
     /// <summary>Applies shuffle immediately to navigation and the prepared gapless output.</summary>
     /// <param name="sender">The shuffle button.</param>
-    /// <param name="e">The routed click event.</param>
-    private async void ShuffleButton_OnClick(object? sender, RoutedEventArgs e)
+    /// <param name="e">The checked-state change event.</param>
+    private async void ShuffleButton_OnIsCheckedChanged(object? sender, RoutedEventArgs e)
     {
-        _shuffleEnabled = !_shuffleEnabled;
+        _shuffleEnabled = ShuffleButton.IsChecked == true;
         ResetShuffleHistory();
-        UpdateShuffleButton();
         RefreshQueueNavigationButtons();
         try { await RefreshActiveGaplessQueueAsync(); }
         catch (OperationCanceledException) { }
@@ -760,15 +767,4 @@ public partial class MainWindow : Window
         Enumerable.Range(0, _queue.Count).Any(index =>
             index != _queueIndex &&
             !_playedQueuePaths.Contains(_queue[index].FilePath));
-
-    private void UpdateShuffleButton()
-    {
-        ShuffleButton.Background = new SolidColorBrush(
-            _shuffleEnabled
-                ? Color.FromRgb(0x6C, 0x63, 0xFF)
-                : Color.FromRgb(0x25, 0x26, 0x40));
-        ShuffleButton.Foreground = _shuffleEnabled
-            ? Brushes.White
-            : new SolidColorBrush(Color.FromRgb(0xCC, 0xCC, 0xEE));
-    }
 }

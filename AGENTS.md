@@ -1,5 +1,16 @@
 # AGENTS.md
 
+## Task Orchestration
+
+- Use sub-agents whenever a task has meaningful work that can be delegated and
+  sub-agents are available. Run independent subtasks in parallel where practical
+  and give each sub-agent a clearly bounded scope.
+- Select a lower-cost model than the orchestrator for each sub-agent when one is
+  available and can perform the assigned work reliably.
+- The orchestrator must independently review each sub-agent's output, resolve
+  any conflicts or defects, and verify the integrated result against the task
+  requirements before reporting completion.
+
 ## Mandatory Completion Checklist
 
 Before completing any code change:
@@ -46,6 +57,13 @@ Read the applicable nested file before editing files in that subtree. The
 detailed [project reference](docs/PROJECT-REFERENCE.md) is cumulative: read the
 sections relevant to the planned change. It must not override the completion
 checklist.
+
+First-run library and profile behavior is documented in the desktop
+[setup instructions](Orynivo/AGENTS.md). Use an isolated profile for manual
+first-run verification.
+
+Dashboard replay, library browsing, playback accessibility, and search scope
+follow the [desktop invariants](Orynivo/AGENTS.md).
 
 ## XML Documentation Comments
 

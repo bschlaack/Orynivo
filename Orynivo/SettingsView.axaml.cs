@@ -3,11 +3,13 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Threading;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Styling;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -870,6 +872,10 @@ internal partial class SettingsView : UserControl
         SelectedDriverName = profile.SelectedDriverName,
         SelectedWasapiDeviceId = profile.SelectedWasapiDeviceId,
         SelectedWasapiDeviceName = profile.SelectedWasapiDeviceName,
+        CoreAudioMatchRate = profile.CoreAudioMatchRate,
+        CoreAudioExclusive = profile.CoreAudioExclusive,
+        CoreAudioRestoreRate = profile.CoreAudioRestoreRate,
+        CoreAudioBypass = profile.CoreAudioBypass,
         SelectedAirPlayDeviceId = profile.SelectedAirPlayDeviceId,
         SelectedAirPlayDeviceName = profile.SelectedAirPlayDeviceName,
         SelectedAirPlayHost = profile.SelectedAirPlayHost,
@@ -2230,6 +2236,7 @@ internal partial class SettingsView : UserControl
             OutputBackend.Asio   => LocalizationManager.Current.SteinbergAsio,
             OutputBackend.CwAsio => LocalizationManager.Current.CwAsio,
             OutputBackend.AirPlay => LocalizationManager.Current.AirPlay,
+            OutputBackend.CoreAudio => LocalizationManager.Current.CoreAudio,
             _                    => !OperatingSystem.IsWindows()
                 ? profile.SelectedWasapiDeviceId?.StartsWith("alsa:", StringComparison.Ordinal) == true
                     ? LocalizationManager.Current.DirectAlsa
@@ -2245,7 +2252,8 @@ internal partial class SettingsView : UserControl
         return string.IsNullOrEmpty(device) ? backend : $"{backend}  ·  {device}";
     }
 
-    /// <summary>Programmatically navigates to the settings section identified by <paramref name="tag"/>.</summary>
+    /// <summary>Programmatically navigates to a settings section.</summary>
+    /// <param name="tag">Tag that identifies the section to select.</param>
     internal void NavigateToSection(string tag)
     {
         var item = NavListBox.Items
@@ -2253,6 +2261,19 @@ internal partial class SettingsView : UserControl
             .FirstOrDefault(i => string.Equals(i.Tag as string, tag, StringComparison.Ordinal));
         if (item is not null)
             NavListBox.SelectedItem = item;
+    }
+
+    /// <summary>Scrolls to and focuses the selected settings navigation item.</summary>
+    internal void FocusCurrentSection()
+    {
+        if (NavListBox.SelectedItem is ListBoxItem item)
+        {
+            NavListBox.ScrollIntoView(item);
+            if (item.Focus(NavigationMethod.Tab))
+                return;
+        }
+
+        NavListBox.Focus(NavigationMethod.Tab);
     }
 
     /// <summary>Scrolls the content area to make the equalizer profile selector visible.</summary>
@@ -2431,20 +2452,20 @@ internal partial class SettingsView : UserControl
     /// <returns>The configured filter row.</returns>
     private Control CreateEqualizerFilterRow(EqualizerFilter filter, int index)
     {
-        var row = new Grid { Margin = new Thickness(0, 0, 0, 6) };
-        row.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(28)));
-        row.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(220)));
-        row.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(150)));
-        row.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(150)));
-        row.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(150)));
-        row.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(40)));
-        row.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-
+        var loc = LocalizationManager.Current;
+        var row = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("28,*,Auto"),
+            RowDefinitions = new RowDefinitions("Auto,Auto"),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(0, 0, 0, 12)
+        };
         var number = new TextBlock
         {
-            Text = (index + 1).ToString(),
-            FontSize = 10,
-            VerticalAlignment = VerticalAlignment.Center
+            Classes = { "equalizerFilterLabel" },
+            Text = (index + 1).ToString(CultureInfo.CurrentCulture),
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(0, 0, 0, 6)
         };
         row.Children.Add(number);
 
@@ -2453,30 +2474,38 @@ internal partial class SettingsView : UserControl
         {
             ItemsSource = typeChoices,
             SelectedItem = typeChoices.First(choice => choice.Value == filter.Type),
-            Height = 28,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Margin = new Thickness(0, 0, 6, 0)
+            HorizontalAlignment = HorizontalAlignment.Stretch
         };
-        Grid.SetColumn(typeComboBox, 1);
-        row.Children.Add(typeComboBox);
+        var typeField = CreateEqualizerFilterField(loc.EqualizerFilterType, typeComboBox);
+        Grid.SetColumn(typeField, 1);
+        row.Children.Add(typeField);
 
         var frequency = CreateEqualizerNumber(filter.Frequency, 1, 100000, 10, "0");
-        Grid.SetColumn(frequency, 2);
-        row.Children.Add(frequency);
-
         var gain = CreateEqualizerNumber(filter.GainDb, -100, 100, 0.5, "0.0");
         gain.IsEnabled = SupportsEqualizerGain(filter.Type);
-        Grid.SetColumn(gain, 3);
-        row.Children.Add(gain);
-
         var quality = CreateEqualizerNumber(filter.Q, 0.05, 100, 0.05, "0.00");
-        Grid.SetColumn(quality, 4);
-        row.Children.Add(quality);
+        var numericFields = new WrapPanel
+        {
+            ItemWidth = 138,
+            Margin = new Thickness(0, 6, 0, 0),
+            Children =
+            {
+                CreateEqualizerFilterField(loc.EqualizerFrequency, frequency, new Thickness(0, 0, 8, 4)),
+                CreateEqualizerFilterField(loc.EqualizerGain, gain, new Thickness(0, 0, 8, 4)),
+                CreateEqualizerFilterField(loc.EqualizerQ, quality, new Thickness(0, 0, 8, 4))
+            }
+        };
+        Grid.SetRow(numericFields, 1);
+        Grid.SetColumnSpan(numericFields, 3);
+        row.Children.Add(numericFields);
 
-        var remove = CreateStyledButton("×", 28, 28);
-        remove.Margin = new Thickness(6, 0, 0, 0);
-        ToolTip.SetTip(remove, LocalizationManager.Current.EqualizerRemoveFilter);
-        Grid.SetColumn(remove, 5);
+        var remove = CreateStyledButton("×", 30, 30);
+        remove.Classes.Add("setupAction");
+        remove.Margin = new Thickness(8, 0, 0, 0);
+        remove.VerticalAlignment = VerticalAlignment.Bottom;
+        AutomationProperties.SetName(remove, $"{loc.EqualizerRemoveFilter} {number.Text}");
+        ToolTip.SetTip(remove, loc.EqualizerRemoveFilter);
+        Grid.SetColumn(remove, 2);
         row.Children.Add(remove);
 
         typeComboBox.SelectionChanged += (_, _) =>
@@ -2522,6 +2551,32 @@ internal partial class SettingsView : UserControl
         return row;
     }
 
+    /// <summary>Pairs an equalizer input with its visible and accessible label.</summary>
+    /// <param name="caption">Localized field label.</param>
+    /// <param name="editor">Input control for the field.</param>
+    /// <param name="margin">Space around the field.</param>
+    /// <returns>The labeled field container.</returns>
+    private static StackPanel CreateEqualizerFilterField(
+        string caption,
+        Control editor,
+        Thickness margin = default)
+    {
+        var label = new TextBlock
+        {
+            Classes = { "equalizerFilterLabel" },
+            Text = caption,
+            TextWrapping = TextWrapping.Wrap
+        };
+        AutomationProperties.SetName(editor, caption);
+        AutomationProperties.SetLabeledBy(editor, label);
+        return new StackPanel
+        {
+            Margin = margin,
+            Spacing = 2,
+            Children = { label, editor }
+        };
+    }
+
     /// <summary>Creates a numeric editor used by an equalizer filter row.</summary>
     /// <param name="value">Initial value.</param>
     /// <param name="minimum">Minimum accepted value.</param>
@@ -2542,9 +2597,7 @@ internal partial class SettingsView : UserControl
             Maximum = (decimal)maximum,
             Increment = (decimal)increment,
             FormatString = format,
-            ClipValueToMinMax = true,
-            Height = 28,
-            Margin = new Thickness(0, 0, 6, 0)
+            ClipValueToMinMax = true
         };
 
     /// <summary>Creates localized choices for all supported parametric filter types.</summary>
@@ -2651,8 +2704,16 @@ internal partial class SettingsView : UserControl
     /// <param name="e">Click event.</param>
     private async void AddDirectoryButton_OnClick(object? sender, RoutedEventArgs e)
     {
-        var topLevel = TopLevel.GetTopLevel(this)!;
-        var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        if (TopLevel.GetTopLevel(this) is { } topLevel)
+            await PickAndAddLibraryDirectoryAsync(topLevel.StorageProvider);
+    }
+
+    /// <summary>Opens the shared folder picker and admits its result through the Library settings flow.</summary>
+    /// <param name="storageProvider">The owning window's storage provider.</param>
+    /// <returns>A task that completes after the selected directory's initial scan finishes.</returns>
+    internal async Task PickAndAddLibraryDirectoryAsync(IStorageProvider storageProvider)
+    {
+        var folders = await storageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
             Title = LocalizationManager.Current.AddMusicDirectory,
             AllowMultiple = false

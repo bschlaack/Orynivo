@@ -23,6 +23,10 @@ affect the pure desktop unit tests.
   paths, catalog metadata or environment values.
 - The initial runtime contract is Windows-only. Add evidence and CI execution
   before claiming other-platform support. Pure unit tests remain cross-platform.
+- Native output-profile checks may simulate Mac choice policy and inject PCM
+  device lists into OutputProfileDialog. Never invoke real device enumeration or
+  playback. This proves shared control layout/Save behavior only, not native
+  macOS windowing, HAL capabilities or audible output.
 - Run the project in Debug and Release through `scripts/verify-all.ps1` after
   changes. Windows CI must continue invoking it in both configurations.
 - Match the desktop Avalonia version for Headless dependencies. Document all
@@ -67,6 +71,14 @@ affect the pure desktop unit tests.
   this as headless key dispatch, not native OS or full-sidebar traversal proof.
 - Idle transport checks may call StopPlaybackCore only with no attached player;
   assert null detachment and never invoke factory, startup, resume or playback.
+- Exercise Shuffle through its Toggle automation provider with synthetic queue
+  data. Verify the now-playing favorite tooltip and automation name in both
+  states and all seven languages without persisting favorites.
+- Check the compiled MCP fields and transport quick-picker automation names in
+  all seven languages. Compare the picker Settings tooltips to their names
+  without opening popups, starting the server or populating the token field.
+- Test transport reflow in a bounded host with both scaling factors. Change
+  resume action visibility at a fixed width and check both groups' bounds.
 - Directory-add checks replace Settings DirectoryScanner with deterministic
   synthetic delegates before admission. Use only temporary empty folders; never
   invoke the real scanner or picker. Check publication before scan, progress,
@@ -79,7 +91,9 @@ affect the pure desktop unit tests.
   held HTTP. A new unshown window may simulate restart in the same temporary
   data root. Verify cached content before network completion, changed/unchanged
   publication, immediate presentation changes, failed/cold local fallback and
-  source-aware navigation. Inspect only synthetic preview bytes for secret
-  exclusion; never inspect personal caches. Drain shared snapshot tasks and
-  optional preview writes before transport teardown. These ordering checks do
-  not establish a native first-frame or millisecond latency budget.
+  source-aware navigation. Resolve Dashboard sections by their production names.
+  Restart checks cover persisted sections and allow the live replay card to be
+  absent. Inspect only synthetic preview bytes for secret exclusion; never
+  inspect personal caches. Drain shared snapshot tasks and optional preview
+  writes before transport teardown. These ordering checks do not establish a
+  native first-frame or millisecond latency budget.

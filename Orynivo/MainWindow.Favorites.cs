@@ -53,9 +53,11 @@ public partial class MainWindow : Window
             ? (server, id)
             : null;
 
+    /// <summary>Refreshes the now-playing favorite action and its accessible label.</summary>
     private void UpdateNowPlayingFavoriteButton()
     {
         NowPlayingFavoriteButton.IsEnabled = _currentTrackId.HasValue || CurrentOrynivoFavoriteTarget is not null;
+        NowPlayingFavoriteButton.Classes.Set("isFavorite", _currentTrackIsFavorite);
         NowPlayingFavoriteGlyph.Text = _currentTrackIsFavorite ? "❤" : "♡";
         NowPlayingFavoriteGlyph.FontSize = _currentTrackIsFavorite ? 18 : 15;
     }

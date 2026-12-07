@@ -59,7 +59,7 @@
                                 CornerRadius="4">
                             <Path x:Name="CheckMark"
                                   Data="M 3 8 L 6.3 11.2 L 13 4.5"
-                                  Stroke="White"
+                                  Stroke="{DynamicResource AppAccentTextBrush}"
                                   StrokeThickness="1.9"
                                   StrokeLineCap="Round"
                                   StrokeJoin="Round"
@@ -74,8 +74,8 @@
                 <Setter Property="Background" Value="{DynamicResource AppButtonHoverBrush}"/>
             </Style>
             <Style Selector="^:checked /template/ Border#Box">
-                <Setter Property="Background" Value="#6C63FF"/>
-                <Setter Property="BorderBrush" Value="#8FA7FF"/>
+                <Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource AppAccentBrush}"/>
             </Style>
             <Style Selector="^:checked /template/ Path#CheckMark">
                 <Setter Property="IsVisible" Value="True"/>
@@ -83,7 +83,7 @@
         </ControlTheme>
     </Window.Resources>
     <Grid RowDefinitions="*,Auto" Margin="24,20,24,24">
-        <ScrollViewer Grid.Row="0"
+        <ScrollViewer x:Name="CriteriaScrollViewer" Grid.Row="0"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="8">
@@ -343,32 +343,41 @@
             </StackPanel>
         </ScrollViewer>
 
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,20,0,0">
-            <TextBlock x:Name="PreviewTextBlock"
-                       Grid.Column="0"
-                       IsVisible="False"
-                       VerticalAlignment="Center"
-                       FontSize="{DynamicResource FontSizeCaption}"
-                       FontWeight="SemiBold"
-                       TextTrimming="CharacterEllipsis"
-                       Foreground="{DynamicResource AppAccentBrush}"/>
-            <StackPanel Grid.Column="1"
-                        Orientation="Horizontal"
-                        HorizontalAlignment="Right">
-                <Button Content="{DynamicResource L_Cancel}"
-                        Width="104"
-                        Height="34"
-                        Margin="0,0,8,0"
-                        Theme="{StaticResource SmartPlaylistButtonTheme}"
-                        Click="CancelButton_OnClick"/>
-                <Button x:Name="CreateButton"
-                        Content="{DynamicResource L_Save}"
-                        Width="164"
-                        Height="34"
-                        IsEnabled="False"
-                        Theme="{StaticResource SmartPlaylistButtonTheme}"
-                        Click="CreateButton_OnClick"/>
-            </StackPanel>
-        </Grid>
+        <Border Grid.Row="1"
+                BorderBrush="{DynamicResource AppGridLineBrush}"
+                BorderThickness="0,1,0,0"
+                Margin="0,8,0,0"
+                Padding="0,12,0,0">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock x:Name="PreviewTextBlock"
+                           IsVisible="False"
+                           VerticalAlignment="Center"
+                           FontSize="{DynamicResource FontSizeCaption}"
+                           FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource AppPrimaryTextBrush}"/>
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            Spacing="8">
+                    <Button x:Name="CancelButton"
+                            Content="{DynamicResource L_Cancel}"
+                            MinWidth="100"
+                            Padding="16,8"
+                            HorizontalContentAlignment="Center"
+                            Click="CancelButton_OnClick"/>
+                    <Button x:Name="CreateButton"
+                            Content="{DynamicResource L_Save}"
+                            MinWidth="100"
+                            Padding="16,8"
+                            HorizontalContentAlignment="Center"
+                            FontWeight="SemiBold"
+                            Background="{DynamicResource AppAccentBrush}"
+                            Foreground="{DynamicResource AppAccentTextBrush}"
+                            IsEnabled="False"
+                            Click="CreateButton_OnClick"/>
+                </StackPanel>
+            </Grid>
+        </Border>
     </Grid>
 </Window>

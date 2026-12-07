@@ -75,29 +75,104 @@ public partial class MainWindow : Window
     /// <summary>Restores the configured startup state and the last usable normal window bounds.</summary>
     private void RestoreWindowPlacement()
     {
-        var width = Math.Clamp(_settings.MainWindowWidth, MinWidth, 4096);
-        var height = Math.Clamp(_settings.MainWindowHeight, MinHeight, 2160);
-        Width = width;
-        Height = height;
-
-        if (_settings.StartMaximized)
+        Width = Math.Clamp(_settings.MainWindowWidth, 800, 4096);
+        Height = Math.Clamp(_settings.MainWindowHeight, 600, 2160);
+        var screen = _settings.MainWindowX is int savedX && _settings.MainWindowY is int savedY
+            ? Screens.ScreenFromPoint(new PixelPoint(savedX, savedY)) ?? Screens.Primary
+            : Screens.Primary;
+        if (screen is not null)
         {
-            WindowState = WindowState.Maximized;
-            return;
+            var available = GetAvailableWindowClientSize(screen.WorkingArea, screen.Scaling, default);
+            MinWidth = Math.Min(800, available.Width);
+            MinHeight = Math.Min(600, available.Height);
+            Width = Math.Clamp(_settings.MainWindowWidth, MinWidth, Math.Min(4096, available.Width));
+            Height = Math.Clamp(_settings.MainWindowHeight, MinHeight, Math.Min(2160, available.Height));
         }
 
-        WindowState = WindowState.Normal;
-        if (_settings.MainWindowX is int x &&
-            _settings.MainWindowY is int y &&
-            IsWindowPlacementVisible(x, y, width, height))
+        WindowState = _settings.StartMaximized ? WindowState.Maximized : WindowState.Normal;
+        if (_settings.MainWindowX is int x && _settings.MainWindowY is int y && screen is not null)
         {
             WindowStartupLocation = WindowStartupLocation.Manual;
-            Position = new PixelPoint(x, y);
+            Position = ClampWindowPosition(new PixelPoint(x, y), screen.WorkingArea,
+                new Size(Width, Height), screen.Scaling);
         }
         else
         {
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
         }
+
+        // Native decorations become measurable after opening. Refit once they
+        // exist and when the environment changes, without fighting ordinary dragging.
+        Opened += (_, _) => FitWindowToCurrentWorkArea(true);
+        ScalingChanged += (_, _) => FitWindowToCurrentWorkArea(true);
+        Screens.Changed += OnWindowScreensChanged;
+        PositionChanged += (_, _) => FitWindowToCurrentWorkArea(false);
+        Closed += (_, _) => Screens.Changed -= OnWindowScreensChanged;
+    }
+
+    /// <summary>Refits normal bounds after a display is removed or its work area changes.</summary>
+    /// <param name="sender">The screen collection raising the change.</param>
+    /// <param name="e">The display-change notification.</param>
+    private void OnWindowScreensChanged(object? sender, EventArgs e)
+    {
+        FitWindowToCurrentWorkArea(true);
+    }
+
+    /// <summary>Fits client bounds and their native frame into the current screen work area.</summary>
+    /// <param name="reposition">Whether to recover off-screen bounds as well as limiting size.</param>
+    private void FitWindowToCurrentWorkArea(bool reposition)
+    {
+        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        if (screen is null)
+            return;
+
+        var frame = FrameSize ?? ClientSize;
+        var decoration = new Size(Math.Max(0, frame.Width - ClientSize.Width),
+            Math.Max(0, frame.Height - ClientSize.Height));
+        var available = GetAvailableWindowClientSize(screen.WorkingArea, screen.Scaling, decoration);
+        MinWidth = Math.Min(800, available.Width);
+        MinHeight = Math.Min(600, available.Height);
+        if (WindowState != WindowState.Normal)
+            return;
+
+        var width = Math.Clamp(double.IsFinite(Width) ? Width : ClientSize.Width, MinWidth, available.Width);
+        var height = Math.Clamp(double.IsFinite(Height) ? Height : ClientSize.Height, MinHeight, available.Height);
+        if (Width != width)
+            Width = width;
+        if (Height != height)
+            Height = height;
+        if (reposition)
+        {
+            var position = ClampWindowPosition(Position, screen.WorkingArea,
+                new Size(width + decoration.Width, height + decoration.Height), screen.Scaling);
+            if (Position != position)
+                Position = position;
+        }
+    }
+
+    /// <summary>Converts a physical work area into the usable logical client size.</summary>
+    /// <param name="workArea">The screen work area in physical pixels.</param>
+    /// <param name="scaling">The screen's physical pixels per logical unit.</param>
+    /// <param name="decoration">The native frame size outside the client in logical units.</param>
+    /// <returns>The positive client dimensions that fit inside the work area.</returns>
+    internal static Size GetAvailableWindowClientSize(PixelRect workArea, double scaling, Size decoration)
+    {
+        return new Size(Math.Max(1, workArea.Width / scaling - decoration.Width),
+            Math.Max(1, workArea.Height / scaling - decoration.Height));
+    }
+
+    /// <summary>Recovers the complete native window frame inside a screen work area.</summary>
+    /// <param name="position">The desired physical top-left position.</param>
+    /// <param name="workArea">The screen work area in physical pixels.</param>
+    /// <param name="frameSize">The complete window size in logical units.</param>
+    /// <param name="scaling">The screen's physical pixels per logical unit.</param>
+    /// <returns>A physical top-left position that keeps the frame reachable.</returns>
+    internal static PixelPoint ClampWindowPosition(PixelPoint position, PixelRect workArea, Size frameSize, double scaling)
+    {
+        var right = Math.Max(workArea.X, workArea.Right - (int)Math.Ceiling(frameSize.Width * scaling));
+        var bottom = Math.Max(workArea.Y, workArea.Bottom - (int)Math.Ceiling(frameSize.Height * scaling));
+        return new PixelPoint(Math.Clamp(position.X, workArea.X, right),
+            Math.Clamp(position.Y, workArea.Y, bottom));
     }
 
     /// <summary>Captures the current bounds while the window is in its normal state.</summary>
@@ -110,28 +185,6 @@ public partial class MainWindow : Window
         _settings.MainWindowHeight = ClientSize.Height;
         _settings.MainWindowX = Position.X;
         _settings.MainWindowY = Position.Y;
-    }
-
-    /// <summary>Checks whether a saved window rectangle still has a useful intersection with an attached screen.</summary>
-    /// <param name="x">Saved horizontal screen coordinate.</param>
-    /// <param name="y">Saved vertical screen coordinate.</param>
-    /// <param name="width">Saved logical width.</param>
-    /// <param name="height">Saved logical height.</param>
-    /// <returns><see langword="true"/> when at least 100 physical pixels remain visible in both dimensions.</returns>
-    private bool IsWindowPlacementVisible(int x, int y, double width, double height)
-    {
-        foreach (var screen in Screens.All)
-        {
-            var bounds = screen.WorkingArea;
-            var physicalWidth = width * screen.Scaling;
-            var physicalHeight = height * screen.Scaling;
-            var intersectionWidth = Math.Min(x + physicalWidth, bounds.Right) - Math.Max(x, bounds.X);
-            var intersectionHeight = Math.Min(y + physicalHeight, bounds.Bottom) - Math.Max(y, bounds.Y);
-            if (intersectionWidth >= 100 && intersectionHeight >= 100)
-                return true;
-        }
-
-        return false;
     }
 
     private void RestoreFixedDataGridColumnWidths()
@@ -494,6 +547,7 @@ public partial class MainWindow : Window
             OutputBackend.AirPlay when !string.IsNullOrWhiteSpace(_settings.SelectedAirPlayDeviceName) =>
                 $"{_settings.SelectedAirPlayDeviceName}  ·  {LocalizationManager.Current.AirPlay}",
             OutputBackend.KernelStreaming => "KernelStreaming",
+            OutputBackend.CoreAudio => $"{_settings.SelectedWasapiDeviceName}  ·  {LocalizationManager.Current.CoreAudio}",
             _ => LocalizationManager.Current.NoDeviceSelected
         };
     }

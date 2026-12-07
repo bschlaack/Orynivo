@@ -19,10 +19,13 @@ public sealed class LibraryLoadNoticeTextTests
         {
             foreach (var status in new[] { LibraryLoadStatus.Partial, LibraryLoadStatus.Failed })
             {
-                var text = LibraryLoadNoticeText.Format(status, 2, strings);
-                Assert.False(string.IsNullOrWhiteSpace(text));
-                Assert.Contains("2", text);
-                Assert.DoesNotContain("{0}", text);
+                foreach (var isSearch in new[] { false, true })
+                {
+                    var text = LibraryLoadNoticeText.Format(status, ["North Archive", "South Archive"], strings, isSearch);
+                    Assert.Contains("North Archive", text);
+                    Assert.Contains("South Archive", text);
+                    Assert.DoesNotContain("{0}", text);
+                }
             }
             Assert.False(string.IsNullOrWhiteSpace(strings.LibraryLoadRetry));
             Assert.False(string.IsNullOrWhiteSpace(strings.LibraryLoadRetrying));
@@ -34,7 +37,7 @@ public sealed class LibraryLoadNoticeTextTests
     [Fact]
     public void CompleteAndCancelled_DoNotDisplayNotice()
     {
-        Assert.Empty(LibraryLoadNoticeText.Format(LibraryLoadStatus.Complete, 0, LocalizationManager.Current));
-        Assert.Empty(LibraryLoadNoticeText.Format(LibraryLoadStatus.Cancelled, 1, LocalizationManager.Current));
+        Assert.Empty(LibraryLoadNoticeText.Format(LibraryLoadStatus.Complete, [], LocalizationManager.Current));
+        Assert.Empty(LibraryLoadNoticeText.Format(LibraryLoadStatus.Cancelled, ["North Archive"], LocalizationManager.Current));
     }
 }

@@ -35,6 +35,12 @@ internal sealed class TrackFacetFilterSnapshot
     /// <summary>Gets whether any captured facet, including source selection, is active.</summary>
     internal bool HasFilters => HasTrackFilters || _sources.Count > 0;
 
+    /// <summary>Gets whether the captured source facet narrows the available sources.</summary>
+    internal bool HasSourceFilter => _sources.Count > 0;
+
+    /// <summary>Gets the sole selected source key when the facet selects exactly one source.</summary>
+    internal string? SingleSourceKey => _sources.Count == 1 ? _sources.First() : null;
+
     /// <summary>Gets whether track metadata filtering requires local facet rows.</summary>
     internal bool HasTrackFilters => _favoritesOnly || _genres.Count > 0 || _formats.Count > 0 || _bitrates.Count > 0;
 

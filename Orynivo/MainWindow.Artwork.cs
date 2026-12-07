@@ -142,220 +142,98 @@ public partial class MainWindow : Window
     {
         if (string.IsNullOrWhiteSpace(row.ArtworkPath))
             row.Artwork = null;
-        else if (IsHttpUrl(row.ArtworkPath) && row.Artwork is null && !row.ArtworkLoadQueued && !row.ArtworkLoadCompleted)
-        {
-            row.ArtworkLoadQueued = true;
-            _ = LoadArtworkAsync(row, row.ArtworkPath);
-        }
+        else if (IsHttpUrl(row.ArtworkPath))
+            QueueArtworkHydration(row);
         else if (row.Artwork is null)
             row.Artwork = CreateArtworkImage(row.ArtworkPath, 320);
 
-        if (string.IsNullOrWhiteSpace(row.ThumbnailPath))
-            row.Thumbnail = null;
-        else if (IsHttpUrl(row.ThumbnailPath) && row.Thumbnail is null && !row.ThumbnailLoadQueued && !row.ThumbnailLoadCompleted)
-        {
-            row.ThumbnailLoadQueued = true;
-            _ = LoadRemoteThumbnailAsync(row, row.ThumbnailPath);
-        }
-        else if (row.Thumbnail is null)
-            row.Thumbnail = CreateArtworkImage(row.ThumbnailPath, 96);
+        EnsureThumbnailHydrated(row);
+    }
+
+    private readonly HashSet<ListBox> _pendingArtworkHydration = [];
+
+    private void ArtworkListBox_OnContainerPrepared(object? sender, ContainerPreparedEventArgs e)
+    {
+        if (sender is ListBox listBox)
+            QueueHydrateVisibleArtworkRows(listBox);
     }
 
     private void QueueHydrateVisibleArtworkRows(ListBox listBox)
     {
-        if (!listBox.IsVisible)
+        if (!listBox.IsEffectivelyVisible || !_pendingArtworkHydration.Add(listBox))
             return;
 
-        Dispatcher.UIThread.Post(() => HydrateVisibleArtworkRows(listBox), DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(() =>
+        {
+            _pendingArtworkHydration.Remove(listBox);
+            if (!listBox.IsEffectivelyVisible)
+                return;
+
+            foreach (var container in listBox.GetRealizedContainers())
+            {
+                if (container.DataContext is not ContentRow row)
+                    continue;
+
+                QueueArtworkHydration(row);
+                if (row.EntityType == "Artist")
+                    _ = EnsureArtistProfileAsync(row);
+            }
+        }, DispatcherPriority.Background);
     }
 
     private void BindArtworkRows(string tag, IReadOnlyList<ContentRow> rows)
     {
-        var bindingVersion = ++_artworkBindingVersion;
-        if (tag == "Albums")
+        var listBox = tag switch
         {
-            _albumArtworkRows = rows as List<ContentRow> ?? rows.ToList();
-            ResetVisibleArtworkRows(_visibleAlbumArtworkRows, _albumArtworkRows);
-            AlbumArtworkListBox.ItemsSource = _visibleAlbumArtworkRows;
-            ResetArtworkScrollPositionAfterLayout(AlbumArtworkListBox, bindingVersion);
-            QueueHydrateVisibleArtworkRows(AlbumArtworkListBox);
-        }
-        else if (tag == "Artists")
-        {
-            _artistArtworkRows = rows as List<ContentRow> ?? rows.ToList();
-            ResetVisibleArtworkRows(_visibleArtistArtworkRows, _artistArtworkRows);
-            ArtistArtworkListBox.ItemsSource = _visibleArtistArtworkRows;
-            ResetArtworkScrollPositionAfterLayout(ArtistArtworkListBox, bindingVersion);
-            QueueHydrateVisibleArtworkRows(ArtistArtworkListBox);
-        }
-    }
+            "Albums" => AlbumArtworkListBox,
+            "Artists" => ArtistArtworkListBox,
+            _ => null
+        };
+        if (listBox is null)
+            return;
 
-    private void ResetArtworkScrollPositionAfterLayout(ListBox listBox, int bindingVersion)
-    {
+        var bindingVersion = ++_artworkBindingVersion;
+        listBox.ItemsSource = rows;
         Dispatcher.UIThread.Post(() =>
         {
-            if (bindingVersion != _artworkBindingVersion)
+            if (bindingVersion != _artworkBindingVersion || !listBox.IsEffectivelyVisible)
                 return;
 
-            var scrollViewer = listBox.GetVisualDescendants()
-                .OfType<ScrollViewer>()
-                .FirstOrDefault();
-            if (scrollViewer is not null)
-                scrollViewer.Offset = new Vector(0, 0);
+            if (listBox.Scroll is ScrollViewer scrollViewer)
+                scrollViewer.Offset = default;
             UpdateActiveAlphabetButton();
         }, DispatcherPriority.Loaded);
-    }
-
-    private static void ResetVisibleArtworkRows(
-        ObservableCollection<ContentRow> visibleRows,
-        IReadOnlyList<ContentRow> allRows)
-    {
-        visibleRows.Clear();
-        var count = Math.Min(ArtworkPageSize, allRows.Count);
-        for (var i = 0; i < count; i++)
-            visibleRows.Add(allRows[i]);
-    }
-
-    private double GetArtworkItemWidth(ListBox listBox) =>
-        ReferenceEquals(listBox, AlbumArtworkListBox)
-            ? AlbumArtworkItemWidth
-            : ArtistArtworkItemWidth;
-
-    private double GetArtworkItemHeight(ListBox listBox) =>
-        ReferenceEquals(listBox, AlbumArtworkListBox)
-            ? AlbumArtworkItemHeight
-            : ArtistArtworkItemHeight;
-
-    private void AppendArtworkRowsIfNeeded(ListBox listBox)
-    {
-        var scrollViewer = listBox.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
-        if (scrollViewer is null)
-            return;
-
-        var itemHeight = GetArtworkItemHeight(listBox);
-        if (scrollViewer.Offset.Y + scrollViewer.Viewport.Height < scrollViewer.Extent.Height - itemHeight * 3)
-            return;
-
-        if (AppendArtworkRows(listBox))
-            QueueHydrateVisibleArtworkRows(listBox);
-    }
-
-    private bool AppendArtworkRows(ListBox listBox)
-    {
-        var allRows = ReferenceEquals(listBox, AlbumArtworkListBox)
-            ? _albumArtworkRows
-            : _artistArtworkRows;
-        var visibleRows = ReferenceEquals(listBox, AlbumArtworkListBox)
-            ? _visibleAlbumArtworkRows
-            : _visibleArtistArtworkRows;
-
-        if (visibleRows.Count >= allRows.Count)
-            return false;
-
-        var end = Math.Min(visibleRows.Count + ArtworkPageSize, allRows.Count);
-        for (var i = visibleRows.Count; i < end; i++)
-            visibleRows.Add(allRows[i]);
-        return true;
-    }
-
-    private void EnsureArtworkRowBound(ListBox listBox, ContentRow row)
-    {
-        var allRows = ReferenceEquals(listBox, AlbumArtworkListBox)
-            ? _albumArtworkRows
-            : _artistArtworkRows;
-        var visibleRows = ReferenceEquals(listBox, AlbumArtworkListBox)
-            ? _visibleAlbumArtworkRows
-            : _visibleArtistArtworkRows;
-        var index = allRows.IndexOf(row);
-        if (index < 0)
-            return;
-        while (visibleRows.Count <= index && AppendArtworkRows(listBox))
-        {
-        }
+        QueueHydrateVisibleArtworkRows(listBox);
     }
 
     /// <summary>Scrolls an artwork row after layout while its binding and optional load guard remain current.</summary>
     /// <param name="listBox">Active artwork list.</param>
     /// <param name="row">Content row to reveal.</param>
     /// <param name="canRestore">Optional guard rejecting scroll callbacks after navigation or invalidation.</param>
-    private void ScrollArtworkRowIntoViewAfterLayout(ListBox listBox, ContentRow row, Func<bool>? canRestore = null)
+    /// <param name="alignTop">Whether the artwork row should align to the top when space permits.</param>
+    private void ScrollArtworkRowIntoViewAfterLayout(
+        ListBox listBox,
+        ContentRow row,
+        Func<bool>? canRestore = null,
+        bool alignTop = false)
     {
         var bindingVersion = _artworkBindingVersion;
         Dispatcher.UIThread.Post(() =>
         {
-            if (bindingVersion != _artworkBindingVersion || (canRestore is not null && !canRestore()) ||
-                (listBox.ItemsSource as System.Collections.IList)?.Contains(row) != true)
+            if (bindingVersion == _artworkBindingVersion && listBox.IsEffectivelyVisible &&
+                (canRestore is null || canRestore()) &&
+                listBox.ItemsPanelRoot is VirtualizingWrapPanel panel)
             {
-                _isAlphabetProgrammaticScroll = false;
-                return;
+                var index = listBox.Items.IndexOf(row);
+                panel.ScrollRowIntoView(index, alignTop);
             }
 
-            listBox.ScrollIntoView(row);
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (bindingVersion == _artworkBindingVersion && (canRestore is null || canRestore()))
-                {
-                    listBox.ScrollIntoView(row);
-                    QueueHydrateVisibleArtworkRows(listBox);
-                }
+            if (alignTop)
                 _isAlphabetProgrammaticScroll = false;
-            }, DispatcherPriority.Background);
         }, DispatcherPriority.Loaded);
     }
 
-    private void HydrateVisibleArtworkRows(ListBox listBox)
-    {
-        if (!listBox.IsVisible)
-            return;
-
-        var rows = listBox.ItemsSource as IReadOnlyList<ContentRow>
-            ?? (listBox.ItemsSource as IEnumerable<ContentRow>)?.ToList();
-        if (rows is null || rows.Count == 0)
-            return;
-
-        var scrollViewer = listBox.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
-        if (scrollViewer is null)
-        {
-            HydrateInitialArtworkRows(rows);
-            Dispatcher.UIThread.Post(() => QueueHydrateVisibleArtworkRows(listBox), DispatcherPriority.Loaded);
-            return;
-        }
-
-        var itemWidth = GetArtworkItemWidth(listBox);
-        var itemHeight = GetArtworkItemHeight(listBox);
-        if (scrollViewer.Viewport.Width <= 0 || scrollViewer.Viewport.Height <= 0)
-        {
-            HydrateInitialArtworkRows(rows);
-            Dispatcher.UIThread.Post(() => QueueHydrateVisibleArtworkRows(listBox), DispatcherPriority.Loaded);
-            return;
-        }
-
-        var perRow = Math.Max(1, (int)Math.Floor(scrollViewer.Viewport.Width / itemWidth));
-        var firstRow = Math.Max(0, (int)Math.Floor(scrollViewer.Offset.Y / itemHeight) - 1);
-        var lastRow = Math.Min(
-            (int)Math.Ceiling(rows.Count / (double)perRow) - 1,
-            (int)Math.Ceiling((scrollViewer.Offset.Y + scrollViewer.Viewport.Height) / itemHeight) + 1);
-
-        for (var index = firstRow * perRow; index < rows.Count && index <= ((lastRow + 1) * perRow) - 1; index++)
-        {
-            QueueArtworkHydration(rows[index]);
-            if (rows[index].EntityType == "Artist")
-                _ = EnsureArtistProfileAsync(rows[index]);
-        }
-    }
-
-    private void HydrateInitialArtworkRows(IReadOnlyList<ContentRow> rows)
-    {
-        var count = Math.Min(ArtworkPageSize, rows.Count);
-        for (var index = 0; index < count; index++)
-        {
-            QueueArtworkHydration(rows[index]);
-            if (rows[index].EntityType == "Artist")
-                _ = EnsureArtistProfileAsync(rows[index]);
-        }
-    }
-
-    private void QueueArtworkHydration(ContentRow row)
+    private static void QueueArtworkHydration(ContentRow row)
     {
         if (row.Artwork is not null || row.ArtworkLoadQueued || row.ArtworkLoadCompleted)
             return;
@@ -369,71 +247,120 @@ public partial class MainWindow : Window
         }
 
         row.ArtworkLoadQueued = true;
-        _ = LoadArtworkAsync(row, path);
+        var version = ++row.ArtworkLoadVersion;
+        _ = LoadArtworkAsync(row, path, version);
     }
 
-    private static async Task LoadArtworkAsync(ContentRow row, string path)
+    private static async Task LoadArtworkAsync(ContentRow row, string path, long version)
     {
         IImage? image = null;
         try
         {
-            if (IsHttpUrl(path))
-            {
-                image = await LoadRemoteArtworkImageAsync(path, 320);
-            }
-            else
-            {
-                image = await Task.Run(() => CreateArtworkImage(path, 320));
-            }
+            image = await DecodeQueuedArtworkAsync(path, 320).ConfigureAwait(false);
         }
         catch
         {
             image = null;
         }
 
-        await Dispatcher.UIThread.InvokeAsync(() =>
+        try
         {
-            row.ArtworkLoadQueued = false;
-            row.ArtworkLoadCompleted = image is not null || !IsHttpUrl(path);
-            if (string.Equals(row.ArtworkPath, path, StringComparison.OrdinalIgnoreCase))
-                row.Artwork = image;
-        }, DispatcherPriority.Background);
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (row.ArtworkLoadVersion != version ||
+                    !string.Equals(row.ArtworkPath, path, StringComparison.Ordinal))
+                    return;
+
+                var accepted = image;
+                image = null;
+                row.Artwork = accepted;
+                row.ArtworkLoadCompleted = accepted is not null || !IsHttpUrl(path);
+            }, DispatcherPriority.Background);
+        }
+        catch
+        {
+            // Dispatch shutdown cannot publish a decoded image.
+        }
+        finally
+        {
+            (image as IDisposable)?.Dispose();
+        }
     }
 
+    /// <summary>Bounds local artwork I/O and decoding across queued cards and thumbnails.</summary>
+    private static readonly SemaphoreSlim LocalArtworkDecodeSlots = new(4);
+
+    private static async Task<IImage?> DecodeQueuedArtworkAsync(string path, int width)
+    {
+        if (IsHttpUrl(path))
+            return await Task.Run(() => LoadRemoteArtworkImageAsync(path, width)).ConfigureAwait(false);
+
+        await LocalArtworkDecodeSlots.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            return await Task.Run(() => CreateArtworkImage(path, width)).ConfigureAwait(false);
+        }
+        finally
+        {
+            LocalArtworkDecodeSlots.Release();
+        }
+    }
+
+    /// <summary>Queues one background thumbnail load for the current row generation.</summary>
+    /// <param name="row">The row whose thumbnail should be hydrated.</param>
     private static void EnsureThumbnailHydrated(ContentRow row)
     {
-        if (string.IsNullOrWhiteSpace(row.ThumbnailPath))
-            row.Thumbnail = null;
-        else if (IsHttpUrl(row.ThumbnailPath) &&
-                 row.Thumbnail is null &&
-                 !row.ThumbnailLoadQueued &&
-                 !row.ThumbnailLoadCompleted)
+        var path = row.ThumbnailPath;
+        if (string.IsNullOrWhiteSpace(path))
         {
-            row.ThumbnailLoadQueued = true;
-            _ = LoadRemoteThumbnailAsync(row, row.ThumbnailPath);
+            row.Thumbnail = null;
+            return;
         }
-        else if (row.Thumbnail is null)
-            row.Thumbnail = CreateArtworkImage(row.ThumbnailPath, 96);
+
+        if (row.Thumbnail is not null || row.ThumbnailLoadQueued || row.ThumbnailLoadCompleted)
+            return;
+
+        row.ThumbnailLoadQueued = true;
+        var version = ++row.ThumbnailLoadVersion;
+        _ = LoadThumbnailAsync(row, path, version);
     }
 
-    private static async Task LoadRemoteThumbnailAsync(ContentRow row, string url)
+    /// <summary>Loads a thumbnail off the dispatcher and publishes only to its owning row generation.</summary>
+    /// <param name="row">The row that admitted this request.</param>
+    /// <param name="path">The original local file path or remote URL.</param>
+    /// <param name="version">The generation owning publication and loading-state cleanup.</param>
+    /// <returns>A task completing after publication or rejected-image disposal.</returns>
+    private static async Task LoadThumbnailAsync(ContentRow row, string path, long version)
     {
         IImage? image = null;
         try
         {
-            image = await LoadRemoteArtworkImageAsync(url, 96);
+            image = await DecodeQueuedArtworkAsync(path, 96).ConfigureAwait(false);
         }
         catch
         {
-            image = null;
+            // A failed decode leaves no image and can be retried on later realization.
         }
-
-        await Dispatcher.UIThread.InvokeAsync(() =>
+        try
         {
-            row.ThumbnailLoadQueued = false;
-            row.ThumbnailLoadCompleted = image is not null || !IsHttpUrl(url);
-            if (string.Equals(row.ThumbnailPath, url, StringComparison.OrdinalIgnoreCase))
-                row.Thumbnail = image;
-        }, DispatcherPriority.Background);
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (row.ThumbnailLoadVersion != version ||
+                    !string.Equals(row.ThumbnailPath, path, StringComparison.Ordinal))
+                    return;
+
+                var accepted = image;
+                image = null;
+                row.Thumbnail = accepted;
+            }, DispatcherPriority.Background);
+        }
+        catch
+        {
+            // Dispatch shutdown cannot publish a result; the decoded image still belongs here.
+        }
+        finally
+        {
+            (image as IDisposable)?.Dispose();
+        }
     }
 }

@@ -97,15 +97,6 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, FolderTree> _folderTreesBySource =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly Stack<PlexNavigationState> _plexNavigationStack = [];
-    private const int ArtworkPageSize = 120;
-    private const double AlbumArtworkItemWidth = 196d;
-    private const double AlbumArtworkItemHeight = 292d;
-    private const double ArtistArtworkItemWidth = 216d;
-    private const double ArtistArtworkItemHeight = 272d;
-    private List<ContentRow> _albumArtworkRows = [];
-    private List<ContentRow> _artistArtworkRows = [];
-    private readonly ObservableCollection<ContentRow> _visibleAlbumArtworkRows = [];
-    private readonly ObservableCollection<ContentRow> _visibleArtistArtworkRows = [];
     private readonly Control[] _animatedViewSurfaces = [];
     private int _contentLoadingDepth;
     private int _contentLoadingGeneration;
@@ -279,6 +270,7 @@ public partial class MainWindow : Window
     private bool _dashboardResizeHooked;
     private bool? _dashboardTwoColumnLayout;
     private int _dashboardBuildVersion;
+    private int _dashboardRandomPlaybackRequestVersion;
     private StackPanel? _dashboardRootPanel;
     private readonly Dictionary<string, long> _dashboardRemoteLibraryVersions = new(StringComparer.Ordinal);
     private string? _pendingInitialNavigationTag;
@@ -415,6 +407,8 @@ public partial class MainWindow : Window
         using var timing = StartupTimingLog.Time("MainWindow constructor");
         using (StartupTimingLog.Time("MainWindow.InitializeComponent"))
             InitializeComponent();
+        UpdateCompactShellLayout();
+        InitializeCompactDashboardHeader();
         StartUiDiagnosticsLog();
         LogUiDiagnostics("MainWindow constructor after InitializeComponent");
         _dashboardRootPanel = DashboardPanel;
@@ -458,7 +452,11 @@ public partial class MainWindow : Window
         UpdateOutputDeviceLockButton();
         RestoreWindowPlacement();
         PositionChanged += (_, _) => CaptureNormalWindowPlacement();
-        SizeChanged += (_, _) => CaptureNormalWindowPlacement();
+        SizeChanged += (_, _) =>
+        {
+            UpdateCompactShellLayout();
+            CaptureNormalWindowPlacement();
+        };
         LogUiDiagnostics(
             $"MainWindow LoadSettings completed libraryPaths={_settings.LibraryPaths?.Count ?? 0} orynivoServers={_settings.OrynivoServers?.Count ?? 0} lastView={_settings.LastMainView}");
         using (StartupTimingLog.Time("MainWindow.InitMcpBridge"))
@@ -596,6 +594,7 @@ public partial class MainWindow : Window
             handledEventsToo: true);
         PositionSlider.PointerCaptureLost += PositionSlider_OnPointerCaptureLost;
         PositionSlider.ValueChanged += PositionSlider_OnValueChanged;
+        PositionSlider.SeekRequested += PositionSlider_OnSeekRequested;
         _ = ConfigureEndpointVolumeSynchronizationAsync();
         ConfigureWindowsMediaTransport();
         QueueHydrateVisibleArtworkRows(AlbumArtworkListBox);
@@ -614,7 +613,14 @@ public partial class MainWindow : Window
     {
         if (_settings.UserProfilesInitialized || _profileManager is null)
             return;
-        var dialog = new UserProfileDialog();
+        var hasLegacyData = await Task.Run(() =>
+        {
+            using var database = AudioDatabase.OpenDefault();
+            return database.HasLegacyPersonalData();
+        });
+        if (!IsVisible || _settings.UserProfilesInitialized)
+            return;
+        var dialog = new UserProfileDialog(showMigration: hasLegacyData, isInitialProfile: true);
         if (await dialog.ShowDialog<bool>(this) && !string.IsNullOrWhiteSpace(dialog.ProfileName))
         {
             // The first profile represents the existing installation. Rename
