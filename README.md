@@ -466,7 +466,9 @@ failure/cancellation cleanup. It opens no audio device or personal library.
 ### MCP Server
 
 The same 37 tools are available as an embedded **Model Context Protocol (MCP)**
-HTTP/SSE server for external AI assistants such as
+server using the official MCP C# SDK 2.4.1. The endpoint supports Streamable
+HTTP with the MCP `2026-07-28` revision and compatibility with older clients
+using `2025-11-25`. Connect with an external AI assistant such as
 [Claude Desktop](https://claude.ai/download). Enable it under **Settings →
 Integration → MCP Server**, choose a port (default **49200**), and point your
 assistant at `http://localhost:49200/mcp`. It binds to `localhost` by default.

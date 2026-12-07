@@ -18,6 +18,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   sessions and physical Mac/DAC/bit-perfect validation remain pending; see
   `docs/COREAUDIO-PLAN.md`.
 
+### Changed
+
+- Update the embedded MCP Server to the official MCP C# SDK 2.4.1.
+
 ### Fixed
 
 - Keep first-run library setup actions uncapped in narrow sidebars and switch

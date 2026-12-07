@@ -1084,13 +1084,15 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   `SmartPlaylistCriteria` JSON; `clear_queue` empties the queue without stopping
   the current track; `replace_queue` atomically replaces the queue and starts
   playback of the first new track
-- `Orynivo/Mcp/McpServerService.cs`: starts/stops an embedded Kestrel HTTP/SSE
-  server using `WebApplication`; binds to `http://localhost:{port}` by default
-  or `http://0.0.0.0:{port}` only when `McpNetworkAccessEnabled` is explicitly
-  enabled; network mode requires `Authorization: Bearer <McpAccessToken>` and
-  compares the generated 256-bit token in constant time; maps MCP at `/mcp`;
-  logging is cleared so Kestrel output does not appear in the player console;
-  `IAsyncDisposable` — `DisposeAsync` delegates to `StopAsync`
+- `Orynivo/Mcp/McpServerService.cs`: starts/stops an embedded Kestrel server
+  using `WebApplication` and the official MCP C# SDK. Streamable HTTP supports
+  `2026-07-28` requests and the legacy `2025-11-25` handshake. The server binds
+  to `http://localhost:{port}` by default or `http://0.0.0.0:{port}` only when
+  `McpNetworkAccessEnabled` is explicitly enabled; network mode requires
+  `Authorization: Bearer <McpAccessToken>` and compares the generated 256-bit
+  token in constant time; maps MCP at `/mcp`; logging is cleared so Kestrel
+  output does not appear in the player console; `IAsyncDisposable` —
+  `DisposeAsync` delegates to `StopAsync`
 - Mobile radio and podcast browsing uses
   `Orynivo/MainWindow.MobileRemote.Media.cs` and dispatcher-bound bridge
   adapters. Authenticated `GET /remote/api/media/radio` and
