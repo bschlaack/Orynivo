@@ -12,6 +12,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
@@ -351,6 +352,7 @@ public partial class MainWindow : Window
     {
         var period = new ComboBox
         {
+            Name = "RecommendationPeriodFilter",
             MinWidth = 150,
             Height = 30,
             ItemsSource = new[]
@@ -365,6 +367,7 @@ public partial class MainWindow : Window
 
         var mood = new ComboBox
         {
+            Name = "RecommendationMoodFilter",
             MinWidth = 150,
             Height = 30,
             ItemsSource = new[]
@@ -399,6 +402,7 @@ public partial class MainWindow : Window
         };
         var modeSwitch = new Border
         {
+            VerticalAlignment = VerticalAlignment.Bottom,
             Padding = new Thickness(3),
             Background = FindResource<IBrush>("AppButtonBrush"),
             BorderBrush = FindResource<IBrush>("AppButtonBorderBrush"),
@@ -415,7 +419,12 @@ public partial class MainWindow : Window
             Orientation = Orientation.Horizontal,
             ItemSpacing = 8,
             LineSpacing = 8,
-            Children = { period, mood, modeSwitch }
+            Children =
+            {
+                LabelRecommendationFilter(period, LocalizationManager.Current.RecommendationPeriodLabel),
+                LabelRecommendationFilter(mood, LocalizationManager.Current.RecommendationMoodLabel),
+                modeSwitch
+            }
         };
 
         var contentHost = new Border();
@@ -451,6 +460,24 @@ public partial class MainWindow : Window
             contentHost,
             null,
             filters));
+    }
+
+    /// <summary>Groups a recommendation selector with its wrapping visible and accessible label.</summary>
+    /// <param name="selector">The filter selector.</param>
+    /// <param name="text">The localized filter label.</param>
+    /// <returns>The label and selector as a single wrapping item.</returns>
+    private StackPanel LabelRecommendationFilter(ComboBox selector, string text)
+    {
+        var label = new TextBlock
+        {
+            Text = text,
+            FontSize = ResolveFontSize("FontSizeCaption"),
+            Foreground = FindResource<IBrush>("AppSecondaryTextBrush"),
+            TextWrapping = TextWrapping.Wrap
+        };
+        AutomationProperties.SetLabeledBy(selector, label);
+        AutomationProperties.SetName(selector, text);
+        return new StackPanel { Spacing = 4, Children = { label, selector } };
     }
 
     /// <summary>Builds the tall cover-flow stage used by Dashboard album recommendations.</summary>
@@ -606,6 +633,8 @@ public partial class MainWindow : Window
             var distance = Math.Abs(offset);
             var card = BuildRecentAlbumCard(albums[albumIndex], template);
             card.IsHitTestVisible = isCenter;
+            if (!isCenter)
+                KeyboardNavigation.SetTabNavigation(card, KeyboardNavigationMode.None);
             var scale = distance switch
             {
                 0 => 1.18,

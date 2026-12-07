@@ -1847,7 +1847,9 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   angled, and faded, and navigation crossfades translated/rotated stage frames.
   Reserve the center before deduplicating side cards. Keep stage arrow focus
   during transitions, switch immediately with reduced motion, and let
-  recommendation filters wrap at narrow widths.
+  recommendation filters wrap at narrow widths. Link filters to visible
+  localized labels and restore the focused filter on section replacement.
+  Side-stage previews are excluded from tab navigation.
   `AppSettings.DashboardRecommendationStageView` persists the List/Stage switch
   immediately and defaults to Stage.
 - Dashboard favorite counters must use the same currently resolvable local and

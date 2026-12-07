@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Label the Dashboard recommendation filters, retain focus when their results
+  refresh, and keep preview album actions out of the tab order.
+
 - Keep the featured album interactive when Dashboard has one or two album
   recommendations. Preserve keyboard focus while paging through the stage and
   wrap recommendation filters in narrow windows. Switch albums immediately when

@@ -6,6 +6,7 @@ using System.Collections;
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -288,6 +289,10 @@ internal static class ViewRefreshWorkflows
                     var center = deck.Children.OfType<Border>().SingleOrDefault(item => Grid.GetColumn(item) == 2);
                     Check(center?.Child is Control { IsHitTestVisible: true },
                         "Recommendation stage did not retain an interactive center album.");
+                    Check(deck.Children.OfType<Border>().Where(item => !ReferenceEquals(item, center))
+                        .All(item => item.Child is Control card &&
+                            KeyboardNavigation.GetTabNavigation(card) == KeyboardNavigationMode.None),
+                        "A preview album still permits tab navigation into its actions.");
                 }
 
                 CheckCenter();
@@ -327,11 +332,17 @@ internal static class ViewRefreshWorkflows
                 host.Close();
             }
         }
-        var dashboard = window.FindControl<StackPanel>("DashboardPanel")!;
         var emptyAlbums = Activator.CreateInstance(typeof(List<>).MakeGenericType(albumType))!;
-        typeof(MainWindow).GetMethod("DashboardBuildRecommendations", flags)!.Invoke(window, [emptyAlbums]);
-        var section = dashboard.Children.Last();
-        dashboard.Children.Remove(section);
+        var build = typeof(MainWindow).GetMethod("DashboardBuildRecommendations", flags)!;
+        var publish = typeof(MainWindow).GetMethod("PublishDashboardSection", flags)!;
+        var recommendationIndex = (int)typeof(MainWindow)
+            .GetField("DashboardRecommendationsSection", BindingFlags.Static | BindingFlags.NonPublic)!
+            .GetRawConstantValue()!;
+        var sections = (ContentControl[])typeof(MainWindow).GetField("_dashboardSections", flags)!.GetValue(window)!;
+        var section = sections[recommendationIndex];
+        void Publish(int version) =>
+            publish.Invoke(window, [recommendationIndex, version, (Action)(() => build.Invoke(window, [emptyAlbums]))]);
+        Publish(1);
         var narrowHost = new Window { Width = 340, Height = 350, Content = section };
         try
         {
@@ -339,10 +350,34 @@ internal static class ViewRefreshWorkflows
             narrowHost.SetRenderScaling(2);
             Dispatcher.UIThread.RunJobs();
             var filters = section.GetVisualDescendants().OfType<WrapPanel>()
-                .Single(panel => panel.Children.OfType<ComboBox>().Count() == 2);
+                .Single(panel => panel.Children.OfType<StackPanel>()
+                    .Count(item => item.Children.OfType<ComboBox>().Any()) == 2);
             Check(filters.Children.Select(child => child.Bounds.Y).Distinct().Count() > 1 &&
                 filters.Children.All(child => child.Bounds.Right <= filters.Bounds.Width + 1),
                 "Recommendation filters did not wrap within the narrow dashboard.");
+            var selectors = filters.GetVisualDescendants().OfType<ComboBox>().ToArray();
+            Check(AutomationProperties.GetLabeledBy(selectors[0]) is TextBlock period &&
+                period.Text == LocalizationManager.Current.RecommendationPeriodLabel &&
+                AutomationProperties.GetLabeledBy(selectors[1]) is TextBlock mood &&
+                mood.Text == LocalizationManager.Current.RecommendationMoodLabel,
+                "Recommendation filters did not expose their visible labels.");
+            Check(ControlAutomationPeer.CreatePeerForElement(selectors[0])?.GetName() ==
+                    LocalizationManager.Current.RecommendationPeriodLabel &&
+                ControlAutomationPeer.CreatePeerForElement(selectors[1])?.GetName() ==
+                    LocalizationManager.Current.RecommendationMoodLabel,
+                "Recommendation filter peers did not announce their purpose.");
+            narrowHost.Width = 860;
+            Dispatcher.UIThread.RunJobs();
+            var modeSwitch = filters.Children.OfType<Border>().Single();
+            var modeBottom = modeSwitch.TranslatePoint(new Point(0, modeSwitch.Bounds.Height), filters)!.Value.Y;
+            var selectorBottom = selectors[0].TranslatePoint(new Point(0, selectors[0].Bounds.Height), filters)!.Value.Y;
+            Check(Math.Abs(modeBottom - selectorBottom) <= 1,
+                "The recommendation view switch did not align with the selectors in a wide header.");
+            Check(selectors[1].Focus(NavigationMethod.Tab), "Recommendation filter could not receive focus.");
+            Publish(2);
+            Check(narrowHost.FocusManager!.GetFocusedElement() is ComboBox focused &&
+                focused.Name == selectors[1].Name && !ReferenceEquals(focused, selectors[1]),
+                "Recommendation refresh did not restore focus to the matching filter.");
         }
         finally
         {

@@ -55,6 +55,8 @@ public static class LocalizationManager
         };
 
         var resources = AvaloniaApp.Current!.Resources;
+        resources["L_RecommendationPeriodLabel"] = Current.RecommendationPeriodLabel;
+        resources["L_RecommendationMoodLabel"] = Current.RecommendationMoodLabel;
         resources["L_CoreAudio"] = Current.CoreAudio;
         resources["L_CoreAudioOutputDevice"] = Current.CoreAudioOutputDevice;
         resources["L_CoreAudioMatchRate"] = Current.CoreAudioMatchRate;
@@ -1093,6 +1095,8 @@ public static class LocalizationManager
         LibrarySearchNoMatches = "Keine Suchergebnisse für „{0}“.",
         RecentAlbums = "Zuletzt hinzugefügte Alben",
         AlbumRecommendations = "Album-Empfehlungen",
+        RecommendationPeriodLabel = "Zeitraum",
+        RecommendationMoodLabel = "Stimmung",
         RecommendationMoodAll = "Alle Stimmungen",
         RecommendationMoodRelaxed = "Entspannt",
         RecommendationMoodEnergetic = "Energiegeladen",
@@ -2017,6 +2021,8 @@ public static class LocalizationManager
         LibrarySearchNoMatches = "No results for “{0}”.",
         RecentAlbums = "Recently added albums",
         AlbumRecommendations = "Album recommendations",
+        RecommendationPeriodLabel = "Period",
+        RecommendationMoodLabel = "Mood",
         RecommendationMoodAll = "All moods",
         RecommendationMoodRelaxed = "Relaxed",
         RecommendationMoodEnergetic = "Energetic",
@@ -2939,6 +2945,8 @@ public static class LocalizationManager
         LibrarySearchNoMatches = "Aucun résultat pour « {0} ».",
         RecentAlbums = "Albums ajoutés récemment",
         AlbumRecommendations = "Recommandations d’albums",
+        RecommendationPeriodLabel = "Période",
+        RecommendationMoodLabel = "Ambiance",
         RecommendationMoodAll = "Toutes les ambiances",
         RecommendationMoodRelaxed = "Détendue",
         RecommendationMoodEnergetic = "Énergique",
@@ -3858,6 +3866,8 @@ public static class LocalizationManager
         LibrarySearchNoMatches = "No se encontraron resultados para «{0}».",
         RecentAlbums = "Álbumes añadidos recientemente",
         AlbumRecommendations = "Recomendaciones de álbumes",
+        RecommendationPeriodLabel = "Período",
+        RecommendationMoodLabel = "Estado de ánimo",
         RecommendationMoodAll = "Todos los estados de ánimo",
         RecommendationMoodRelaxed = "Relajado",
         RecommendationMoodEnergetic = "Enérgico",
@@ -4759,6 +4769,8 @@ private static readonly LocalizedStrings Russian = new(
         LibrarySearchNoMatches = "По запросу «{0}» ничего не найдено.",
         RecentAlbums = "Недавно добавленные альбомы",
         AlbumRecommendations = "Рекомендации альбомов",
+        RecommendationPeriodLabel = "Период",
+        RecommendationMoodLabel = "Настроение",
         RecommendationMoodAll = "Все настроения",
         RecommendationMoodRelaxed = "Расслабленное",
         RecommendationMoodEnergetic = "Энергичное",
@@ -5833,6 +5845,8 @@ private static readonly LocalizedStrings ChineseSimplified = new(
         LibrarySearchNoMatches = "未找到与“{0}”匹配的结果。",
         RecentAlbums = "最近添加的专辑",
         AlbumRecommendations = "专辑推荐",
+        RecommendationPeriodLabel = "时间范围",
+        RecommendationMoodLabel = "心情",
         RecommendationMoodAll = "所有心情",
         RecommendationMoodRelaxed = "放松",
         RecommendationMoodEnergetic = "活力",
@@ -6907,6 +6921,8 @@ private static readonly LocalizedStrings ChineseSimplified = new(
         LibrarySearchNoMatches = "“{0}” के लिए कोई परिणाम नहीं मिला।",
         RecentAlbums = "हाल में जोड़े गए एल्बम",
         AlbumRecommendations = "एल्बम सुझाव",
+        RecommendationPeriodLabel = "अवधि",
+        RecommendationMoodLabel = "मूड",
         RecommendationMoodAll = "सभी मूड",
         RecommendationMoodRelaxed = "सुकून भरा",
         RecommendationMoodEnergetic = "ऊर्जावान",
