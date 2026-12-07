@@ -1639,6 +1639,8 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   media section shows both carousels side by side. Persisting a completed or
   interrupted play refreshes Recently Played and Play again in place on an open
   Dashboard. Guard updates against navigation and profile changes.
+- Both Dashboard carousels reserve space below the cards for visible horizontal
+  scrollbars.
 - Dashboard Recently Played and Recently Added use 20-item horizontal carousels
   with smoothly animated vector previous/next controls placed in the header
   immediately before Show all; controls must never overlay the cards or change

@@ -4,6 +4,15 @@ All notable changes to Orynivo are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+### Fixed
+
+- Keep the Dashboard carousel scrollbars below the cards so the bottom of each
+  card remains visible.
+
 ## [0.50.3] - 2026-12-07
 
 ### Added

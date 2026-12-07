@@ -87,6 +87,8 @@ affect the pure desktop unit tests.
   ORYNIVO_SMOKE_RENDER_DIR optionally exports synthetic frames outside ordinary
   CI. Keep them uncommitted. Contrast assertions apply only to opaque theme
   colors, not physical monitors or accessibility certification.
+- Check both Dashboard carousels with overflowing synthetic cards in a bounded
+  host. The horizontal scrollbar must sit below the full card viewport.
 - View preview checks use synthetic source/profile identity and deterministic
   held HTTP. A new unshown window may simulate restart in the same temporary
   data root. Verify cached content before network completion, changed/unchanged

@@ -117,6 +117,7 @@ public partial class MainWindow : Window
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility   = ScrollBarVisibility.Disabled,
+            AllowAutoHide = false,
             Margin = new Thickness(0, 0, 0, 4)
         };
 
@@ -638,6 +639,7 @@ public partial class MainWindow : Window
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility   = ScrollBarVisibility.Disabled,
+            AllowAutoHide = false,
             Margin = new Thickness(0, 0, 0, 4)
         };
         var panel = new StackPanel { Orientation = Orientation.Horizontal };

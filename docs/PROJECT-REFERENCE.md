@@ -3245,9 +3245,10 @@ responsiveness, not a measured portable first-frame deadline.
 
   1. **Recently played** (`DashboardBuildRecentlyPlayed`, when history exists):
      a horizontal carousel of up to 20 cards from `GetRecentHistory` (deduped by
-     path) placed beside Recently Added in a matching surface card. History
-     cards use the same 180 × 276 proportions and 160-px cover size as album
-     artwork cards. Each shows a local/remote album thumbnail or
+     path) placed beside Recently Added in a matching surface card. Both
+     carousels reserve space below the cards for their horizontal scrollbar.
+     History cards use the same 180 × 276 proportions and 160-px cover size as
+     album artwork cards. Each shows a local/remote album thumbnail or
      `InitialsAvatar`, a Play control on playable cards, favorite heart, and an
      `L`, `OS`, or `P` source badge. Local and remote Orynivo hearts are
      toggleable with track-specific accessible action names that update on
