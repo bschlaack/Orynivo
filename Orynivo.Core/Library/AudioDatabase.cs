@@ -441,7 +441,24 @@ public sealed class AudioDatabase : IDisposable
         ActiveProfileContext.Value = normalized;
     }
 
-    /// <summary>Migrates legacy global track favourites into a named profile once.</summary>
+    /// <summary>Checks for personal state in the legacy shared library columns.</summary>
+    /// <returns><see langword="true"/> if any legacy favorite or track rating can be migrated.</returns>
+    internal bool HasLegacyPersonalData()
+    {
+        using var command = _conn.CreateCommand();
+        command.CommandText = """
+            SELECT EXISTS(
+                SELECT 1 FROM tracks WHERE is_favorite != 0 OR user_rating != 0
+                UNION ALL
+                SELECT 1 FROM artists WHERE is_favorite != 0
+                UNION ALL
+                SELECT 1 FROM albums WHERE is_favorite != 0
+            );
+            """;
+        return (long)command.ExecuteScalar()! != 0;
+    }
+
+    /// <summary>Migrates legacy global favorites and track ratings into a named profile once.</summary>
     /// <param name="profileId">Destination profile identifier.</param>
     public static void MigrateLegacyFavoritesToProfile(string profileId)
     {
@@ -2370,8 +2387,27 @@ public sealed class AudioDatabase : IDisposable
     /// <returns>All local tracks with favourite, genre, format, and bitrate values.</returns>
     public List<TrackFacetInfo> GetTrackFacets()
     {
+        var result = new List<TrackFacetInfo>();
+        ReadTrackFacets(result);
+        return result;
+    }
+
+    /// <summary>Loads lightweight classification fields for the requested tracks.</summary>
+    /// <param name="ids">Track identifiers; duplicates are ignored.</param>
+    /// <returns>Matching local facets with active-profile state, in unspecified order.</returns>
+    public List<TrackFacetInfo> GetTrackFacetsByIds(IEnumerable<long> ids)
+    {
+        const int batchSize = 500;
+        var result = new List<TrackFacetInfo>();
+        foreach (var batch in ids.Distinct().Chunk(batchSize))
+            ReadTrackFacets(result, batch);
+        return result;
+    }
+
+    private void ReadTrackFacets(List<TrackFacetInfo> result, long[]? ids = null)
+    {
         using var cmd = _conn.CreateCommand();
-        cmd.CommandText = """
+        const string query = """
             SELECT tracks.id,
                    COALESCE(ps.is_favorite, tracks.is_favorite),
                    genre, format, bitrate, album_id,
@@ -2380,12 +2416,22 @@ public sealed class AudioDatabase : IDisposable
                    af.camelot_key
             FROM tracks
             LEFT JOIN profile_track_state ps ON ps.track_id = tracks.id AND ps.profile_id = $profile
-            LEFT JOIN track_audio_features af ON af.track_id = tracks.id AND af.version = $audioFeatureVersion;
+            LEFT JOIN track_audio_features af ON af.track_id = tracks.id AND af.version = $audioFeatureVersion
             """;
+        cmd.CommandText = query;
+        if (ids is not null)
+        {
+            var parameters = ids.Select((id, index) =>
+            {
+                var name = $"$id{index}";
+                Add(cmd, name, id);
+                return name;
+            });
+            cmd.CommandText += $" WHERE tracks.id IN ({string.Join(", ", parameters)})";
+        }
         Add(cmd, "$profile", ActiveProfileId);
         Add(cmd, "$audioFeatureVersion", AudioFeatureAnalysisService.CurrentVersion);
         using var reader = cmd.ExecuteReader();
-        var result = new List<TrackFacetInfo>();
         while (reader.Read())
             result.Add(new TrackFacetInfo(
                 reader.GetInt64(0),
@@ -2401,7 +2447,6 @@ public sealed class AudioDatabase : IDisposable
                 MusicBrainzRating: reader.IsDBNull(7) ? null : reader.GetDouble(7),
                 MusicBrainzRatingVotes: reader.IsDBNull(8) ? null : reader.GetInt32(8),
                 CamelotKey: reader.IsDBNull(11) ? null : reader.GetString(11)));
-        return result;
     }
 
     /// <summary>

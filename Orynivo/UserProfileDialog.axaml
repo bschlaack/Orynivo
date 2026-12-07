@@ -7,9 +7,13 @@
         Background="{DynamicResource AppSurfaceBrush}">
   <StackPanel Margin="24" Spacing="12">
     <TextBlock Text="{DynamicResource L_UserProfileName}" FontSize="16"/>
-    <TextBox x:Name="NameTextBox" Height="30" TextChanged="NameTextBox_OnTextChanged"/>
-    <CheckBox x:Name="MigrateFavoritesCheckBox"
-              Content="{DynamicResource L_UserProfileMigrateFavorites}" IsChecked="True"/>
+    <TextBox x:Name="NameTextBox" Height="30"
+             AutomationProperties.Name="{DynamicResource L_UserProfileName}"
+             TextChanged="NameTextBox_OnTextChanged"/>
+    <CheckBox x:Name="MigrateFavoritesCheckBox" IsChecked="True">
+      <TextBlock x:Name="MigrationText"
+                 Text="{DynamicResource L_UserProfileMigrateFavorites}" TextWrapping="Wrap"/>
+    </CheckBox>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
       <Button Content="{DynamicResource L_Cancel}" Click="CancelButton_OnClick"/>
       <Button x:Name="CreateButton" Content="{DynamicResource L_UserProfileCreate}"

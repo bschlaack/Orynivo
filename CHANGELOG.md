@@ -4,6 +4,197 @@ All notable changes to Orynivo are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.50.3] - 2026-12-07
+
+### Added
+
+- Experimental macOS **CoreAudio** output alongside **OpenAL** in **Create
+  output** and **Configure output**. Native profiles select a stable device UID
+  and offer automatic sample-rate matching, optional exclusive hog mode,
+  restore-on-release and an unprocessed stereo PCM mode that bypasses software
+  volume and DSP. Ordinary mode supports volume, ReplayGain, PCM boost and EQ;
+  the maximum PCM rate remains a strict ceiling. Device/rate loss stops output,
+  and native cleanup precedes restoration. DSD converts to PCM. Gapless native
+  sessions and physical Mac/DAC/bit-perfect validation remain pending; see
+  `docs/COREAUDIO-PLAN.md`.
+
+### Changed
+
+- Update the embedded MCP Server to the official MCP C# SDK 2.4.1.
+
+### Fixed
+
+- Keep first-run library setup actions uncapped in narrow sidebars and switch
+  setup visibility immediately between Tracks and the sidebar.
+- Announce the current favorite action and Shuffle state in the playback
+  controls. Use the active theme for Shuffle.
+- Give MCP settings fields and the Equalizer and output quick pickers localized
+  screen reader names. Identify the Settings destination in each picker.
+
+- Keep playback and transport actions apart in narrow windows, including when
+  **Resume on this device** appears.
+
+## [0.50.2] - 2026-12-06
+
+### Fixed
+
+- Give labels, values, and actions more breathing room in **Track information**
+  and wrap the empty message in **Listening history**.
+- Fit **Track information** and the **Listening history** dialog to small work
+  areas at high display scaling so **Close** remains visible.
+- Improve the contrast of **Save** in the dark Orynivo Server dialog.
+- Include matching local tracks in filtered **Search** when they rank beyond the
+  first 500 unfiltered candidates.
+
+- Keep **Settings** usable at high display scaling and show connection test
+  feedback in a separate footer above the Orynivo Server dialog actions.
+- Start the selected podcast episode with Enter or the padded **Play** button.
+- Keep cover arrows readable on album and artist artwork, load the right covers
+  when grid columns change, and recycle cards while scrolling or jumping.
+- Apply **Search** filters to matching local tracks without reading the full
+  catalog's track facets.
+
+- Wrap Orynivo Server actions when the dialog narrows and give **Infinite Mix**
+  genre removal buttons a localized name for screen readers.
+- Keep the Orynivo Server and duplicate review actions visible at high display
+  scaling, and use the shared theme separator in **Infinite Mix**.
+- Keep Equalizer filter fields accessible in narrow **Settings** windows and
+  return keyboard focus to the control that opened **Settings**.
+- Label the profile and server setup fields for screen readers, announce
+  connection results, and translate **Server profile** in all seven languages.
+- Load Dashboard counts from the compact Orynivo Server summary when available
+  and validate only the profile's marked remote favorites.
+
+- Make **Save** distinct in the smart-playlist editor and align its checkbox
+  colors with the active theme.
+- Improve reference track picker contrast, wrap long results, and confirm the
+  selected track with Enter.
+- Show a clear keyboard focus indicator on Dashboard **Recently Played**
+  favorite controls and disable actions for unavailable tracks.
+
+- Keep **Save** and **Cancel** visible in the smart-playlist editor at high
+  display scaling.
+- Clear stale results and selections as soon as the reference track query
+  changes.
+- Announce the track and favorite action on Dashboard **Recently Played** cards.
+
+- Open folders in the Orynivo Server directory browser with Enter.
+- Keep manual artist-image search results tied to the latest query.
+- Calculate **Tracks** filter counts in the background.
+- Align **Tracks** filter counts and expose full option names on hover and to
+  screen readers.
+- Decode podcast covers in the background at the display size.
+- Make the playback timeline adjustable with the keyboard and screen readers.
+- Keep the **Infinite Mix** editor, including **Save** and **Cancel**, within
+  the display's usable area at high scaling.
+- Open the **Tracks** filter immediately and cancel count requests when it
+  closes or navigation changes. Align it with **Filter** and preserve keyboard
+  focus when selecting multiple options.
+- Distinguish **Save** from **Cancel** in the **Infinite Mix** editor.
+- Decode Dashboard album covers in the background so browsing stays responsive.
+- Keep **Search** beside the **Tracks** filters at intermediate window widths
+  and give it a separate row when the available space is too narrow.
+- Improve secondary text and search placeholder contrast in light and dark
+  themes.
+- Give **Tracks** favorite buttons localized, state-aware screen-reader names
+  and tooltips.
+- Decode local table thumbnails in the background when their rows come into
+  view.
+- Keep the main window within the available display area at high scaling.
+- Condense the sidebar and playback controls in short windows.
+- Wrap long track titles in **Tracks** and show artist and album beneath track
+  titles in search results.
+- Keep the window header and **Up Next** track titles readable in narrow
+  windows.
+- Show library setup on the Dashboard until a local folder or Orynivo Server is
+  configured.
+- Give title, artist, and album more room in **Tracks** by making **Genre**,
+  **Duration**, and **Format** optional in the default view.
+- Ask for confirmation before removing upcoming tracks with **Clear queue**.
+- Name unavailable sources in library and search retry notices while keeping
+  results from sources that responded.
+- Open the folder picker directly from **Add music folders** in library setup.
+- Condense the Dashboard greeting in short windows so the music sections appear
+  sooner.
+- Show a compact **Recently played** hint until listening history exists, and
+  give **Recently added albums** the full available width.
+- Highlight **Add music folders** when **Tracks** opens before a library source
+  is configured.
+- Wrap artist and album names in **Tracks** and show their full text on hover.
+- Refresh **Recently played** and **Play again** on the open Dashboard after
+  saving playback history.
+- Place a wider **Search** field beside the library filters when space allows
+  and show a scope label only when the search is restricted to specific sources.
+- Use compact counters and media cards in short **Dashboard** windows to bring
+  recent music into view sooner.
+- Fit the **Source** heading and favorite action in narrow **Tracks** windows.
+  **Personal rating** remains available from the column chooser. Restore
+  horizontal scrolling when selected columns exceed the available width.
+- Give the **Dashboard** more room in short windows with a smaller sidebar and
+  transport. Show playback guidance when no item is playing and playback cannot
+  be started from the transport.
+- Keep the first album card’s source badge visible in compact **Dashboard**
+  layouts and make long titles readable by keyboard in **Tracks** and the
+  player.
+- Give **Recently added albums** room to wrap at word boundaries in narrow
+  windows, reveal the source name on album badge hover or keyboard focus, and
+  improve the readability of the output status in the sidebar.
+
+- Share a row between the **Dashboard** title and **Search** when space allows
+  in short windows.
+- Keep the alphabet index scrollable in short library views and show full artist
+  and album names on keyboard focus in **Tracks** and the player, including
+  player metadata without a linked library entry.
+- Show a scrollbar on the alphabet index when the window is too short to fit
+  every letter.
+
+## [0.50.1] - 2026-12-05
+
+### Fixed
+
+- Align the four Dashboard library counters to the right of the greeting when
+  space allows and wrap them below the actions in narrower windows.
+
+## [0.50.0] - 2026-12-05
+
+### Added
+
+- Stream stereo DSF CUE segments as original DSD on Linux with direct ALSA and
+  **Output DSD over DoP** enabled. Older servers continue to play FLAC.
+
+- Add **Play again** near the top of Dashboard for the latest playable track in
+  Recently Played.
+
+### Changed
+
+- Move the **Albums** and **Tracks** introductions into contextual help so
+  browsing starts directly below the header.
+
+### Fixed
+
+- Put music folder, Orynivo Server, and output setup in the Dashboard greeting
+  when no library source is configured.
+- Show readable source names and move **Duration** forward in search results.
+  Collapse empty result groups and show search failures once with **Retry**.
+- Keep all Dashboard greeting actions and library counters visible when the
+  window narrows.
+- Preserve the **Up Next** queue when starting **Random playback** from
+  Dashboard.
+- Show music folder, Orynivo Server, and output setup in empty **Tracks** on
+  first launch. Offer to transfer favorites and ratings only when legacy data
+  exists.
+
+- Play tracks from Dashboard **Recently Played** with Tab and Enter or Space.
+- Show the active library or server search scope beside the search field and in
+  the results.
+
+## [0.49.1] - 2026-12-05
+
+### Fixed
+
+- Play remote CUE and chapter segments from DSD sources as server-transcoded
+  FLAC instead of failing when the native DSD player requests HTTP byte ranges.
+
 ## [0.49.0] - 2026-11-04
 
 ### Added

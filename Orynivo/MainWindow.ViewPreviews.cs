@@ -142,7 +142,7 @@ public partial class MainWindow
     private async Task RestoreDashboardPreviewAsync(string identity, string statsKey,
         string recommendationKey, Func<bool> canPublish)
     {
-        if (_dashboardSections.Skip(1).All(section => section.Content is not null)) return;
+        if (_dashboardSections.Skip(DashboardMediaSection).All(section => section.Content is not null)) return;
         var summaryTask = ReadViewPreviewAsync<DashboardLibrarySummary>(identity, "dashboard-summary");
         var mediaTask = ReadViewPreviewAsync<PreviewMedia>(identity, "dashboard-media");
         var statsTask = ReadViewPreviewAsync<PreviewStats>(identity, statsKey);
@@ -152,21 +152,21 @@ public partial class MainWindow
         if (summaryTask.Result is { } summary)
         {
             _dashboardLastSummary = summary;
-            PublishDashboardSection(0, new { Summary = summary, Hour = DateTime.Now.Hour }, () => DashboardBuildGreeting(summary));
+            PublishDashboardSection(DashboardHeroSection, new { Summary = summary, Hour = DateTime.Now.Hour }, () => DashboardBuildGreeting(summary));
         }
-        if (mediaTask.Result is { } media && _dashboardSections[1].Content is null)
+        if (mediaTask.Result is { } media && _dashboardSections[DashboardMediaSection].Content is null)
         {
             var entries = media.History.Select(entry => TryGetOrynivoHistoryTarget(entry, out var server, out var id)
                 ? entry with { Path = OrynivoServerClient.GetStreamUrl(server, id) } : entry).ToList();
             var history = (Entries: entries, Thumbs: media.Thumbs, FavoriteTrackIds: media.Favorites);
             var albums = RestorePreviewAlbums(media.Albums);
-            PublishDashboardSection(1, new { history, Albums = DashboardAlbumDisplayInputs(albums) }, () =>
+            PublishDashboardSection(DashboardMediaSection, new { history, Albums = DashboardAlbumDisplayInputs(albums) }, () =>
                 DashboardBuildMediaOverview(entries, media.Thumbs, media.Favorites, albums));
         }
-        if (recommendationsTask.Result is { } recommendations && _dashboardSections[2].Content is null)
+        if (recommendationsTask.Result is { } recommendations && _dashboardSections[DashboardRecommendationsSection].Content is null)
         {
             var albums = RestorePreviewAlbums(recommendations);
-            PublishDashboardSection(2, new
+            PublishDashboardSection(DashboardRecommendationsSection, new
             {
                 Albums = DashboardAlbumDisplayInputs(albums),
                 _dashboardRecommendationPeriod,
@@ -175,8 +175,8 @@ public partial class MainWindow
             },
                 () => DashboardBuildRecommendations(albums));
         }
-        if (statsTask.Result is { } stats && _dashboardSections[3].Content is null)
-            PublishDashboardSection(3, new
+        if (statsTask.Result is { } stats && _dashboardSections[DashboardStatsSection].Content is null)
+            PublishDashboardSection(DashboardStatsSection, new
             {
                 stats,
                 period = _dashboardStatsPeriod,

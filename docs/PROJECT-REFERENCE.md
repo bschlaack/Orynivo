@@ -48,6 +48,16 @@ Linux native DSD does not use either Windows ASIO bridge. Local and
 HTTP-range-streamed stereo DSF and uncompressed stereo DFF/DSDIFF use the
 compatibility players under `Orynivo/Compatibility/Linux`, open ALSA
 `DSD_U32_BE` directly, and fall back to DoP when native DSD is unavailable.
+Orynivo Server transcodes virtual CUE and Matroska chapter segments to FLAC by
+default. The authenticated `GET /api/stream/{id}/dsf` exposes a separate
+seekable representation of indexed stereo DSF CUE segments.
+`Orynivo.Server/Services/DsfSegmentStream.cs` rounds the interval to 32-sample
+frames and projects the original planar channel bytes into DSF storage blocks
+with a fresh header. Its length and positions describe the projected file,
+including the final storage padding. Linux clients use it with direct ALSA,
+**Output DSD over DoP** and original-quality streaming. A 404 or 415 response
+selects the standard FLAC stream. The player excludes final storage padding by
+respecting the declared DSF sample count.
 
 Linux output-profile editing presents OpenAL and direct exclusive ALSA as
 separate output types even though both retain the persisted
@@ -56,19 +66,55 @@ routing discriminator: `alsa:` identifies direct ALSA; every other Linux device
 ID uses OpenAL. Existing profiles must be classified from that ID.
 
 macOS desktop builds target `net10.0` for `osx-arm64` and `osx-x64`. PCM
-playback uses Apple's system OpenAL framework. FFmpeg/FFprobe discovery checks
-the application and per-user cache, inherited `PATH`, and conventional Homebrew,
-MacPorts, pkgsrc, Fink, and per-user binary directories because Finder-launched
-apps receive a minimal `PATH`; missing tools are downloaded for the current
-architecture into the per-user cache. ALSA and native DSD output remain
-Linux-only. Tagged releases package self-contained `Orynivo.app` bundles for
-both Mac architectures as installable PKGs, portable ZIPs, and tar archives.
-Each bundle generates `Orynivo.icns` from `Logo/icon.png`, stores it under
-`Contents/Resources`, and declares it through `CFBundleIconFile`; every package
-is included in the signed release manifest. The desktop updater selects the
-current process architecture's signed `pkg`, verifies its digest, and opens it
-through `/usr/bin/open`; Orynivo must never invoke a privileged installer
-command directly.
+playback uses Apple's system OpenAL framework or the experimental native
+CoreAudio output. FFmpeg/FFprobe discovery checks the application and per-user
+cache, inherited `PATH`, and conventional Homebrew, MacPorts, pkgsrc, Fink, and
+per-user binary directories because Finder-launched apps receive a minimal
+`PATH`; missing tools are downloaded for the current architecture into the
+per-user cache. ALSA and native DSD output remain Linux-only. Tagged releases
+package self-contained `Orynivo.app` bundles for both Mac architectures as
+installable PKGs, portable ZIPs, and tar archives. Each bundle generates
+`Orynivo.icns` from `Logo/icon.png`, stores it under `Contents/Resources`, and
+declares it through `CFBundleIconFile`; every package is included in the signed
+release manifest. The desktop updater selects the current process architecture's
+signed `pkg`, verifies its digest, and opens it through `/usr/bin/open`; Orynivo
+must never invoke a privileged installer command directly.
+
+`Orynivo/Audio/CoreAudio/` implements experimental `OutputBackend.CoreAudio`
+(appended value 5; previous enum values are unchanged). Profiles persist the
+stable native UID/name in their existing device fields and four CoreAudio-only
+options. Settings cloning/normalization retain these fields; factory preparation
+captures immutable `CoreAudioOutputOptions` before awaiting. OpenAL remains a
+separate choice with its existing compatibility value and device IDs.
+
+`CoreAudioNativeDevice` resolves live UIDs and nominal rate/hog properties.
+`CoreAudioDeviceLease` retains UID admission through confirmed restoration,
+including failed startup. Successful sessions may explicitly keep their rate;
+failed startup always restores. It never adopts another hog owner or blindly
+overwrites observable external rate/ownership changes.
+
+`CoreAudioHalOutput` creates an output-only AUHAL unit at the confirmed nominal
+rate with a read-back-validated stereo S32 client format. Its callback uses
+`CoreAudioPcmRing` for bounded single-producer/single-consumer byte copies and
+underflow/paused silence. Property access, decoding, waits and UI work stay off
+the callback. Managed lifetime remains rooted until native disposal succeeds.
+After failed native stop/disposal, a non-quiescent output must retain its lease
+rather than reopen an outstanding callback's device. Native device/stream
+latency, safety offset and buffer frames bound the normal final-buffer tail.
+
+`CoreAudioAudioPlayer` reuses the segment-aware FFmpeg decoder through injected
+source/output boundaries. It serializes seek epochs and discards obsolete PCM,
+counts only consumed media frames, monitors device/rate/hog/output health every
+200 ms, and awaits output retirement before restoring the lease. It exposes
+sanitized localized failures, never decoder arguments or source locations.
+Ordinary PCM applies volume/ReplayGain/boost/EQ before the ring, preserving
+bytes at unity with EQ disabled. Profile bypass ignores all Orynivo DSP/gain and
+requires exclusive matched-rate stereo PCM; it does not establish physical
+bit-perfect output. The initial player is single-track, using existing queue
+advancement rather than claiming gapless sessions. Mixed-rate tracks open their
+own rate; crossfeed, loudness normalization, DoP and native DSD remain
+unsupported. See [the CoreAudio plan](COREAUDIO-PLAN.md) for remaining native
+acceptance.
 
 ## Orynivo.Core
 
@@ -831,6 +877,19 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   `ILoudnessNormalizerAudioPlayer`. It is off by default, runs **only** for
   radio and podcast streams (never library tracks, which use ReplayGain, or
   native DSD), must not pump on short passages, and must reset after a seek
+- Embedded **Settings** hides the covered library view and focuses the selected
+  section. Completing Settings restores focus to the opener, with the sidebar
+  **Settings** button as the fallback. The equalizer groups each filter's
+  labeled numeric fields so they wrap within the available width.
+- `Orynivo/WindowWorkArea.cs` constrains the Orynivo Server, duplicate review,
+  **Track information**, **Listening history**, and **Infinite Mix** dialogs to
+  the scaled work area. Their action rows stay outside the scrollable content.
+  Server actions wrap within narrow work areas. Setup fields expose localized
+  automation names and the server connection status is a polite live region.
+- Dashboard totals use the compact Orynivo Server summary when available. Full
+  track facets and album lists are fallback requests for older servers. The
+  favorite count validates only track IDs marked in the active profile.
+
 - `Orynivo/Controls/EqualizerResponseControl.cs`: logarithmic frequency-response
   graph for the editable parametric equalizer profile in Settings, including a
   20 Hz–20 kHz scale and numbered dashed markers that map filter frequencies to
@@ -857,6 +916,16 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   generation and cancellation must remain current; new load admission and
   catalog invalidation refresh visibility. Watcher changes do this in their
   existing coalesced dispatcher pass, never on the worker.
+
+- After an ordinary Tracks load completes with zero displayed rows and no local
+  folders or Orynivo Server sources, show the setup actions in the Tracks body
+  and hide its editorial, search, filters, and grid. **Add music folders** is
+  the primary action, with Orynivo Server and output setup available beside it.
+  The sidebar hint remains available in other views. Closing Settings after
+  adding the first source or removing the last source refreshes ordinary Tracks.
+- The first profile dialog checks the catalog for legacy track, artist, and
+  album favorites or personal track ratings before offering migration. Existing
+  profile-scoped values and play history follow their original ownership rules.
 
 - The empty-library sidebar hint offers localized Directories, Orynivo servers
   and Output device actions through `MainWindow.Settings.cs`. They open the
@@ -940,6 +1009,10 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   vendored cwASIO
 - `third_party/cwasio/`: pinned MIT-licensed cwASIO host and compatibility
   sources
+- Embedded **Settings** uses the full window when the available client area is
+  short or narrow, keeping section navigation and the form usable. The Orynivo
+  Server dialog presents its connection status beside the action buttons in a
+  polite live region.
 - `Orynivo/SettingsView.*`: two-column settings view embedded in the main
   content area, with navigation on the left and the selected section on the
   right; the output-profile dropdown shows a compact `Backend  ·  Device`
@@ -1011,13 +1084,15 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   `SmartPlaylistCriteria` JSON; `clear_queue` empties the queue without stopping
   the current track; `replace_queue` atomically replaces the queue and starts
   playback of the first new track
-- `Orynivo/Mcp/McpServerService.cs`: starts/stops an embedded Kestrel HTTP/SSE
-  server using `WebApplication`; binds to `http://localhost:{port}` by default
-  or `http://0.0.0.0:{port}` only when `McpNetworkAccessEnabled` is explicitly
-  enabled; network mode requires `Authorization: Bearer <McpAccessToken>` and
-  compares the generated 256-bit token in constant time; maps MCP at `/mcp`;
-  logging is cleared so Kestrel output does not appear in the player console;
-  `IAsyncDisposable` — `DisposeAsync` delegates to `StopAsync`
+- `Orynivo/Mcp/McpServerService.cs`: starts/stops an embedded Kestrel server
+  using `WebApplication` and the official MCP C# SDK. Streamable HTTP supports
+  `2026-07-28` requests and the legacy `2025-11-25` handshake. The server binds
+  to `http://localhost:{port}` by default or `http://0.0.0.0:{port}` only when
+  `McpNetworkAccessEnabled` is explicitly enabled; network mode requires
+  `Authorization: Bearer <McpAccessToken>` and compares the generated 256-bit
+  token in constant time; maps MCP at `/mcp`; logging is cleared so Kestrel
+  output does not appear in the player console; `IAsyncDisposable` —
+  `DisposeAsync` delegates to `StopAsync`
 - Mobile radio and podcast browsing uses
   `Orynivo/MainWindow.MobileRemote.Media.cs` and dispatcher-bound bridge
   adapters. Authenticated `GET /remote/api/media/radio` and
@@ -1330,6 +1405,11 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   `GetAlbumArtworkUrl`, `GetArtistArtworkUrl`, and `GetTrackArtworkUrl` are pure
   URL builders that include `?key=` so the URLs can be passed directly to FFmpeg
   or Avalonia's image loader
+- The shared content header gives navigation and the title their own row.
+  Actions wrap, and search has a dedicated field below them. Up Next defaults to
+  position, title, artist, and album before secondary metadata. Tracks defaults
+  to title, artist, and album first. Both tables retain minimum widths for those
+  columns and scroll horizontally when needed.
 - The main sidebar library accordion is labelled **Library**/**Bibliothek**. Its
   shared Genre Cloud view merges compact snapshots from the local library and
   every configured Orynivo Server; remote recommendations retain their server
@@ -1543,20 +1623,30 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   play directly from the result list. Clearing the search box restores the
   remote Tracks list. The three search-result sections use the same
   accent-bordered card style as the library headline/intro card for local and
-  remote results. The facet rows live in `_orynivoTrackFacets` while a remote
-  Tracks view is active and are cleared otherwise. Remote folder tree file nodes
-  must register the same `ContentRow` metadata as remote Tracks rows before
-  queuing playback. This is required so the transport shows title/artist/artwork
-  instead of authenticated stream URLs and enables lyrics, artist-info,
-  favorite, and mixed-playlist actions. Remote folder playlist persistence must
-  convert registered server track IDs to stable `orynivo://` references in local
-  SQLite, never credential-bearing stream URLs. When `/api/folders/tracks` lacks
-  the newer playback metadata because an older server is connected, the client
-  may batch-hydrate folder track metadata through `/api/tracks/by-ids` before
-  registering the folder rows. Before loading remote folder data, clear any
-  existing local folder nodes and show the localized server-loading placeholder;
-  do not display stale local tree data while the remote request is in flight.
-  Cache remote folder-track lists under
+  remote results. Only categories with rows are shown. A complete search with no
+  rows shows one no-match message, and an incomplete search uses the shared
+  retry notice with the unavailable sources' display names while retaining any
+  successful rows. The notice uses localized fallback labels for unnamed or
+  removed sources and keeps connection details private. The **Source** column
+  displays readable provenance, and **Duration** is among the leading default
+  track columns. Track search gives the wrapping title the remaining width and
+  shows artist and album beneath it. **Tracks** uses a two-line title with a
+  full-title tooltip. Artist and album names also show their full text on
+  keyboard focus in **Tracks** and the player. Player metadata without a linked
+  entry is displayed as focusable text. The facet rows live in
+  `_orynivoTrackFacets` while a remote Tracks view is active and are cleared
+  otherwise. Remote folder tree file nodes must register the same `ContentRow`
+  metadata as remote Tracks rows before queuing playback. This is required so
+  the transport shows title/artist/artwork instead of authenticated stream URLs
+  and enables lyrics, artist-info, favorite, and mixed-playlist actions. Remote
+  folder playlist persistence must convert registered server track IDs to stable
+  `orynivo://` references in local SQLite, never credential-bearing stream URLs.
+  When `/api/folders/tracks` lacks the newer playback metadata because an older
+  server is connected, the client may batch-hydrate folder track metadata
+  through `/api/tracks/by-ids` before registering the folder rows. Before
+  loading remote folder data, clear any existing local folder nodes and show the
+  localized server-loading placeholder; do not display stale local tree data
+  while the remote request is in flight. Cache remote folder-track lists under
   `%LOCALAPPDATA%\Orynivo\remote-folder-cache\` and reuse them only while the
   server's `LibraryChangedAt` scan status timestamp matches the cached value.
   The top-level **Folder structure** view (`ShowUnifiedFolderTreeAsync`) merges
@@ -1728,7 +1818,12 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   genres, formats, bitrates, source keys, metadata ranges, library/play-history
   rules, ordering, and result limits
 - `Orynivo/SmartPlaylistDialog.*`: localized editor for the name and advanced
-  criteria of an existing smart playlist. An optional `CountResolver`
+  criteria of an existing smart playlist. The window fits the scaled work area
+  and keeps **Save** and **Cancel** visible while the criteria scroll.
+  `ReferenceTrackPickerDialog` immediately invalidates the previous selection
+  and search on query changes. Only the current search can publish results or
+  errors. Track labels wrap in the results list, where Enter confirms the
+  selection. An optional `CountResolver`
   (`Func<SmartPlaylistCriteria, CancellationToken, Task<int?>>`) drives a
   debounced live preview ("N tracks match") that re-evaluates on every criteria
   change. The preview resolves the criteria exactly how the playlist opens: a
@@ -1799,21 +1894,24 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
 - `Orynivo.Core/Library/ArtistImageSearchService.cs` and
   `Orynivo/ArtistImageSearchWindow.*`: manual artist-image search with an
   editable query; it tries Fanart.tv first when a key is configured and falls
-  back to Wikimedia Commons. Selecting an image updates `artists.image_path`,
-  sets `image_is_manual`, and preserves the biography source; automatic profile
-  refreshes must not download over manually selected image files. The Artist
-  information Settings action processes missing images from the local library
-  and every configured Orynivo Server strictly sequentially, remains
-  cancellable, tries Fanart.tv first only when a key is available, and then
-  falls back to Wikimedia Commons. Every in-memory candidate must be explicitly
-  accepted or rejected in a preview before it may be saved to its owning local
-  or remote library; progress includes a provider-search-based remaining-time
-  estimate. Cache saves and deletions share in-process exclusive admission per
-  canonical data directory and artist ID. Unique staging is cleaned on failed
-  publication or cancellation; old formats are removed while ownership is held.
-  `DeleteImageAsync` supports cancellable admission; legacy deletion remains
-  compatible. Idle gates are removed. This file contract does not provide
-  cross-process ordering, user-intent ordering or a SQLite/file transaction.
+  back to Wikimedia Commons. The latest request owns results and busy state.
+  Starting another search or closing the dialog cancels the previous request and
+  releases any discarded preview bitmaps. Selecting an image updates
+  `artists.image_path`, sets `image_is_manual`, and preserves the biography
+  source; automatic profile refreshes must not download over manually selected
+  image files. The Artist information Settings action processes missing images
+  from the local library and every configured Orynivo Server strictly
+  sequentially, remains cancellable, tries Fanart.tv first only when a key is
+  available, and then falls back to Wikimedia Commons. Every in-memory candidate
+  must be explicitly accepted or rejected in a preview before it may be saved to
+  its owning local or remote library; progress includes a provider-search-based
+  remaining-time estimate. Cache saves and deletions share in-process exclusive
+  admission per canonical data directory and artist ID. Unique staging is
+  cleaned on failed publication or cancellation; old formats are removed while
+  ownership is held. `DeleteImageAsync` supports cancellable admission; legacy
+  deletion remains compatible. Idle gates are removed. This file contract does
+  not provide cross-process ordering, user-intent ordering or a SQLite/file
+  transaction.
 - `Orynivo/EditArtistNameDialog.*` and `Orynivo/ArtistMergeDialog.*`:
   artist-info rename flow; collisions require an explicit merge-profile priority
   choice
@@ -2125,10 +2223,10 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   the captured target. Do not restore an old unified name or run an
   uncancellable album reload after profile completion; profile refresh already
   preserves the unified strip.
-- Artwork A-Z navigation indexes the complete lightweight artist/album result,
-  but binds rows to the virtualized wrap panels in pages. A jump must append
-  through the target row and defer `ScrollIntoView` until layout has processed
-  the collection changes; rebinding an artwork view resets its old offset.
+- Album and artist artwork panels bind the complete lightweight result and
+  realize and recycle card containers around the visible rows. A-Z jumps and the
+  active letter use the panel's measured geometry, and cover loading uses
+  realized containers. Rebinding a grid resets its old offset.
 - The artist information view can search Wikimedia Commons using editable text
   and assign the selected image without replacing the cached biography or its
   source URL.
@@ -2394,9 +2492,9 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   `_queueIndex` by reference, not by path equality.
 - Queue rows can move up/down or be removed, and the complete queue can be saved
   as a regular playlist through `NewPlaylistDialog`.
-- The Up Next header exposes a localized **Clear queue** action that clears the
-  editable queue without stopping the currently playing track; MCP `clear_queue`
-  uses the same `ClearPlaybackQueue` path.
+- The Up Next header asks for confirmation before **Clear queue** clears the
+  editable queue. The current track continues playing. MCP `clear_queue` uses
+  the same queue mutation path.
 - Queue mutations update navigation buttons, the visible queue table, shuffle
   history, and persisted settings together.
 - The gapless PCM players receive an immutable item list at startup. Mutating an
@@ -2664,8 +2762,14 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
 - The transport action buttons for artist information, lyrics, favorite, and
   shuffle are left-aligned above the position slider; previous/play/next remain
   independently centered
+- The now-playing favorite tooltip and accessible name follow the add or remove
+  action in the active language. Shuffle exposes its on/off state through the
+  transport toggle's automation peer.
 - When the transport area becomes narrow, the centered previous/play/next group
-  shifts right only enough to keep a 12 px gap from the left action buttons
+  shifts right only enough to keep a 12 DIP gap from the left action buttons.
+  When both groups cannot fit, the action buttons move to their own row above
+  the position slider. Re-evaluate the layout when the resume action changes
+  visibility.
 - The position slider keeps the standard thumb size but exposes a 30 px
   transparent vertical hit area; clicking anywhere in that area updates the seek
   position while the visible track remains 3 px high
@@ -2736,6 +2840,13 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   sizes. Immersive detail titles (album, artist, podcast headers) use
   `FontSizeDisplay`; tables use `FontSizeCaption`/`FontSizeBody`; small meta
   text uses `FontSizeMeta` with a muted foreground.
+- `ThemeManager.cs` uses the same contrast-checked text color for muted labels
+  and input placeholders within each theme. The startup resources in `App.axaml`
+  match the dark values.
+- `MainWindow.Startup.cs` fits normal window bounds to the screen working area.
+  Convert physical pixels to logical units using the screen scale and reserve
+  space for native decorations. The 800 by 600 logical minimum may shrink where
+  the screen cannot accommodate it.
 - The main window uses a modern sidebar, content area, and full-width transport
   bar
 - The full Orynivo logo appears directly, without a surrounding logo surface, in
@@ -2775,14 +2886,24 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
 - The content header continues the native title-bar/sidebar appearance and shows
   title, count, search, filters, or album mode controls
 - Main library views keep the plain content header for title, count, search,
-  filters, and mode controls. Directly below it, Artists, Albums, Tracks, Folder
-  structure, and equivalent library overview views use a shared compact
-  accent-bordered intro card (`#20D9E8`, `CornerRadius="14"`) with a short
-  view-specific headline and explanatory text. Search and filter controls stay
-  outside and above that card in the plain header layout; A-Z indexes stay
-  aligned with the content/table area, not the intro card. The Dashboard
-  deliberately has no shared intro card because its greeting hero is the first
-  content surface.
+  filters, and mode controls. Artists and Folder structure show the shared
+  compact intro card below the header. Albums and Tracks start with their
+  artwork or table, with guidance on the Albums view-mode and Tracks filter
+  controls. Empty and first-run Tracks states keep their setup and recovery
+  actions. A–Z indexes align with the content area. Dashboard starts with its
+  own greeting hero.
+- The Tracks filter opens before loading counts. Closing it or leaving the view
+  cancels the request. Option labels can truncate visually while their full text
+  remains available on hover and to screen readers. Counts are calculated off
+  the dispatcher from a snapshot of the selected filters. At most four Orynivo
+  Server requests run concurrently.
+- In `RemoteDirectoryBrowserDialog`, Enter on the directory list activates the
+  selected folder or parent entry. **Select** confirms the displayed directory.
+- `MainWindow.Podcasts.cs` decodes podcast covers off the dispatcher at 160 px
+  for the episode header and 400 px for the transport. Cancelled requests
+  discard their decoded images.
+- The Infinite Mix editor fits within the current monitor's scaled work area,
+  including window decorations. Its body scrolls above the fixed action row.
 - Main content view switches use short opacity fade-ins and longer library,
   remote-library, Dashboard, and album-detail loads show the shared
   `ContentLoadingOverlay` skeleton/progress state. Keep this motion subtle and
@@ -2794,17 +2915,25 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
 - The bottom transport bar is a full-width, flush bar (top separator only, no
   floating card) showing 72 × 72 px rounded album artwork, track information,
   favorite state, playback controls, position, volume, two quick-pick buttons
-  (EQ and Output), and an output-device lock toggle below the volume control.
-  The EQ popup contains a profile ComboBox, a vector settings button, and a
-  themed enable/disable checkbox (`PopupCheckBoxTheme`). The Output popup
-  contains a profile ComboBox and a vector settings button. All three buttons
-  use vector path icons and tooltips. The lock is closed only while an active
-  player owns the configured output; selecting it snapshots playback context and
-  position, disposes the player to release an exclusive device, and changes to
-  an open lock that can reacquire the device and resume. A normal pause does not
-  release the device. Right-clicking the now-playing cover opens a compact
-  themed menu for opening the current album or artist, searching album artwork,
-  and toggling the current track favorite.
+  (EQ and Output), and an output-device lock toggle below the volume control. At
+  a client height of 640 logical pixels or less, the sidebar and transport use
+  compact spacing, smaller artwork, and a shorter waveform. The waveform exposes
+  playback seconds as an accessible slider and routes keyboard and assistive
+  seek requests through the same transport path as pointer input. The sidebar
+  also narrows when the client is both short and narrow. The now-playing area
+  shows localized playback guidance when there is no current item and Play is
+  unavailable. It retains track information during pause and shows the full
+  title when it receives keyboard focus. The EQ popup contains a profile
+  ComboBox, a vector settings button, and a themed enable/disable checkbox
+  (`PopupCheckBoxTheme`). The Output popup contains a profile ComboBox and a
+  vector settings button. All three buttons use vector path icons and tooltips.
+  The lock is closed only while an active player owns the configured output;
+  selecting it snapshots playback context and position, disposes the player to
+  release an exclusive device, and changes to an open lock that can reacquire
+  the device and resume. A normal pause does not release the device.
+  Right-clicking the now-playing cover opens a compact themed menu for opening
+  the current album or artist, searching album artwork, and toggling the current
+  track favorite.
 - The transport uses a cover-derived accent brush (`AppTransportAccentBrush`,
   default `#20D9E8`) for the position-slider progress fill/thumb and the
   play/pause button background. `UpdateTransportAccentFromArtwork` recomputes it
@@ -2944,8 +3073,13 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   placement. Track contexts additionally expose file name, album artist, year,
   track/disc numbers, genre, bitrate, sample rate, bit depth, channels,
   composer, BPM, file size, added date, and ReplayGain values. Radio and podcast
-  tables expose only metadata appropriate to those catalogs. Artwork and action
-  columns stay fixed, and at least one selectable data column remains visible.
+  tables expose only metadata appropriate to those catalogs. Tracks hides
+  **Genre**, **Duration**, **Format**, and **Personal rating** by default.
+  **Source** fits its localized header. Saved visibility, order, and widths
+  still apply, and extra columns remain reachable through horizontal scrolling.
+  Artist and album links in Tracks use two lines and expose their full names in
+  tooltips. Artwork and action columns stay fixed, and at least one selectable
+  data column remains visible.
 - Identified data columns can be reordered by dragging their headers. The order
   is restored independently for each table/view; fixed artwork and action
   columns cannot be dragged.
@@ -2959,11 +3093,23 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
 
 Dashboard and Genre Cloud admit visible content before network completion and
 bypass the shared blocking overlay/final whole-surface fade. Dashboard keeps
-four stable section hosts in `MainWindow.Dashboard.Refresh.cs`; hero counts,
+five stable section hosts in `MainWindow.Dashboard.Refresh.cs`; hero counts,
 media, recommendations and listening statistics refresh independently. Display
 fingerprints retain unchanged controls. Expensive in-flight phases are shared;
 publication retains build/root navigation, catalog generation and outer Back
 ownership. Show all pages retain their separate ownership of the shared panel.
+
+With no local folders or Orynivo Servers configured, the Dashboard displays only
+the setup hero and skips the media, history, recommendations, and statistics
+refreshes. Configuring a library source restores the full Dashboard on the next
+build.
+
+The Dashboard greeting uses the hero’s available inner width to place its four
+library counters on the right. When the greeting and all four counters need more
+space, the counters wrap below the greeting actions. A short populated Dashboard
+viewport uses a more compact greeting with the same actions and counters. With
+no listening history, the media section shows a brief **Recently played** hint
+and gives **Recently added albums** the full width.
 
 Genre Cloud separates stable cache identity from completed-load generation.
 Ordinary invalidation rejects old source work while keeping up to sixteen stale
@@ -3021,8 +3167,8 @@ responsiveness, not a measured portable first-frame deadline.
   without credentials and reads playable episodes from the selected podcast's
   RSS/Atom feed.
 - Double-clicking a podcast search result or selecting a pinned podcast opens
-  its complete episode list, sorted from newest to oldest. Playback starts only
-  when an episode is double-clicked.
+  its complete episode list, sorted from newest to oldest. Play an episode by
+  double-clicking its row or by selecting it and pressing Enter or **Play**.
 - Podcast search results support combinable multi-select category and language
   filters. Categories come from Apple's complete regional podcast genre taxonomy
   and are available before a search. Languages are detected from RSS/Atom
@@ -3067,8 +3213,8 @@ responsiveness, not a measured portable first-frame deadline.
   code in `BuildDashboardAsync`. Section headers are created by the reusable
   `DashboardCreateSectionHeader` (accent underline, optional month navigation).
   The page contains, top to bottom: 0. **Greeting hero**
-  (`DashboardBuildGreeting`): a 210-px hero with a 3-px rounded rim that uses a
-  lightened version of the same background artwork using the linked
+  (`DashboardBuildGreeting`): a responsive hero with a 3-px rounded rim that
+  uses a lightened version of the same background artwork using the linked
   `Logo/bg.png` asset (`Assets/DashboardHeroBackground.png` at runtime). It
   contains the localized time-of-day greeting, welcome overline and descriptive
   text (all explicitly left-aligned within the hero content column); working
@@ -3083,24 +3229,38 @@ responsiveness, not a measured portable first-frame deadline.
   (`ResolveDashboardRemoteLibrarySummaryAsync`). Stale IDs and unavailable
   servers must not make the hero/Quick Access count differ from the Favorites
   view. The database query returns only aggregate counts and must not
-  materialize complete library lists. The four counters are compact 148-px cards
-  in a right-aligned horizontal group; their circular icon badges remain
-  left-aligned above the value and label.
+  materialize complete library lists. The greeting can grow as its actions and
+  four counters reflow with the available width. Their circular icon badges
+  remain to the left of the value and label. With no music folder or server
+  configured, the greeting offers music folder, Orynivo Server, and output setup
+  using the same routes as the Tracks setup panel. Music folder setup opens the
+  folder picker and shows scan progress in Settings. **Random playback** starts
+  an available local track through the shared coordinator and preserves **Up
+  Next** entries, order, and position when the track starts. **Play again** uses
+  the first playable entry in the current Recently Played list. The action
+  appears below the greeting as soon as history is ready and uses the same
+  in-place replay path as the history cards. Successful playback-history writes
+  refresh the open Dashboard replay action and history carousel without a whole
+  page rebuild.
+
   1. **Recently played** (`DashboardBuildRecentlyPlayed`, when history exists):
      a horizontal carousel of up to 20 cards from `GetRecentHistory` (deduped by
      path) placed beside Recently Added in a matching surface card. History
      cards use the same 180 × 276 proportions and 160-px cover size as album
      artwork cards. Each shows a local/remote album thumbnail or
-     `InitialsAvatar`, hover play overlay, favorite heart, and an `L`, `OS`, or
-     `P` source badge. Local and remote Orynivo hearts are toggleable; Plex
-     hearts are display-only because Plex favorites are not persisted. A card is
-     playable (`IsPlayableHistoryEntry`) when the entry is a music track (media
-     type `track`, not radio/podcast) that is either a locally available file or
-     a playable stream URL (remote server / Plex), independent of the history
+     `InitialsAvatar`, a Play control on playable cards, favorite heart, and an
+     `L`, `OS`, or `P` source badge. Local and remote Orynivo hearts are
+     toggleable with track-specific accessible action names that update on
+     toggling and visible keyboard focus. Hearts are display-only for Plex and
+     for local history entries without a track ID. A card is playable
+     (`IsPlayableHistoryEntry`) when the entry is a music track (media type
+     `track`, not radio/podcast) that is either a locally available file or a
+     playable stream URL (remote server / Plex), independent of the history
      track id or artist tag. Clicking the card outside its link/favorite buttons
      plays it **in place** through `PlayHistoryEntryInPlaceAsync` (replaces the
      queue with just that track and starts playback) without leaving the
-     dashboard.
+     dashboard. The Play control has a track-specific automation name, a visible
+     focus state, and standard Tab, Enter, and Space behavior.
   2. **Recently added albums**: horizontal artwork carousel of up to 20 albums,
      merging the local library with every configured remote Orynivo Server
      (`LoadRecentAlbumsAsync`, sorted by each album's last-added timestamp).
@@ -3115,7 +3275,10 @@ responsiveness, not a measured portable first-frame deadline.
      list. Double-clicking a card opens the album
      (`RecentAlbumCard_OnDoubleTapped`). Local artwork uses the album's 320-px
      path (`RecentAlbumInfo.ArtworkPath`); remote uses the authenticated server
-     URL. Backed by the server endpoint `GET /api/albums/recent`
+     URL. Dashboard cards and **Show all** queue cover decoding in the
+     background. Queued local covers and table thumbnails share a decode limit,
+     and artwork replacements invalidate pending publication. Backed by the
+     server endpoint `GET /api/albums/recent`
      (`OrynivoServerClient.GetRecentAlbumsAsync`); servers without it are
      skipped. Selecting a card supports Back navigation. Cover/favorite handlers
      refresh the bound card in place on the dashboard surface
@@ -3182,6 +3345,7 @@ responsiveness, not a measured portable first-frame deadline.
        Quick-access buttons must set both `HorizontalAlignment` and
        `HorizontalContentAlignment` to `Stretch`, so every action occupies the
        full inner width of its card.
+
 - The side-by-side **Recently played** and **Recently added** surface-card
   headers carry a right-aligned **Show all** link
   (`DashboardBuildMediaSectionCard`). It opens a full-page view
@@ -3202,7 +3366,9 @@ responsiveness, not a measured portable first-frame deadline.
   or hide any artwork card, and their layout slots remain visible at both ends:
   unavailable directions are disabled and muted rather than hidden. Keep their
   compact size aligned with the **Show all** link and leave a clear gap before
-  that link.
+  that link. Narrow panels give the heading its own row so translations can wrap
+  at word boundaries. Album artwork source badges keep their abbreviated labels
+  and expose the source name on hover and keyboard focus.
 - Clicking a calendar day with playback opens a modal history table with
   playback time, media type, title, artist, album, listened duration, and total
   duration
@@ -3231,6 +3397,11 @@ responsiveness, not a measured portable first-frame deadline.
 - `_dashboardYear`, `_dashboardMonth`, `_calendarInner`, and `_genreColors` hold
   dashboard state
 - Month navigation rebuilds the dashboard so the section title changes
+- Short Dashboard viewports can share the title row with Search. They use a
+  compact library summary where space allows and horizontal recent-media cards.
+  Resizing reflows the existing media card controls and restores their stacked
+  layout at normal viewport heights. Keep the first album card’s source badge
+  visible at the minimum client size.
 - Dashboard code uses `HorizontalAlignment` and `Brushes` from `Avalonia.Layout`
   and `Avalonia.Media`; no WPF namespaces are present
 
@@ -3249,6 +3420,10 @@ responsiveness, not a measured portable first-frame deadline.
 - Album images are converted to `ImageSource` only when visible elements load
 - `ContentRow` implements `INotifyPropertyChanged` so asynchronously loaded
   artwork appears immediately
+- Local table thumbnails are loaded in the background as rows come into view.
+  Publish on the dispatcher only while the original thumbnail request owns the
+  row. Favorite table buttons use localized action names and tooltips that
+  follow the current favorite state.
 - **Now Playing**: shows a 96 px thumbnail and track favorite button; the button
   is disabled when the current file has no database track
 - `VirtualizingWrapPanel.cs` is an Avalonia `Panel` subclass that lays out
@@ -3288,14 +3463,13 @@ responsiveness, not a measured portable first-frame deadline.
   library views. It is hidden on the initial view until a real return target
   exists. Plex child browsing may additionally use its existing intra-Plex stack
   before returning through the global stack. Album and artist table/artwork
-  states retain both the selected entity and exact vertical offset; artwork
-  restoration appends virtualized pages through the saved viewport and applies
-  the offset only after the normal rebind reset and layout pass have completed.
-  Because local and remote numeric IDs can overlap, saved selection also carries
-  the row's stable source key. Restoring top-level Artists or Albums must call
-  the regular unified local/server view path and must never bind local
-  `QueryRows` directly; search restoration likewise preserves its selected
-  result source and outer result-page offset.
+  states retain both the selected entity and exact vertical offset. Artwork
+  restoration applies the saved offset after the rebind and layout pass set the
+  full scroll extent. Because local and remote numeric IDs can overlap, saved
+  selection also carries the row's stable source key. Restoring top-level
+  Artists or Albums must call the regular unified local/server view path and
+  must never bind local `QueryRows` directly; search restoration likewise
+  preserves its selected result source and outer result-page offset.
 - Visible artist and album names act as links across tables, search results,
   artwork cards, album headers, artist profiles, dashboard cards, and Now
   Playing; artist links open the artist's albums and album links open the
@@ -3311,7 +3485,9 @@ responsiveness, not a measured portable first-frame deadline.
 - Alphabetically sorted artist, album, and track views show an A-Z/# index
   immediately left of the right-aligned scrollbar; unavailable letters are
   disabled, dragging across letters scrolls live, and the highlighted letter
-  follows the top visible entry
+  follows the top visible entry. The rail scrolls when the window is too short
+  to show all letter targets at a readable size and keeps a visible scrollbar
+  while there is overflow. Dragging its thumb scrolls only the letter rail.
 - The A-Z/# index uses trimmed `sort_title` where available and otherwise the
   displayed title; programmatic jumps use `DataGrid.ScrollIntoView`, while
   manual DataGrid scrolling updates the active letter from the top visible row.
@@ -3320,23 +3496,32 @@ responsiveness, not a measured portable first-frame deadline.
   scroll event, because large unified local/server tables can otherwise stall
   input while scrolling.
 - **Search**: delayed Lucene search returns separate themed Track, Album, and
-  Artist sections, supports partial words and German normalization variants,
-  sorts by score then display name, and preserves the original query across
-  drill-down Back navigation. Global and server-scoped searches share one
-  window-owned cancellation/version lifecycle. Text changes cancel immediately
-  before the debounce delay; navigation, Settings, imports, window close, and
-  catalog/profile changes abandon pending work. Capture source settings,
-  favorites, and facet selections before loading. Local Lucene/SQLite work runs
-  off the dispatcher while `LibrarySourceBatchLoader` admits at most three
-  independent servers, with a separate source budget after admission. Full
-  search uses strict HTTP/payload handling and retains per-source outcomes. Bind
-  only the current version/generation; register remote playback rows after that
-  guard on the dispatcher. Partial/failed searches show localized
-  unavailable-source counts and **Try again**; empty categories never claim
-  definitive no-match results when a source failed. Retry keeps usable rows and
-  restores selection by category/source/ID plus outer scroll offset, with a
-  deferred navigation guard. A selection requesting no sources completes empty
-  without entering the source-backed catalog cache.
+  Artist sections, supports partial words and German normalization variants, and
+  sorts by score then display name. Tracks search uses the remaining width
+  beside the visible filter controls, up to 352 logical pixels. It wraps to a
+  separate row when fewer than 256 logical pixels remain. A restricted scope
+  appears beside the field and above results. Selecting a single Orynivo Server
+  in the source filter shows its display name. Results and retries use the
+  captured source selection, including when there are no matches or a source
+  fails. Search preserves the original query across drill-down Back navigation.
+  Global and server-scoped searches share one window-owned cancellation/version
+  lifecycle. Text changes cancel immediately before the debounce delay;
+  navigation, Settings, imports, window close, and catalog/profile changes
+  abandon pending work. Capture source settings, favorites, and facet selections
+  before loading. Local Lucene/SQLite work runs off the dispatcher while
+  `LibrarySourceBatchLoader` admits at most three independent servers, with a
+  separate source budget after admission. Full search uses strict HTTP/payload
+  handling and retains per-source outcomes. Bind only the current
+  version/generation; register remote playback rows after that guard on the
+  dispatcher. Partial/failed searches show localized unavailable source display
+  names and **Try again**; empty categories never claim definitive no-match
+  results when a source failed. Retry keeps usable rows and restores selection
+  by category/source/ID plus outer scroll offset, with a deferred navigation
+  guard. A selection requesting no sources completes empty without entering the
+  source-backed catalog cache.
+- Filtered local search reads track facets for ranked Lucene candidate pages
+  through `AudioDatabase.GetTrackFacetsByIds`. It applies the track result limit
+  after filtering and retains Lucene's ranking.
 - **Folder structure**: configured library roots start expanded; child folders
   load lazily; double-clicking a track queues its direct folder sorted by disc,
   track number, and file name

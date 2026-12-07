@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.Interactivity;
@@ -37,38 +38,49 @@ internal static class ViewRefreshWorkflows
         object? Get(MainWindow window, string name) => typeof(MainWindow).GetField(name, flags)!.GetValue(window);
         object? Call(MainWindow window, string name, params object?[] args) => typeof(MainWindow).GetMethod(name, flags)!.Invoke(window, args);
         void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
-        void Pump(Func<bool> done)
+        void Pump(Func<bool> done, [CallerArgumentExpression(nameof(done))] string? condition = null)
         {
             var clock = Stopwatch.StartNew();
             while (!done() && clock.Elapsed < TimeSpan.FromSeconds(15))
             { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
             Dispatcher.UIThread.RunJobs();
-            Check(done(), "View refresh workflow timed out.");
+            Check(done(), $"View refresh workflow timed out waiting for {condition}.");
         }
-        void Finish(Task task) { Pump(() => task.IsCompleted); task.GetAwaiter().GetResult(); }
+        void Finish(Task task, [CallerArgumentExpression(nameof(task))] string? operation = null)
+        { Pump(() => task.IsCompleted, operation); task.GetAwaiter().GetResult(); }
         Task Show(MainWindow window, string tag) => (Task)Call(window, "ShowTopLevelViewAsync", tag)!;
         ContentControl[] Sections(MainWindow window) => (ContentControl[])Get(window, "_dashboardSections")!;
+        ContentControl Section(MainWindow window, string name) =>
+            Sections(window)[(int)typeof(MainWindow).GetField(name, BindingFlags.Static | BindingFlags.NonPublic)!
+                .GetRawConstantValue()!];
+        bool PreviewSectionsReady(MainWindow window) =>
+            Section(window, "DashboardHeroSection").Content is not null &&
+            Section(window, "DashboardStatsSection").Content is not null &&
+            Section(window, "DashboardMediaSection").Content is not null &&
+            Section(window, "DashboardRecommendationsSection").Content is not null;
         try
         {
             var window = Create();
             handler.Pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
             var before = handler.Requests;
             var dashboard = Show(window, "Dashboard");
-            Pump(() => handler.Requests > before && Sections(window)[3].Content is not null);
-            Check(!dashboard.IsCompleted && Sections(window)[0].Content is not null &&
+            Pump(() => handler.Requests > before && Section(window, "DashboardStatsSection").Content is not null);
+            Check(!dashboard.IsCompleted && Section(window, "DashboardHeroSection").Content is not null &&
+                Section(window, "DashboardRecommendationsSection").Content is null &&
                 !window.FindControl<Border>("ContentLoadingOverlay")!.IsHitTestVisible,
                 "Cold Dashboard did not publish its hero/statistics ahead of held remote data.");
             handler.Pending.SetResult(); Finish(dashboard);
-            Check(Sections(window).All(section => section.Content is not null), "Dashboard sections failed to publish.");
+            Check(PreviewSectionsReady(window), "Dashboard preview sections failed to publish.");
             Finish((Task)Get(window, "_previewWriteTask")!);
             Console.WriteLine("PASS: Dashboard shell and local statistics publish before held remote sections");
 
-            var media = Sections(window)[1].Content;
+            var mediaSection = Section(window, "DashboardMediaSection");
+            var media = mediaSection.Content;
             handler.Pending = new(TaskCreationOptions.RunContinuationsAsynchronously); before = handler.Requests;
             var repeat = Show(window, "Dashboard"); Pump(() => handler.Requests > before);
-            Check(ReferenceEquals(media, Sections(window)[1].Content), "Dashboard discarded cached media during refresh.");
+            Check(ReferenceEquals(media, mediaSection.Content), "Dashboard discarded cached media during refresh.");
             handler.Pending.SetResult(); Finish(repeat);
-            Check(ReferenceEquals(media, Sections(window)[1].Content), "Unchanged Dashboard media was rebuilt.");
+            Check(ReferenceEquals(media, mediaSection.Content), "Unchanged Dashboard media was rebuilt.");
 
             var settings = (AppSettings)Get(window, "_settings")!;
             var originalLanguage = settings.Language;
@@ -76,7 +88,7 @@ internal static class ViewRefreshWorkflows
             LocalizationManager.Apply(settings.Language);
             handler.Pending = new(TaskCreationOptions.RunContinuationsAsynchronously); before = handler.Requests;
             var localized = Show(window, "Dashboard"); Pump(() => handler.Requests > before);
-            Check(!localized.IsCompleted && !ReferenceEquals(media, Sections(window)[1].Content),
+            Check(!localized.IsCompleted && !ReferenceEquals(media, mediaSection.Content),
                 "Retained Dashboard did not rebuild changed presentation before remote data completed.");
             handler.Pending.SetResult(); Finish(localized);
             settings.Language = originalLanguage; LocalizationManager.Apply(originalLanguage);
@@ -185,7 +197,7 @@ internal static class ViewRefreshWorkflows
             var restarted = Create();
             handler.Pending = new(TaskCreationOptions.RunContinuationsAsynchronously); before = handler.Requests;
             var restartDashboard = Show(restarted, "Dashboard");
-            Pump(() => handler.Requests > before && Sections(restarted).All(section => section.Content is not null));
+            Pump(() => handler.Requests > before && PreviewSectionsReady(restarted));
             Check(!restartDashboard.IsCompleted, "Restart Dashboard awaited network before restoring disk previews.");
             handler.Pending.SetResult(); Finish(restartDashboard);
             handler.Pending = new(TaskCreationOptions.RunContinuationsAsynchronously); before = handler.Requests;

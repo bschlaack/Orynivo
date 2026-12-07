@@ -21,6 +21,8 @@ public partial class ArtistImageSearchWindow : Window
     private readonly string[] _busyFrames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
     private readonly string _fanartTvApiKey;
     private int _busyFrameIndex;
+    private CancellationTokenSource? _searchCancellation;
+    private bool _isClosed;
 
     /// <summary>Gets the image selected by the user, or <see langword="null"/>.</summary>
     public ArtistImageDownload? SelectedResult { get; private set; }
@@ -56,6 +58,15 @@ public partial class ArtistImageSearchWindow : Window
             await SearchAsync();
         };
         QueryTextBox.KeyDown += QueryTextBox_OnKeyDown;
+        Closed += (_, _) =>
+        {
+            _isClosed = true;
+            var cancellation = _searchCancellation;
+            _searchCancellation = null;
+            cancellation?.Cancel();
+            _busyTimer.Stop();
+            ClearResults();
+        };
     }
 
     private async void SearchAgainButton_OnClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
@@ -70,9 +81,19 @@ public partial class ArtistImageSearchWindow : Window
         await SearchAsync();
     }
 
+    /// <summary>Searches providers while allowing only the latest live request to publish UI state.</summary>
+    /// <returns>A task completing when this request finishes or is superseded.</returns>
     private async Task SearchAsync()
     {
-        _results.Clear();
+        if (_isClosed)
+            return;
+
+        using var cancellation = new CancellationTokenSource();
+        var previousCancellation = _searchCancellation;
+        _searchCancellation = cancellation;
+        previousCancellation?.Cancel();
+        var cancellationToken = cancellation.Token;
+        ClearResults();
         BusyIndicatorTextBlock.IsVisible = true;
         StatusTextBlock.Text = LocalizationManager.Current.ArtistImageSearchRunning;
         _busyTimer.Start();
@@ -86,7 +107,10 @@ public partial class ArtistImageSearchWindow : Window
                     var fanartResult = await FanartTvArtistImageService.FindBestAsync(
                         query,
                         null,
-                        _fanartTvApiKey);
+                        _fanartTvApiKey,
+                        cancellationToken);
+                    if (!IsCurrentSearch(cancellation))
+                        return;
                     if (fanartResult is not null)
                     {
                         _results.Add(new ArtistImageSearchResultViewModel(
@@ -99,13 +123,22 @@ public partial class ArtistImageSearchWindow : Window
                         return;
                     }
                 }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
                 catch
                 {
                     // Fanart.tv is preferred, but a provider failure must not prevent the Wikimedia fallback.
                 }
             }
 
-            var results = await ArtistImageSearchService.SearchAsync(query);
+            if (!IsCurrentSearch(cancellation))
+                return;
+
+            var results = await ArtistImageSearchService.SearchAsync(query, cancellationToken);
+            if (!IsCurrentSearch(cancellation))
+                return;
             foreach (var result in results)
             {
                 _results.Add(new ArtistImageSearchResultViewModel(
@@ -120,15 +153,40 @@ public partial class ArtistImageSearchWindow : Window
                 ? LocalizationManager.Current.ArtistImageSearchNoResults
                 : string.Empty;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Superseded and closed requests no longer own visible state.
+        }
         catch
         {
-            StatusTextBlock.Text = LocalizationManager.Current.ArtistImageSearchFailed;
+            if (IsCurrentSearch(cancellation))
+                StatusTextBlock.Text = LocalizationManager.Current.ArtistImageSearchFailed;
         }
         finally
         {
-            _busyTimer.Stop();
-            BusyIndicatorTextBlock.IsVisible = false;
+            if (IsCurrentSearch(cancellation))
+            {
+                _searchCancellation = null;
+                _busyTimer.Stop();
+                BusyIndicatorTextBlock.IsVisible = false;
+            }
         }
+    }
+
+    /// <summary>Checks whether a request still owns this open dialog's search state.</summary>
+    /// <param name="cancellation">The cancellation source identifying the request.</param>
+    /// <returns>Whether this is the latest request and the dialog remains open.</returns>
+    private bool IsCurrentSearch(CancellationTokenSource cancellation)
+        => !_isClosed && ReferenceEquals(_searchCancellation, cancellation)
+            && !cancellation.IsCancellationRequested;
+
+    /// <summary>Removes the old results and releases their preview bitmaps.</summary>
+    private void ClearResults()
+    {
+        var oldResults = _results.ToArray();
+        _results.Clear();
+        foreach (var result in oldResults)
+            result.Image.Dispose();
     }
 
     private void UseSelectedImageButton_OnClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)

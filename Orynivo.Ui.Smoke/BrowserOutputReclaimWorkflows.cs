@@ -1,4 +1,9 @@
 using System.Reflection;
+using Avalonia;
+using Avalonia.Headless;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Orynivo.Library;
 using Orynivo.Localization;
@@ -44,5 +49,110 @@ internal static class BrowserOutputReclaimWorkflows
         if (picker.SelectedItem is not OutputProfile native || !originalProfiles.Contains(native))
             throw new InvalidOperationException("Native output could not be selected after remote mode.");
         Console.WriteLine("PASS: transient remote device picker, detached source/position resume and idle Stop isolation; no playback or devices.");
+        CheckSettingsLabels(window, settings);
+        CheckTransportLayout(window);
+    }
+
+    /// <summary>Checks narrow transport layout with the resume action appearing and disappearing.</summary>
+    /// <param name="window">Unshown window that owns the transport header.</param>
+    private static void CheckTransportLayout(MainWindow window)
+    {
+        var header = window.FindControl<Grid>("TransportControlsHeaderGrid")!;
+        var actions = window.FindControl<StackPanel>("TransportActionPanel")!;
+        var playback = window.FindControl<StackPanel>("PlaybackControlsPanel")!;
+        var resume = window.FindControl<Button>("ResumePositionButton")!;
+        var parent = (Grid)header.Parent!;
+        var index = parent.Children.IndexOf(header);
+        var originalVisibility = resume.IsVisible;
+        parent.Children.RemoveAt(index);
+        var host = new Window { Width = 480, Height = 180, Content = header };
+        try
+        {
+            host.Show();
+            foreach (var scale in new[] { 1d, 2d })
+            {
+                host.SetRenderScaling(scale);
+                CheckLayout(480, false, false);
+                CheckLayout(330, false, false);
+                CheckLayout(330, true, true);
+                CheckLayout(300, true, true);
+                CheckLayout(330, false, false);
+                CheckLayout(480, true, false);
+            }
+        }
+        finally
+        {
+            host.Content = null;
+            host.Close();
+            resume.IsVisible = originalVisibility;
+            parent.Children.Insert(index, header);
+        }
+        Console.WriteLine("PASS: transport actions reflow without overlap when Resume appears at narrow widths");
+
+        void CheckLayout(double width, bool showResume, bool stacked)
+        {
+            host.Width = width;
+            resume.IsVisible = showResume;
+            Dispatcher.UIThread.RunJobs();
+            var actionOrigin = actions.TranslatePoint(default, header)!.Value;
+            var playbackOrigin = playback.TranslatePoint(default, header)!.Value;
+            var fits = stacked
+                ? actionOrigin.Y >= playbackOrigin.Y + playback.Bounds.Height
+                : playbackOrigin.X >= actionOrigin.X + actions.Bounds.Width + 11;
+            if (Math.Abs(header.Bounds.Width - width) > 1 ||
+                Grid.GetRow(actions) != (stacked ? 1 : 0) || !fits ||
+                playbackOrigin.X + playback.Bounds.Width > width + 1 ||
+                actionOrigin.X + actions.Bounds.Width > width + 1)
+                throw new InvalidOperationException($"Transport groups overlap or overflow at {width} DIP.");
+        }
+    }
+
+    /// <summary>Checks compiled MCP fields and transport picker names across runtime language changes.</summary>
+    /// <param name="window">Unshown window that owns the transport pickers.</param>
+    /// <param name="settings">Isolated synthetic settings for the MCP controls.</param>
+    private static void CheckSettingsLabels(MainWindow window, AppSettings settings)
+    {
+        var view = new SettingsView(settings);
+        var host = window.FindControl<ContentControl>("SettingsViewHost")!;
+        host.Content = view;
+        var port = view.FindControl<NumericUpDown>("McpServerPortNumericUpDown")!;
+        var token = view.FindControl<TextBox>("McpAccessTokenTextBox")!;
+        var equalizer = window.FindControl<ComboBox>("EqPickerComboBox")!;
+        var output = window.FindControl<ComboBox>("OutputPickerComboBox")!;
+        var equalizerSettings = window.FindControl<Button>("EqPickerSettingsButton")!;
+        var outputSettings = window.FindControl<Button>("OutputPickerSettingsButton")!;
+        try
+        {
+            foreach (var language in Enum.GetValues<Language>())
+            {
+                LocalizationManager.Apply(language);
+                var strings = LocalizationManager.Current;
+                CheckName(port, strings.McpServerPort);
+                CheckName(token, strings.McpAccessToken);
+                CheckName(equalizer, strings.Equalizer);
+                CheckName(output, strings.OutputProfile);
+                CheckName(equalizerSettings, strings.EqualizerSettings);
+                CheckName(outputSettings, strings.AudioOutputSettings);
+                if (!Equals(ToolTip.GetTip(equalizerSettings), strings.EqualizerSettings) ||
+                    !Equals(ToolTip.GetTip(outputSettings), strings.AudioOutputSettings) ||
+                    strings.EqualizerSettings == strings.AudioOutputSettings)
+                    throw new InvalidOperationException($"Picker Settings actions are ambiguous in {language}.");
+            }
+        }
+        finally
+        {
+            view.Deactivate();
+            host.Content = null;
+            LocalizationManager.Apply(settings.Language);
+        }
+        Console.WriteLine("PASS: MCP settings and transport pickers have distinct localized automation names");
+
+        static void CheckName(Control control, string expected)
+        {
+            var actual = ControlAutomationPeer.CreatePeerForElement(control)?.GetName();
+            if (string.IsNullOrWhiteSpace(expected) ||
+                actual != expected)
+                throw new InvalidOperationException($"Incorrect automation name on {control.Name}.");
+        }
     }
 }

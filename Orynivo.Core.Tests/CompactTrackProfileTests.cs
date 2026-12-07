@@ -58,4 +58,59 @@ public sealed class CompactTrackProfileTests
         }
         finally { AudioDatabase.SetActiveProfile(previous); }
     }
+
+    /// <summary>Detects every transferable legacy value without treating profile-only data as legacy.</summary>
+    /// <param name="value">One of the four legacy values the migration can copy.</param>
+    [Theory]
+    [InlineData("track favorite")]
+    [InlineData("track rating")]
+    [InlineData("artist favorite")]
+    [InlineData("album favorite")]
+    public void HasLegacyPersonalData_RequiresTransferableValues(string value)
+    {
+        using var fixture = CoreTestDatabase.Create("orynivo-legacy-profile");
+        using var db = fixture.Open();
+        Assert.False(db.HasLegacyPersonalData());
+        var path = fixture.PathOf("synthetic.flac");
+        db.Upsert(new TrackRecord
+        {
+            Path = path,
+            FileName = "synthetic.flac",
+            Title = "Synthetic track",
+            Artist = "Synthetic artist",
+            AlbumArtist = "Synthetic artist",
+            Album = "Synthetic album",
+            Format = "flac"
+        });
+        Assert.False(db.HasLegacyPersonalData());
+
+        var previous = AudioDatabase.ActiveProfileId;
+        try
+        {
+            var id = db.GetTrackIdByPath(path)!.Value;
+            AudioDatabase.SetActiveProfile("named");
+            db.SetTrackFavorite(id, true);
+            db.SetTrackUserRating(id, 4);
+            Assert.False(db.HasLegacyPersonalData());
+
+            AudioDatabase.SetActiveProfile("standard");
+            switch (value)
+            {
+                case "track favorite":
+                    db.SetTrackFavorite(id, true);
+                    break;
+                case "track rating":
+                    db.SetTrackUserRating(id, 3);
+                    break;
+                case "artist favorite":
+                    db.SetArtistFavorite(db.GetArtistsLite().Single().Id, true);
+                    break;
+                case "album favorite":
+                    db.SetAlbumFavorite(db.GetAlbumsLite().Single().Id, true);
+                    break;
+            }
+            Assert.True(db.HasLegacyPersonalData());
+        }
+        finally { AudioDatabase.SetActiveProfile(previous); }
+    }
 }
