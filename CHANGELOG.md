@@ -4,6 +4,17 @@ All notable changes to Orynivo are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+### Fixed
+
+- Keep the featured album interactive when Dashboard has one or two album
+  recommendations. Preserve keyboard focus while paging through the stage and
+  wrap recommendation filters in narrow windows. Switch albums immediately when
+  reduced motion is enabled.
+
 ## [0.50.4] - 2026-12-07
 
 ### Fixed

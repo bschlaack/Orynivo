@@ -1728,7 +1728,10 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   `AppSettings.ArtistArtworkView` preserve the selected main view and entity
   artwork/table modes
 - `AppSettings.DashboardRecommendationStageView` defaults album recommendations
-  to the tall animated cover stage and persists the Dashboard List/Stage choice
+  to the tall animated cover stage and persists the Dashboard List/Stage choice.
+  The current album keeps the interactive center position in small result sets.
+  Stage arrows retain focus while paging, and filters wrap in narrow headers.
+  Reduced motion replaces the album immediately without a stage transition.
 - `AppSettings.Volume` and `AppSettings.LastTrackPath` preserve volume and the
   last selected or played track; restoration requires both the file and database
   entry to exist

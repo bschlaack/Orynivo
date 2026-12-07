@@ -1845,6 +1845,9 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   navigation. Their default presentation is the taller circular cover stage: the
   centered album is full-size, neighboring albums are progressively scaled,
   angled, and faded, and navigation crossfades translated/rotated stage frames.
+  Reserve the center before deduplicating side cards. Keep stage arrow focus
+  during transitions, switch immediately with reduced motion, and let
+  recommendation filters wrap at narrow widths.
   `AppSettings.DashboardRecommendationStageView` persists the List/Stage switch
   immediately and defaults to Stage.
 - Dashboard favorite counters must use the same currently resolvable local and

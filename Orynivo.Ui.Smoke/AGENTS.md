@@ -96,6 +96,8 @@ affect the pure desktop unit tests.
   host. The horizontal scrollbar must sit below the full card viewport. Check
   that arrow names match the tooltips and focus stays in the carousel when the
   active arrow reaches its boundary.
+- Check one- and two-album recommendation stages, focus across transitions, and
+  filter wrapping in a narrow host.
 - View preview checks use synthetic source/profile identity and deterministic
   held HTTP. A new unshown window may simulate restart in the same temporary
   data root. Verify cached content before network completion, changed/unchanged

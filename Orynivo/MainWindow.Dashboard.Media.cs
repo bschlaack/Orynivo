@@ -525,11 +525,19 @@ public partial class MainWindow : Window
             titleMeasure.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             var actionWidth = header.Children
                 .Where(child => !ReferenceEquals(child, heading) && child.IsVisible)
-                .Sum(child => child.DesiredSize.Width);
+                .Sum(child => child is WrapPanel wrap
+                    ? wrap.Children.Sum(item => item.DesiredSize.Width) +
+                      Math.Max(0, wrap.Children.Count - 1) * wrap.ItemSpacing
+                    : child.DesiredSize.Width);
             var separateHeading = titleMeasure.DesiredSize.Width + actionWidth + 12 > header.Bounds.Width;
             Grid.SetColumnSpan(heading, separateHeading ? 4 : 1);
             foreach (var action in header.Children.Where(child => !ReferenceEquals(child, heading)))
                 Grid.SetRow(action, separateHeading ? 1 : 0);
+            if (headerContent is WrapPanel)
+            {
+                Grid.SetColumn(headerContent, separateHeading ? 0 : 3);
+                Grid.SetColumnSpan(headerContent, separateHeading ? 4 : 1);
+            }
         }
         header.SizeChanged += (_, _) => UpdateHeaderLayout();
         void UpdateHeaderDensity()

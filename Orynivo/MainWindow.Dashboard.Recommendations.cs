@@ -410,10 +410,11 @@ public partial class MainWindow : Window
                 Children = { listMode, stageMode }
             }
         };
-        var filters = new StackPanel
+        var filters = new WrapPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 8,
+            ItemSpacing = 8,
+            LineSpacing = 8,
             Children = { period, mood, modeSwitch }
         };
 
@@ -503,7 +504,6 @@ public partial class MainWindow : Window
             if (moving || albums.Count < 2)
                 return;
             moving = true;
-            previous.IsEnabled = next.IsEnabled = false;
             var oldDeck = deck!;
             _dashboardRecommendationStageIndex =
                 (_dashboardRecommendationStageIndex + direction + albums.Count) % albums.Count;
@@ -511,6 +511,14 @@ public partial class MainWindow : Window
                 albums,
                 _dashboardRecommendationStageIndex,
                 nextDirection => _ = MoveAsync(nextDirection));
+            if (_settings.ReduceMotion)
+            {
+                viewport.Children[0] = newDeck;
+                deck = newDeck;
+                moving = false;
+                return;
+            }
+
             newDeck.Opacity = 0;
             var oldMotion = new TransformGroup();
             var oldRotate = new RotateTransform();
@@ -528,7 +536,7 @@ public partial class MainWindow : Window
             newDeck.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
             viewport.Children.Add(newDeck);
 
-            var frameCount = MotionPreferences.ResolveStepCount(_settings.ReduceMotion, 15);
+            const int frameCount = 15;
             for (var frame = 1; frame <= frameCount; frame++)
             {
                 var progress = frame / (double)frameCount;
@@ -545,7 +553,6 @@ public partial class MainWindow : Window
             viewport.Children.Remove(oldDeck);
             deck = newDeck;
             moving = false;
-            previous.IsEnabled = next.IsEnabled = true;
         }
 
         previous.Click += (_, e) =>
@@ -589,7 +596,7 @@ public partial class MainWindow : Window
             return deck;
 
         var usedIndices = new HashSet<int>();
-        for (var offset = -2; offset <= 2; offset++)
+        foreach (var offset in new[] { 0, -1, 1, -2, 2 })
         {
             var albumIndex = (centerIndex + offset + albums.Count) % albums.Count;
             if (!usedIndices.Add(albumIndex))

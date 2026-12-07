@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Collections;
 using Avalonia;
+using Avalonia.Headless;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -26,6 +27,7 @@ internal static class ViewRefreshWorkflows
     internal static void Run()
     {
         CheckCarouselLayout();
+        CheckRecommendationStage();
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var windows = new List<MainWindow>();
         using var handler = new ViewRefreshHandler();
@@ -253,6 +255,106 @@ internal static class ViewRefreshWorkflows
                 Finish((Task)Get(window, "_previewWriteTask")!);
             }
             Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    /// <summary>Checks small recommendation stages and repeated focused navigation.</summary>
+    private static void CheckRecommendationStage()
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var window = new MainWindow();
+        var settings = (AppSettings)typeof(MainWindow).GetField("_settings", flags)!.GetValue(window)!;
+        settings.ReduceMotion = false;
+        var albumType = typeof(MainWindow).GetNestedType("DashboardAlbum", BindingFlags.NonPublic)!;
+        var factory = typeof(MainWindow).GetMethod("DashboardCreateRecommendationStage", flags)!;
+        foreach (var count in new[] { 1, 2 })
+        {
+            var albums = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(albumType))!;
+            foreach (var id in Enumerable.Range(1, count))
+                albums.Add(Activator.CreateInstance(albumType, (long)id, "Synthetic album",
+                    "Synthetic artist", null, 0L, null, null, false, false, null, null));
+            var stage = (Grid)factory.Invoke(window, [albums])!;
+            var host = new Window { Width = 900, Height = 500, Content = stage };
+            try
+            {
+                host.Show();
+                Dispatcher.UIThread.RunJobs();
+                var navigation = (StackPanel)stage.Children[0];
+                var next = (Button)navigation.Children[1];
+                var viewport = (Grid)stage.Children[1];
+                void CheckCenter()
+                {
+                    var deck = (Grid)viewport.Children[0];
+                    var center = deck.Children.OfType<Border>().SingleOrDefault(item => Grid.GetColumn(item) == 2);
+                    Check(center?.Child is Control { IsHitTestVisible: true },
+                        "Recommendation stage did not retain an interactive center album.");
+                }
+
+                CheckCenter();
+                if (count == 1)
+                {
+                    Check(!next.IsEnabled, "Single-album recommendation stage enabled navigation.");
+                    continue;
+                }
+
+                Check(next.Focus(NavigationMethod.Tab), "Recommendation stage arrow could not receive focus.");
+                for (var step = 0; step < 3; step++)
+                {
+                    next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Check(next.IsFocused, "Recommendation stage arrow lost focus during navigation.");
+                    var deadline = Stopwatch.StartNew();
+                    while (viewport.Children.Count != 1 && deadline.Elapsed < TimeSpan.FromSeconds(5))
+                    {
+                        Dispatcher.UIThread.RunJobs();
+                        Thread.Sleep(5);
+                    }
+                    Check(viewport.Children.Count == 1, "Recommendation stage did not finish its transition.");
+                    Check(next.IsFocused, "Recommendation stage arrow lost focus after navigation.");
+                    CheckCenter();
+                }
+
+                var previousDeck = viewport.Children[0];
+                settings.ReduceMotion = true;
+                next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(viewport.Children.Count == 1 && !ReferenceEquals(viewport.Children[0], previousDeck),
+                    "Enabling reduced motion did not immediately replace the recommendation stage deck.");
+                Check(next.IsFocused, "Recommendation stage arrow lost focus with reduced motion enabled.");
+                CheckCenter();
+            }
+            finally
+            {
+                host.Content = null;
+                host.Close();
+            }
+        }
+        var dashboard = window.FindControl<StackPanel>("DashboardPanel")!;
+        var emptyAlbums = Activator.CreateInstance(typeof(List<>).MakeGenericType(albumType))!;
+        typeof(MainWindow).GetMethod("DashboardBuildRecommendations", flags)!.Invoke(window, [emptyAlbums]);
+        var section = dashboard.Children.Last();
+        dashboard.Children.Remove(section);
+        var narrowHost = new Window { Width = 340, Height = 350, Content = section };
+        try
+        {
+            narrowHost.Show();
+            narrowHost.SetRenderScaling(2);
+            Dispatcher.UIThread.RunJobs();
+            var filters = section.GetVisualDescendants().OfType<WrapPanel>()
+                .Single(panel => panel.Children.OfType<ComboBox>().Count() == 2);
+            Check(filters.Children.Select(child => child.Bounds.Y).Distinct().Count() > 1 &&
+                filters.Children.All(child => child.Bounds.Right <= filters.Bounds.Width + 1),
+                "Recommendation filters did not wrap within the narrow dashboard.");
+        }
+        finally
+        {
+            narrowHost.Content = null;
+            narrowHost.Close();
+        }
+        Console.WriteLine("PASS: recommendation stage center, keyboard focus and narrow filter wrapping");
+
+        static void Check(bool condition, string message)
+        {
+            if (!condition)
+                throw new InvalidOperationException(message);
         }
     }
 
