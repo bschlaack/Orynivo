@@ -336,6 +336,11 @@ internal static class ViewRefreshWorkflows
             }
         }
         var emptyAlbums = Activator.CreateInstance(typeof(List<>).MakeGenericType(albumType))!;
+        var populatedAlbums = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(albumType))!;
+        foreach (var id in Enumerable.Range(1, 2))
+            populatedAlbums.Add(Activator.CreateInstance(albumType, (long)id, "Synthetic album",
+                "Synthetic artist", null, 0L, null, null, false, false, null, null));
+        settings.DashboardRecommendationStageView = true;
         var build = typeof(MainWindow).GetMethod("DashboardBuildRecommendations", flags)!;
         var publish = typeof(MainWindow).GetMethod("PublishDashboardSection", flags)!;
         var recommendationIndex = (int)typeof(MainWindow)
@@ -343,8 +348,8 @@ internal static class ViewRefreshWorkflows
             .GetRawConstantValue()!;
         var sections = (ContentControl[])typeof(MainWindow).GetField("_dashboardSections", flags)!.GetValue(window)!;
         var section = sections[recommendationIndex];
-        void Publish(int version) =>
-            publish.Invoke(window, [recommendationIndex, version, (Action)(() => build.Invoke(window, [emptyAlbums]))]);
+        void Publish(int version, object? albums = null) =>
+            publish.Invoke(window, [recommendationIndex, version, (Action)(() => build.Invoke(window, [albums ?? emptyAlbums]))]);
         Publish(1);
         var narrowHost = new Window { Width = 340, Height = 350, Content = section };
         try
@@ -388,6 +393,21 @@ internal static class ViewRefreshWorkflows
             Check(narrowHost.FocusManager.GetFocusedElement() is RadioButton focusedMode &&
                 focusedMode.Name == mode.Name && !ReferenceEquals(focusedMode, mode),
                 "Recommendation refresh did not restore focus to the matching mode switch.");
+            Publish(4, populatedAlbums);
+            Dispatcher.UIThread.RunJobs();
+            foreach (var name in new[] { "RecommendationStagePrevious", "RecommendationStageNext" })
+            {
+                var arrow = section.GetVisualDescendants().OfType<Button>().Single(item => item.Name == name);
+                Check(arrow.Focus(NavigationMethod.Tab), "Recommendation stage arrow could not receive focus before refresh.");
+                Publish(name == "RecommendationStagePrevious" ? 5 : 6, populatedAlbums);
+                Check(narrowHost.FocusManager.GetFocusedElement() is Button focusedArrow &&
+                    focusedArrow.Name == name && !ReferenceEquals(focusedArrow, arrow),
+                    "Recommendation refresh did not restore focus to the matching stage arrow.");
+            }
+            Publish(7);
+            Check(narrowHost.FocusManager.GetFocusedElement() is RadioButton fallbackMode &&
+                fallbackMode.Name == "RecommendationStageMode" && fallbackMode.IsChecked == true,
+                "Recommendation refresh did not return focus to Stage when its arrows disappeared.");
             var retained = section.Content;
             var setLoading = typeof(MainWindow).GetMethod("SetRecommendationFilterLoading", flags)!;
             var notice = section.GetVisualDescendants().OfType<TextBlock>()

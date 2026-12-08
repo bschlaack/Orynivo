@@ -139,9 +139,16 @@ public partial class MainWindow
         _dashboardSectionInputs[index] = inputs;
         _dashboardSectionBuilders[index] = build;
         if (focusedControl is not null)
-            staging.GetVisualDescendants().OfType<Control>()
-                .FirstOrDefault(control => control.Name == focusedControl && control.IsEnabled)
-                ?.Focus(NavigationMethod.Tab);
+        {
+            var controls = staging.GetVisualDescendants().OfType<Control>();
+            var target = controls.FirstOrDefault(control => control.Name == focusedControl && control.IsEnabled);
+            if (target is null && focusedControl is ("RecommendationStagePrevious" or "RecommendationStageNext"))
+            {
+                target = controls.OfType<RadioButton>().FirstOrDefault(control =>
+                    control.IsChecked == true && control.Name is ("RecommendationListMode" or "RecommendationStageMode"));
+            }
+            target?.Focus(NavigationMethod.Tab);
+        }
     }
 
     /// <summary>Fingerprints a Dashboard section's inputs and presentation settings.</summary>
