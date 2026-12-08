@@ -14,6 +14,7 @@ using Avalonia.VisualTree;
 using Avalonia.Threading;
 using Avalonia.Interactivity;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Orynivo;
 using Orynivo.Library;
 using Orynivo.Localization;
@@ -86,6 +87,10 @@ internal static class ViewRefreshWorkflows
                 ((TextBlock)Get(window, "_dashboardRecommendationStatus")!).IsVisible &&
                 ((Button)Get(window, "_dashboardRecommendationRetry")!).IsVisible,
                 "Cold recommendation failure omitted its recovery surface.");
+            var failureContent = ((Control)Section(window, "DashboardRecommendationsSection").Content!)
+                .GetLogicalDescendants().OfType<Border>().Single(border => border.Name == "RecommendationContent");
+            Check(failureContent.Child is null,
+                "Cold recommendation failure incorrectly claimed a successful empty result.");
             handler.Fail = false;
             handler.Pending = null;
             Finish((Task)Call(window, "RefreshRecommendationFiltersAsync")!);
@@ -379,7 +384,7 @@ internal static class ViewRefreshWorkflows
         var sections = (ContentControl[])typeof(MainWindow).GetField("_dashboardSections", flags)!.GetValue(window)!;
         var section = sections[recommendationIndex];
         void Publish(int version, object? albums = null) =>
-            publish.Invoke(window, [recommendationIndex, version, (Action)(() => build.Invoke(window, [albums ?? emptyAlbums]))]);
+            publish.Invoke(window, [recommendationIndex, version, (Action)(() => build.Invoke(window, [albums ?? emptyAlbums, true]))]);
         Publish(1);
         var narrowHost = new Window { Width = 340, Height = 350, Content = section };
         try

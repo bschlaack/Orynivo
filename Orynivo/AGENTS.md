@@ -1853,8 +1853,10 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   status during filter refresh. Side-stage previews are excluded from tab
   navigation, and crossfading decks reject input during the transition. Failed
   recommendation refreshes retain existing cards and expose a localized error
-  with an explicit retry action. `AppSettings.DashboardRecommendationStageView`
-  persists the List/Stage switch immediately and defaults to Stage.
+  with an explicit retry action. A failed initial read must not claim an empty
+  successful result or previously displayed albums.
+  `AppSettings.DashboardRecommendationStageView` persists the List/Stage switch
+  immediately and defaults to Stage.
 - Dashboard favorite counters must use the same currently resolvable local and
   Orynivo Server track set as the unified Favorites view; never count raw remote
   favorite keys from settings without validating current facets and track rows.

@@ -346,7 +346,10 @@ public partial class MainWindow : Window
     private static bool ContainsAny(string value, params string[] tokens) =>
         tokens.Any(token => value.Contains(token, StringComparison.Ordinal));
 
-    private void DashboardBuildRecommendations(List<DashboardAlbum> albums)
+    /// <summary>Builds recommendations or recovery controls without implying a successful empty result.</summary>
+    /// <param name="albums">The last successfully resolved recommendation albums.</param>
+    /// <param name="hasCompletedResult">Whether a successful result exists, including an empty result.</param>
+    private void DashboardBuildRecommendations(List<DashboardAlbum> albums, bool hasCompletedResult = true)
     {
         var period = new ComboBox
         {
@@ -427,7 +430,7 @@ public partial class MainWindow : Window
             }
         };
 
-        var contentHost = new Border();
+        var contentHost = new Border { Name = "RecommendationContent" };
         var loadingStatus = new TextBlock
         {
             Name = "RecommendationLoadingStatus",
@@ -460,7 +463,7 @@ public partial class MainWindow : Window
         }
         void ApplyViewMode()
         {
-            contentHost.Child = albums.Count == 0
+            contentHost.Child = !hasCompletedResult ? null : albums.Count == 0
                 ? DashboardNoDataText(LocalizationManager.Current.RecommendationNoMatches)
                 : _settings.DashboardRecommendationStageView
                     ? DashboardCreateRecommendationStage(albums)

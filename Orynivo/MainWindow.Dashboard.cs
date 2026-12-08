@@ -365,7 +365,7 @@ public partial class MainWindow : Window
                     if (_dashboardSections[DashboardRecommendationsSection].Content is null)
                         PublishDashboardSection(DashboardRecommendationsSection,
                             new { RecommendationRefreshFailed = true },
-                            () => DashboardBuildRecommendations([]));
+                            () => DashboardBuildRecommendations([], hasCompletedResult: false));
                 }
                 throw;
             }

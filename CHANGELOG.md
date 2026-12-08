@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Distinguish failed initial Dashboard recommendations from successful empty
+  results, and use neutral retry guidance in all interface languages.
+
 - Keep prior Dashboard recommendations visible when a refresh fails and show a
   localized error with a retry action, including a failed initial load. Preserve
   keyboard focus when retrying.
