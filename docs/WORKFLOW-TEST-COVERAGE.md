@@ -1,5 +1,16 @@
 # Workflow verification scopes
 
+Dashboard recommendation recovery (2026-12-08): synthetic headless workflows
+exercise failed and partial-source reads, retry to a successful empty result,
+presentation changes and superseded requests. Endpoint counters compare full
+Dashboard work with recommendation-only filter/retry requests. Bounded hosts
+check keyboard focus, accessible names/live status and localized wrapping in
+both themes and at increased scaling. Optional exported frames contain only
+synthetic data. These checks do not establish native Narrator speech or physical
+monitor rendering. Native acceptance should verify Tab/Shift+Tab and Enter on
+**Try again**, the spoken loading/partial/failure status, and both themes at
+Windows scaling levels used by the listener.
+
 CoreAudio (2026-11-06): 50 device-free cases cover exact-rate/hog leases,
 restoration/cancellation, bounded concurrent PCM transport, byte preservation,
 rate ceilings, ordinary gain, pause/seek and overlapping seek epochs, late

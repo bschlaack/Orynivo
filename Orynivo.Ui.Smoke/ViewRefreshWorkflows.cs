@@ -120,11 +120,17 @@ internal static class ViewRefreshWorkflows
             handler.Fail = false;
             handler.Pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
             before = handler.Requests;
-            retry.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var recommendationRetry = new RetryCompletion();
+            var retryContext = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(recommendationRetry);
+            try { retry.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); }
+            finally { SynchronizationContext.SetSynchronizationContext(retryContext); }
             Pump(() => handler.Requests > before);
             Check(!retry.IsEnabled, "Recommendation retry remained enabled while loading.");
             handler.Pending.SetResult();
-            Pump(() => !error.IsVisible && !retry.IsVisible);
+            Pump(() => recommendationRetry.IsCompleted);
+            Check(!error.IsVisible && !retry.IsVisible,
+                "Completed recommendation retry retained its recovery state.");
             handler.Pending = null;
             Console.WriteLine("PASS: failed recommendation refresh retains cards and explicit retry recovers");
 
@@ -292,6 +298,7 @@ internal static class ViewRefreshWorkflows
             }
             Dispatcher.UIThread.RunJobs();
         }
+        RecommendationRefreshWorkflows.Run();
     }
 
     /// <summary>Checks small recommendation stages and repeated focused navigation.</summary>

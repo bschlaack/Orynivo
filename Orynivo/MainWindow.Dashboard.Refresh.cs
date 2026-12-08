@@ -176,6 +176,14 @@ public partial class MainWindow
     private void ClearDashboardPresentationCache()
     {
         ++_dashboardBuildVersion;
+        ++_dashboardRecommendationFilterVersion;
+        _dashboardRecommendationLoadingOwner = null;
+        _dashboardRecommendationRecoveryLoading = false;
+        _dashboardRecommendationFilterLoading = false;
+        _dashboardRecommendationRefreshFailed = false;
+        _dashboardRecommendationRefreshPartial = false;
+        _dashboardRecommendationStatus = null;
+        _dashboardRecommendationRetry = null;
         _dashboardUpdateHistory = null;
         foreach (var section in _dashboardSections)
             section.Content = null;
@@ -190,6 +198,14 @@ public partial class MainWindow
     /// <summary>Clears and hides Dashboard panels that need a configured source.</summary>
     private void ResetDashboardSectionsForSetup()
     {
+        ++_dashboardRecommendationFilterVersion;
+        _dashboardRecommendationLoadingOwner = null;
+        _dashboardRecommendationRecoveryLoading = false;
+        _dashboardRecommendationFilterLoading = false;
+        _dashboardRecommendationRefreshFailed = false;
+        _dashboardRecommendationRefreshPartial = false;
+        _dashboardRecommendationStatus = null;
+        _dashboardRecommendationRetry = null;
         _dashboardUpdateHistory = null;
         for (var index = DashboardReplaySection; index < _dashboardSections.Length; index++)
         {

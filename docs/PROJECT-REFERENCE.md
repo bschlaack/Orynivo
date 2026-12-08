@@ -1739,6 +1739,15 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   focus when their section rebuilds. If a stage arrow is no longer available,
   focus moves to the selected view mode. Side cards are excluded from tab
   navigation. Cards accept input again when the new deck is fully visible.
+  Filter changes and recommendation retry load only that section. Independent
+  recommendation ownership rejects obsolete filter results without invalidating
+  pending summary, history, media or statistics work. Available-source albums
+  may publish with a localized partial-results notice and retry when another
+  source fails; partial results never become complete persisted previews. A
+  failed read without usable recommendations preserves prior cards instead of
+  presenting a successful empty result. Crossing the column-layout breakpoint
+  reflows retained section data without starting catalog requests or
+  invalidating an in-flight recommendation read.
 - `AppSettings.Volume` and `AppSettings.LastTrackPath` preserve volume and the
   last selected or played track; restoration requires both the file and database
   entry to exist

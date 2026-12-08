@@ -46,6 +46,11 @@ public partial class MainWindow : Window
 {
     private bool _dashboardRecommendationFilterLoading;
     private bool _dashboardRecommendationRefreshFailed;
+    private bool _dashboardRecommendationRefreshPartial;
+    /// <summary>Keeps an existing recovery action visible while its retry is loading.</summary>
+    private bool _dashboardRecommendationRecoveryLoading;
+    /// <summary>Owns loading cleanup independently of data-publication validity.</summary>
+    private object? _dashboardRecommendationLoadingOwner;
     private TextBlock? _dashboardRecommendationStatus;
     private Button? _dashboardRecommendationRetry;
     private long _dashboardRecommendationFilterVersion;
@@ -133,10 +138,30 @@ public partial class MainWindow : Window
     private void InvalidateDashboardCatalogCache() =>
         Interlocked.Increment(ref _dashboardCatalogGeneration);
 
-    private async Task<List<DashboardAlbum>> LoadDashboardRecommendationsAsync(
+    /// <summary>A ranked recommendation result with explicit source completeness.</summary>
+    /// <param name="Albums">Usable albums ranked against the local listening history.</param>
+    /// <param name="IsPartial">Whether one or more remote sources failed.</param>
+    private sealed record DashboardRecommendationResult(List<DashboardAlbum> Albums, bool IsPartial);
+
+    /// <summary>Ranks local and healthy remote candidates against a captured history period and mood.</summary>
+    /// <param name="metrics">Optional sanitized phase measurements.</param>
+    /// <returns>Ranked albums and whether any remote source failed.</returns>
+    private async Task<DashboardRecommendationResult> LoadDashboardRecommendationsAsync(
         DashboardBuildMetrics? metrics = null)
     {
-        var since = _dashboardRecommendationPeriod switch
+        var period = _dashboardRecommendationPeriod;
+        var mood = _dashboardRecommendationMood;
+        var servers = (_settings.OrynivoServers ?? []).Select(server => new OrynivoServerSettings
+        {
+            Id = server.Id,
+            Name = server.Name,
+            BaseUrl = server.BaseUrl,
+            ApiKey = server.ApiKey,
+            ProfileId = server.ProfileId,
+            StreamingFormat = server.StreamingFormat,
+            StreamingBitrateKbps = server.StreamingBitrateKbps
+        }).ToList();
+        var since = period switch
         {
             RecommendationPeriod.LastWeek => DateTimeOffset.Now.AddDays(-7).ToUnixTimeSeconds(),
             RecommendationPeriod.LastMonth => DateTimeOffset.Now.AddDays(-30).ToUnixTimeSeconds(),
@@ -170,10 +195,15 @@ public partial class MainWindow : Window
                 album.AverageBpm)).ToList();
 
         var remoteTimer = Stopwatch.StartNew();
-        var remoteTasks = (_settings.OrynivoServers ?? [])
+        var remoteTasks = servers
             .Select(server => (Server: server, Task: _orynivoClient.GetRecommendationAlbumsStrictAsync(server)))
             .ToList();
-        await Task.WhenAll(remoteTasks.Select(item => item.Task));
+        try { await Task.WhenAll(remoteTasks.Select(item => item.Task)); }
+        catch (Exception)
+        {
+            // WhenAll observes every source failure; successful sources remain usable.
+        }
+        var isPartial = remoteTasks.Any(item => !item.Task.IsCompletedSuccessfully);
 
         foreach (var (server, task) in remoteTasks)
         {
@@ -201,7 +231,7 @@ public partial class MainWindow : Window
         candidates = MergeDashboardRecommendationCandidates(candidates);
 
         if (localProfile.Genres.Count == 0)
-            return [];
+            return new DashboardRecommendationResult([], isPartial);
 
         var maximumGenreSeconds = Math.Max(1, localProfile.Genres.Max(item => item.Seconds));
         var genreWeights = localProfile.Genres
@@ -214,7 +244,7 @@ public partial class MainWindow : Window
             .Select(item => RecommendationAlbumKey(item.Album, item.Artist))
             .ToHashSet(StringComparer.Ordinal);
 
-        return candidates
+        var albums = candidates
             .Select(candidate =>
             {
                 var genreScore = SplitRecommendationGenres(candidate.Genres)
@@ -225,7 +255,7 @@ public partial class MainWindow : Window
                     return (Candidate: candidate, Score: 0d);
 
                 var moodFactor = RecommendationMoodFactor(
-                    _dashboardRecommendationMood,
+                    mood,
                     candidate.Genres,
                     candidate.AverageBpm);
                 var heardFactor = played.Contains(RecommendationAlbumKey(
@@ -242,6 +272,7 @@ public partial class MainWindow : Window
             .Select(item => item.Candidate.Album)
             .Take(20)
             .ToList();
+        return new DashboardRecommendationResult(albums, isPartial);
     }
 
     private static IEnumerable<string> SplitRecommendationGenres(string? genres) =>
@@ -456,11 +487,7 @@ public partial class MainWindow : Window
         };
         _dashboardRecommendationStatus = loadingStatus;
         _dashboardRecommendationRetry = retry;
-        if (_dashboardRecommendationRefreshFailed)
-        {
-            loadingStatus.Text = LocalizationManager.Current.RecommendationRefreshFailed;
-            loadingStatus.IsVisible = true;
-        }
+        SetRecommendationFilterLoading(_dashboardRecommendationFilterLoading);
         void ApplyViewMode()
         {
             contentHost.Child = !hasCompletedResult ? null : albums.Count == 0
@@ -746,35 +773,141 @@ public partial class MainWindow : Window
         await RefreshRecommendationFiltersAsync();
     }
 
-    /// <summary>Keeps the current recommendations visible while the latest filter request settles.</summary>
-    /// <returns>The associated Dashboard refresh operation.</returns>
+    /// <summary>Refreshes only recommendations while retaining cards and ownership of other Dashboard sections.</summary>
+    /// <returns>The latest recommendation-only refresh operation.</returns>
     private async Task RefreshRecommendationFiltersAsync()
     {
+        if (_currentTopLevelTag != "Dashboard" || !DashboardScrollViewer.IsVisible ||
+            !HasConfiguredLibrarySources)
+            return;
         var version = ++_dashboardRecommendationFilterVersion;
-        _dashboardRecommendationRefreshFailed = false;
-        SetRecommendationFilterLoading(true);
-        try { await BuildDashboardAsync(); }
+        var buildVersion = _dashboardBuildVersion;
+        var generation = Volatile.Read(ref _dashboardCatalogGeneration);
+        var rootRequest = _topLevelViewLoads.CaptureCurrent();
+        var restoreContext = _navigationRestores.Context;
+        var period = _dashboardRecommendationPeriod;
+        var mood = _dashboardRecommendationMood;
+        var previewVersion = Volatile.Read(ref _previewConfigurationVersion);
+        var previewIdentity = ViewPreviewIdentity();
+        var recommendationKey = $"dashboard-recommendations;{period};{mood}";
+        bool CanPublish() => version == _dashboardRecommendationFilterVersion &&
+            buildVersion == _dashboardBuildVersion &&
+            generation == Volatile.Read(ref _dashboardCatalogGeneration) &&
+            period == _dashboardRecommendationPeriod && mood == _dashboardRecommendationMood &&
+            _topLevelViewLoads.IsCurrent(rootRequest) &&
+            (restoreContext is null || _navigationRestores.IsCurrent(restoreContext)) &&
+            _currentTopLevelTag == "Dashboard" && DashboardScrollViewer.IsVisible;
+        var task = ShareDashboardRefreshAsync("recommendations", () => LoadDashboardRecommendationsAsync());
+        try
+        {
+            await PublishDashboardRecommendationsAsync(task, period, mood, CanPublish,
+                previewIdentity, recommendationKey, previewVersion);
+        }
+        catch (Exception) { /* The publication helper already exposes localized recovery controls. */ }
+    }
+
+    /// <summary>Publishes a current recommendation outcome and persists only complete successful results.</summary>
+    /// <param name="task">Observed source work, potentially shared with another refresh.</param>
+    /// <param name="period">Captured listening-history window.</param>
+    /// <param name="mood">Captured ranking preference.</param>
+    /// <param name="canPublish">Enclosing build, filter, catalog, and navigation ownership guard.</param>
+    /// <param name="previewIdentity">Captured source/profile preview identity.</param>
+    /// <param name="recommendationKey">Captured filter-specific preview key.</param>
+    /// <param name="previewVersion">Captured preview configuration generation.</param>
+    /// <returns>A task completing after the source outcome has been observed.</returns>
+    private async Task PublishDashboardRecommendationsAsync(
+        Task<DashboardRecommendationResult> task,
+        RecommendationPeriod period,
+        RecommendationMood mood,
+        Func<bool> canPublish,
+        string previewIdentity,
+        string recommendationKey,
+        int previewVersion)
+    {
+        var loadingOwner = new object();
+        if (canPublish())
+        {
+            _dashboardRecommendationLoadingOwner = loadingOwner;
+            _dashboardRecommendationRecoveryLoading = _dashboardRecommendationRefreshFailed ||
+                _dashboardRecommendationRefreshPartial ||
+                (_dashboardRecommendationFilterLoading && _dashboardRecommendationRecoveryLoading);
+            _dashboardRecommendationRefreshFailed = false;
+            _dashboardRecommendationRefreshPartial = false;
+            SetRecommendationFilterLoading(true);
+        }
+        try
+        {
+            var result = await task;
+            if (!canPublish()) return;
+            if (result.IsPartial && result.Albums.Count == 0)
+            {
+                PublishFailure();
+                return;
+            }
+            var albums = result.Albums;
+            _dashboardRecommendationRefreshFailed = false;
+            _dashboardRecommendationRefreshPartial = result.IsPartial;
+            PublishDashboardSection(DashboardRecommendationsSection, new
+            {
+                Albums = DashboardAlbumDisplayInputs(albums),
+                Period = period,
+                Mood = mood,
+                result.IsPartial,
+                _settings.DashboardRecommendationStageView
+            }, () => DashboardBuildRecommendations(albums));
+            if (!result.IsPartial)
+                SaveViewPreview(previewIdentity, recommendationKey, SavePreviewAlbums(albums), previewVersion);
+        }
+        catch (Exception)
+        {
+            if (canPublish()) PublishFailure();
+            throw;
+        }
         finally
         {
-            if (version == _dashboardRecommendationFilterVersion)
+            if (ReferenceEquals(_dashboardRecommendationLoadingOwner, loadingOwner))
+            {
+                _dashboardRecommendationLoadingOwner = null;
+                if (!canPublish())
+                {
+                    // Catalog/navigation invalidation rejects data, but the same loading
+                    // owner must still release its retained controls for a fresh retry.
+                    _dashboardRecommendationRefreshFailed = true;
+                    _dashboardRecommendationRefreshPartial = false;
+                }
                 SetRecommendationFilterLoading(false);
+            }
+        }
+
+        void PublishFailure()
+        {
+            _dashboardRecommendationRefreshFailed = true;
+            _dashboardRecommendationRefreshPartial = false;
+            if (_dashboardSections[DashboardRecommendationsSection].Content is null)
+                PublishDashboardSection(DashboardRecommendationsSection,
+                    new { RecommendationRefreshFailed = true },
+                    () => DashboardBuildRecommendations([], hasCompletedResult: false));
         }
     }
 
-    /// <summary>Updates the live loading notice without replacing the recommendation cards.</summary>
+    /// <summary>Updates loading, partial-source, and failure recovery notices without replacing cards.</summary>
     /// <param name="loading">Whether a filter refresh is pending.</param>
     private void SetRecommendationFilterLoading(bool loading)
     {
         _dashboardRecommendationFilterLoading = loading;
+        if (!loading)
+            _dashboardRecommendationRecoveryLoading = false;
         if (_dashboardRecommendationStatus is { } status)
         {
-            status.Text = _dashboardRecommendationRefreshFailed
-                ? LocalizationManager.Current.RecommendationRefreshFailed
+            status.Text = loading ? LocalizationManager.Current.RecommendationLoading
+                : _dashboardRecommendationRefreshFailed ? LocalizationManager.Current.RecommendationRefreshFailed
+                : _dashboardRecommendationRefreshPartial ? LocalizationManager.Current.RecommendationRefreshPartial
                 : LocalizationManager.Current.RecommendationLoading;
-            status.IsVisible = loading || _dashboardRecommendationRefreshFailed;
+            status.IsVisible = loading || _dashboardRecommendationRefreshFailed || _dashboardRecommendationRefreshPartial;
             if (_dashboardRecommendationRetry is { } retry)
             {
-                retry.IsVisible = _dashboardRecommendationRefreshFailed || (loading && retry.IsVisible);
+                retry.IsVisible = _dashboardRecommendationRefreshFailed || _dashboardRecommendationRefreshPartial ||
+                    (loading && _dashboardRecommendationRecoveryLoading);
                 retry.IsEnabled = !loading;
             }
         }

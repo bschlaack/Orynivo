@@ -800,7 +800,10 @@ FFmpeg.
 - Failed Dashboard recommendation refreshes retain existing albums and offer
   neutral failure guidance, separate from a successful empty result, and **Try
   again**. A failed initial load also offers **Try again** without a saved
-  preview.
+  preview. If a source is unavailable, usable recommendations from other sources
+  remain available with a partial-results notice. Filter changes and **Try
+  again** refresh only recommendations rather than reloading the other Dashboard
+  panels.
 - File and directory context menus in an Orynivo Server Folder structure view
   can append tracks to an existing mixed playlist or create a new shared local
   playlist. Folder descendants are stored as stable `orynivo://` references;

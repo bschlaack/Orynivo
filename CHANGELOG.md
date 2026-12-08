@@ -10,6 +10,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Refresh Dashboard recommendation filters and retries independently of the
+  other sections, and reflow retained data without catalog reads on resize. Keep
+  recommendations from available sources when another source fails, with a
+  localized partial-results notice and retry action.
+
 - Distinguish failed initial Dashboard recommendations from successful empty
   results, and use neutral retry guidance in all interface languages.
 

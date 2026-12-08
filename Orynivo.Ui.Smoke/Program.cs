@@ -21,9 +21,10 @@ namespace Orynivo.Ui.Smoke;
 internal static class Program
 {
     /// <summary>Runs the tracked smoke scenarios in their own process and temporary data root.</summary>
+    /// <param name="args">Optional exact workflow selector for isolated diagnostics.</param>
     /// <returns>Zero for successful checks, or one for a failed scenario or unsupported host.</returns>
     [STAThread]
-    private static int Main()
+    private static int Main(string[] args)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -47,6 +48,14 @@ internal static class Program
             DenyExternalRequests.Install();
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions
                 { UseHeadlessDrawing = false }).UseSkia().SetupWithoutStarting();
+            if (args is ["--recommendation-refresh"])
+            {
+                RecommendationRefreshWorkflows.Run();
+                if (DenyExternalRequests.Requests != 0)
+                    throw new InvalidOperationException("Cached workflows attempted external provider requests.");
+                Console.WriteLine("Selected Windows UI smoke workflow passed.");
+                return 0;
+            }
             EmptyLibraryWorkflows.Run(root);
             ShuffleWorkflows.Run();
             PlaybackAndMcpAccessibilityWorkflows.Run();

@@ -102,7 +102,14 @@ affect the pure desktop unit tests.
   crossfading decks reject input and the loading notice retains existing cards.
 - View preview checks use synthetic source/profile identity and deterministic
   failure/retry responses. Verify recommendation errors retain cards and retry
-  is disabled while its held request runs.
+  is disabled while its held request runs. Cover successful empty recovery,
+  partial-source failures and presentation changes while failed or pending.
+  Count synthetic endpoint requests to prove filter/retry isolation from other
+  Dashboard work. Accessibility peers and headless key dispatch are not native
+  Narrator acceptance. The optional `--recommendation-refresh` process argument
+  runs only that synthetic fixture for diagnosis; default CI/local verification
+  still runs every workflow. Stop its unrelated scan-poll timer so presentation
+  request counts remain deterministic.
 - View preview checks use synthetic source/profile identity and deterministic
   held HTTP. A new unshown window may simulate restart in the same temporary
   data root. Verify cached content before network completion, changed/unchanged
