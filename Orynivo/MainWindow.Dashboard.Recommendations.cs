@@ -45,6 +45,9 @@ namespace Orynivo;
 public partial class MainWindow : Window
 {
     private bool _dashboardRecommendationFilterLoading;
+    private bool _dashboardRecommendationRefreshFailed;
+    private TextBlock? _dashboardRecommendationStatus;
+    private Button? _dashboardRecommendationRetry;
     private long _dashboardRecommendationFilterVersion;
     /// <summary>A recently added album for the dashboard, from the local library or a remote server.</summary>
     /// <param name="Id">Album identifier within its source library.</param>
@@ -168,16 +171,9 @@ public partial class MainWindow : Window
 
         var remoteTimer = Stopwatch.StartNew();
         var remoteTasks = (_settings.OrynivoServers ?? [])
-            .Select(server => (Server: server, Task: _orynivoClient.GetRecommendationAlbumsAsync(server)))
+            .Select(server => (Server: server, Task: _orynivoClient.GetRecommendationAlbumsStrictAsync(server)))
             .ToList();
-        try
-        {
-            await Task.WhenAll(remoteTasks.Select(item => item.Task));
-        }
-        catch
-        {
-            // Individual client calls return empty results when a server is unavailable.
-        }
+        await Task.WhenAll(remoteTasks.Select(item => item.Task));
 
         foreach (var (server, task) in remoteTasks)
         {
@@ -442,6 +438,26 @@ public partial class MainWindow : Window
             IsVisible = _dashboardRecommendationFilterLoading
         };
         AutomationProperties.SetLiveSetting(loadingStatus, AutomationLiveSetting.Polite);
+        var retry = new Button
+        {
+            Name = "RecommendationRetry",
+            Content = LocalizationManager.Current.LibraryLoadRetry,
+            IsVisible = _dashboardRecommendationRefreshFailed,
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        retry.Click += async (_, _) =>
+        {
+            if (retry.IsKeyboardFocusWithin)
+                period.Focus(NavigationMethod.Tab);
+            await RefreshRecommendationFiltersAsync();
+        };
+        _dashboardRecommendationStatus = loadingStatus;
+        _dashboardRecommendationRetry = retry;
+        if (_dashboardRecommendationRefreshFailed)
+        {
+            loadingStatus.Text = LocalizationManager.Current.RecommendationRefreshFailed;
+            loadingStatus.IsVisible = true;
+        }
         void ApplyViewMode()
         {
             contentHost.Child = albums.Count == 0
@@ -471,7 +487,7 @@ public partial class MainWindow : Window
         DashboardPanel.Children.Add(DashboardBuildMediaSectionCard(
             LocalizationManager.Current.AlbumRecommendations,
             null,
-            new StackPanel { Spacing = 6, Children = { loadingStatus, contentHost } },
+            new StackPanel { Spacing = 6, Children = { loadingStatus, retry, contentHost } },
             null,
             filters));
     }
@@ -732,6 +748,7 @@ public partial class MainWindow : Window
     private async Task RefreshRecommendationFiltersAsync()
     {
         var version = ++_dashboardRecommendationFilterVersion;
+        _dashboardRecommendationRefreshFailed = false;
         SetRecommendationFilterLoading(true);
         try { await BuildDashboardAsync(); }
         finally
@@ -746,9 +763,17 @@ public partial class MainWindow : Window
     private void SetRecommendationFilterLoading(bool loading)
     {
         _dashboardRecommendationFilterLoading = loading;
-        if (_dashboardSections[DashboardRecommendationsSection].Content is Control section &&
-            section.GetVisualDescendants().OfType<TextBlock>()
-                .FirstOrDefault(text => text.Name == "RecommendationLoadingStatus") is { } status)
-            status.IsVisible = loading;
+        if (_dashboardRecommendationStatus is { } status)
+        {
+            status.Text = _dashboardRecommendationRefreshFailed
+                ? LocalizationManager.Current.RecommendationRefreshFailed
+                : LocalizationManager.Current.RecommendationLoading;
+            status.IsVisible = loading || _dashboardRecommendationRefreshFailed;
+            if (_dashboardRecommendationRetry is { } retry)
+            {
+                retry.IsVisible = _dashboardRecommendationRefreshFailed || (loading && retry.IsVisible);
+                retry.IsEnabled = !loading;
+            }
+        }
     }
 }

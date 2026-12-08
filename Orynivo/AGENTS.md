@@ -1851,9 +1851,10 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   localized labels. Restore focus to the matching filter, view switch, or stage
   arrow on section replacement. Retain the cards and show a localized loading
   status during filter refresh. Side-stage previews are excluded from tab
-  navigation, and crossfading decks reject input during the transition.
-  `AppSettings.DashboardRecommendationStageView` persists the List/Stage switch
-  immediately and defaults to Stage.
+  navigation, and crossfading decks reject input during the transition. Failed
+  recommendation refreshes retain existing cards and expose a localized error
+  with an explicit retry action. `AppSettings.DashboardRecommendationStageView`
+  persists the List/Stage switch immediately and defaults to Stage.
 - Dashboard favorite counters must use the same currently resolvable local and
   Orynivo Server track set as the unified Favorites view; never count raw remote
   favorite keys from settings without validating current facets and track rows.

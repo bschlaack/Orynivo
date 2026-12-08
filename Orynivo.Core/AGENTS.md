@@ -11,6 +11,9 @@ This file applies to `Orynivo.Core/` and supplements `../AGENTS.md`.
 
 ## Core Invariants
 
+- The strict recommendation catalog read preserves transport failures and treats
+  an older server's missing endpoint as unsupported empty results.
+
 - Equalizer APO imports must reject malformed recognized equalizer directives
   and non-finite values instead of returning a partial profile. Explicit neutral
   profiles are valid. Preserve the four-MiB file and 512-active-filter limits;

@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Keep prior Dashboard recommendations visible when a refresh fails and show a
+  localized error with a retry action, including a failed initial load. Preserve
+  keyboard focus when retrying.
+
 - Preserve focus on Dashboard recommendation controls during refresh, show when
   filter results are loading, and prevent input on crossfading cards. Return
   focus to the selected view mode if refreshed results remove the stage arrow.

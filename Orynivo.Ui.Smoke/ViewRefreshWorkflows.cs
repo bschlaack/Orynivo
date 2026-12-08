@@ -80,7 +80,15 @@ internal static class ViewRefreshWorkflows
                 Section(window, "DashboardRecommendationsSection").Content is null &&
                 !window.FindControl<Border>("ContentLoadingOverlay")!.IsHitTestVisible,
                 "Cold Dashboard did not publish its hero/statistics ahead of held remote data.");
+            handler.Fail = true;
             handler.Pending.SetResult(); Finish(dashboard);
+            Check(Section(window, "DashboardRecommendationsSection").Content is not null &&
+                ((TextBlock)Get(window, "_dashboardRecommendationStatus")!).IsVisible &&
+                ((Button)Get(window, "_dashboardRecommendationRetry")!).IsVisible,
+                "Cold recommendation failure omitted its recovery surface.");
+            handler.Fail = false;
+            handler.Pending = null;
+            Finish((Task)Call(window, "RefreshRecommendationFiltersAsync")!);
             Check(PreviewSectionsReady(window), "Dashboard preview sections failed to publish.");
             Finish((Task)Get(window, "_previewWriteTask")!);
             Console.WriteLine("PASS: Dashboard shell and local statistics publish before held remote sections");
@@ -92,6 +100,28 @@ internal static class ViewRefreshWorkflows
             Check(ReferenceEquals(media, mediaSection.Content), "Dashboard discarded cached media during refresh.");
             handler.Pending.SetResult(); Finish(repeat);
             Check(ReferenceEquals(media, mediaSection.Content), "Unchanged Dashboard media was rebuilt.");
+
+            var recommendations = Section(window, "DashboardRecommendationsSection");
+            var retainedRecommendations = recommendations.Content;
+            handler.Pending = null;
+            handler.Fail = true;
+            Finish((Task)Call(window, "RefreshRecommendationFiltersAsync")!);
+            Dispatcher.UIThread.RunJobs();
+            var error = (TextBlock)Get(window, "_dashboardRecommendationStatus")!;
+            var retry = (Button)Get(window, "_dashboardRecommendationRetry")!;
+            Check(error.IsVisible && error.Text == LocalizationManager.Current.RecommendationRefreshFailed &&
+                retry.IsVisible && retry.IsEnabled && ReferenceEquals(retainedRecommendations, recommendations.Content),
+                "Failed recommendation refresh hid retained cards or omitted retry.");
+            handler.Fail = false;
+            handler.Pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            before = handler.Requests;
+            retry.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump(() => handler.Requests > before);
+            Check(!retry.IsEnabled, "Recommendation retry remained enabled while loading.");
+            handler.Pending.SetResult();
+            Pump(() => !error.IsVisible && !retry.IsVisible);
+            handler.Pending = null;
+            Console.WriteLine("PASS: failed recommendation refresh retains cards and explicit retry recovers");
 
             var settings = (AppSettings)Get(window, "_settings")!;
             var originalLanguage = settings.Language;

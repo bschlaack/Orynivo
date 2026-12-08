@@ -346,6 +346,7 @@ public partial class MainWindow : Window
             {
                 var albums = await recommendationsTask;
                 if (!CanPublish()) return;
+                _dashboardRecommendationRefreshFailed = false;
                 PublishDashboardSection(DashboardRecommendationsSection, new
                 {
                     Albums = DashboardAlbumDisplayInputs(albums),
@@ -356,9 +357,21 @@ public partial class MainWindow : Window
                     () => DashboardBuildRecommendations(albums));
                 SaveViewPreview(previewIdentity, recommendationKey, SavePreviewAlbums(albums), previewVersion);
             }
+            catch (Exception)
+            {
+                if (CanPublish())
+                {
+                    _dashboardRecommendationRefreshFailed = true;
+                    if (_dashboardSections[DashboardRecommendationsSection].Content is null)
+                        PublishDashboardSection(DashboardRecommendationsSection,
+                            new { RecommendationRefreshFailed = true },
+                            () => DashboardBuildRecommendations([]));
+                }
+                throw;
+            }
             finally
             {
-                if (CanPublish() && _dashboardRecommendationFilterLoading)
+                if (CanPublish())
                     SetRecommendationFilterLoading(false);
             }
         }

@@ -101,6 +101,9 @@ affect the pure desktop unit tests.
   section replacement and tab exclusion for side previews. Check that
   crossfading decks reject input and the loading notice retains existing cards.
 - View preview checks use synthetic source/profile identity and deterministic
+  failure/retry responses. Verify recommendation errors retain cards and retry
+  is disabled while its held request runs.
+- View preview checks use synthetic source/profile identity and deterministic
   held HTTP. A new unshown window may simulate restart in the same temporary
   data root. Verify cached content before network completion, changed/unchanged
   publication, immediate presentation changes, failed/cold local fallback and

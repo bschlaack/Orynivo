@@ -58,6 +58,7 @@ public static class LocalizationManager
         resources["L_RecommendationPeriodLabel"] = Current.RecommendationPeriodLabel;
         resources["L_RecommendationMoodLabel"] = Current.RecommendationMoodLabel;
         resources["L_RecommendationLoading"] = Current.RecommendationLoading;
+        resources["L_RecommendationRefreshFailed"] = Current.RecommendationRefreshFailed;
         resources["L_CoreAudio"] = Current.CoreAudio;
         resources["L_CoreAudioOutputDevice"] = Current.CoreAudioOutputDevice;
         resources["L_CoreAudioMatchRate"] = Current.CoreAudioMatchRate;
@@ -1104,6 +1105,7 @@ public static class LocalizationManager
         RecommendationMoodHappy = "Fröhlich",
         RecommendationMoodMelancholic = "Melancholisch",
         RecommendationLoading = "Empfehlungen werden aktualisiert…",
+        RecommendationRefreshFailed = "Die Empfehlungen konnten nicht aktualisiert werden. Die zuvor angezeigten Alben bleiben sichtbar.",
         RecommendationNoMatches = "Noch nicht genügend passende Hörhistorie für Empfehlungen.",
         PlayMoreLikeThis = "Mehr wie dieser Titel", PlayMoodMix = "Stimmungs-Mix", SimilarTracksLoading = "Ähnliche Titel werden geladen …", SimilarTracksUnavailable = "Ähnlichkeitsdaten sind für diesen Titel nicht verfügbar.", SimilarTracksNoMatches = "Keine ähnlichen Titel gefunden.", SimilarTracksQueued = "{0:N0} ähnliche Titel wurden zur Wiedergabe vorbereitet.",
         RecommendationListView = "Liste",
@@ -2031,6 +2033,7 @@ public static class LocalizationManager
         RecommendationMoodHappy = "Happy",
         RecommendationMoodMelancholic = "Melancholic",
         RecommendationLoading = "Updating recommendations…",
+        RecommendationRefreshFailed = "Recommendations could not be updated. Previously shown albums remain visible.",
         RecommendationNoMatches = "Not enough matching listening history for recommendations yet.",
         PlayMoreLikeThis = "Play more like this", PlayMoodMix = "Mood mix", SimilarTracksLoading = "Loading similar tracks …", SimilarTracksUnavailable = "Similarity data is unavailable for this track.", SimilarTracksNoMatches = "No similar tracks found.", SimilarTracksQueued = "{0:N0} similar tracks are ready to play.",
         RecommendationListView = "List",
@@ -2956,6 +2959,7 @@ public static class LocalizationManager
         RecommendationMoodHappy = "Joyeuse",
         RecommendationMoodMelancholic = "Mélancolique",
         RecommendationLoading = "Actualisation des recommandations…",
+        RecommendationRefreshFailed = "Les recommandations n’ont pas pu être actualisées. Les albums précédemment affichés restent visibles.",
         RecommendationNoMatches = "Pas encore assez d’historique d’écoute correspondant pour proposer des recommandations.",
         PlayMoreLikeThis = "Écouter des titres similaires", PlayMoodMix = "Mix d’ambiance", SimilarTracksLoading = "Chargement des titres similaires …", SimilarTracksUnavailable = "Les données de similarité ne sont pas disponibles pour ce titre.", SimilarTracksNoMatches = "Aucun titre similaire trouvé.", SimilarTracksQueued = "{0:N0} titres similaires sont prêts à être lus.",
         RecommendationListView = "Liste",
@@ -3878,6 +3882,7 @@ public static class LocalizationManager
         RecommendationMoodHappy = "Alegre",
         RecommendationMoodMelancholic = "Melancólico",
         RecommendationLoading = "Actualizando recomendaciones…",
+        RecommendationRefreshFailed = "No se pudieron actualizar las recomendaciones. Los álbumes mostrados anteriormente siguen visibles.",
         RecommendationNoMatches = "Aún no hay suficiente historial de escucha coincidente para ofrecer recomendaciones.",
         PlayMoreLikeThis = "Reproducir temas similares", PlayMoodMix = "Mezcla por estado de ánimo", SimilarTracksLoading = "Cargando temas similares …", SimilarTracksUnavailable = "Los datos de similitud no están disponibles para este tema.", SimilarTracksNoMatches = "No se encontraron temas similares.", SimilarTracksQueued = "{0:N0} temas similares están listos para reproducirse.",
         RecommendationListView = "Lista",
@@ -4782,6 +4787,7 @@ private static readonly LocalizedStrings Russian = new(
         RecommendationMoodHappy = "Радостное",
         RecommendationMoodMelancholic = "Меланхоличное",
         RecommendationLoading = "Обновление рекомендаций…",
+        RecommendationRefreshFailed = "Не удалось обновить рекомендации. Ранее показанные альбомы остаются видимыми.",
         RecommendationNoMatches = "Пока недостаточно подходящей истории прослушивания для рекомендаций.",
         PlayMoreLikeThis = "Слушать похожее",
         PlayMoodMix = "Микс по настроению",
@@ -5859,6 +5865,7 @@ private static readonly LocalizedStrings ChineseSimplified = new(
         RecommendationMoodHappy = "愉快",
         RecommendationMoodMelancholic = "忧郁",
         RecommendationLoading = "正在更新推荐…",
+        RecommendationRefreshFailed = "无法更新推荐。之前显示的专辑仍然可见。",
         RecommendationNoMatches = "尚无足够的匹配收听记录来生成推荐。",
         PlayMoreLikeThis = "播放更多类似曲目",
         PlayMoodMix = "心情混音",
@@ -6936,6 +6943,7 @@ private static readonly LocalizedStrings ChineseSimplified = new(
         RecommendationMoodHappy = "खुशनुमा",
         RecommendationMoodMelancholic = "उदास",
         RecommendationLoading = "सुझाव अपडेट किए जा रहे हैं…",
+        RecommendationRefreshFailed = "सुझाव अपडेट नहीं हो सके। पहले दिखाए गए एल्बम दिखाई देते रहेंगे।",
         RecommendationNoMatches = "सुझावों के लिए अभी पर्याप्त मेल खाता सुनने का इतिहास नहीं है।",
         PlayMoreLikeThis = "ऐसे और ट्रैक चलाएँ",
         PlayMoodMix = "मूड मिक्स",

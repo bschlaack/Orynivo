@@ -797,6 +797,9 @@ FFmpeg.
   from local and Orynivo Server catalogs, detail views, recent lists, and
   aggregate counts. Artwork cards show the complete album title in a tooltip
   when the visible card label is shortened to fit.
+- Failed Dashboard recommendation refreshes retain existing albums and offer
+  **Try again**. A failed initial load also offers **Try again** without a saved
+  preview.
 - File and directory context menus in an Orynivo Server Folder structure view
   can append tracks to an existing mixed playlist or create a new shared local
   playlist. Folder descendants are stored as stable `orynivo://` references;

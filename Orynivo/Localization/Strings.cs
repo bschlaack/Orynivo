@@ -555,6 +555,8 @@ public sealed record LocalizedStrings(
     public string RecommendationMoodMelancholic { get; init; } = "";
     /// <summary>Gets the message shown while recommendations are updating.</summary>
     public string RecommendationLoading { get; init; } = "";
+    /// <summary>Gets the message shown when recommendation refresh fails.</summary>
+    public string RecommendationRefreshFailed { get; init; } = "";
     /// <summary>Gets the message shown when listening history yields no matching recommendations.</summary>
     public string RecommendationNoMatches { get; init; } = "";
     /// <summary>Gets the command label for starting playback from similar tracks.</summary>
