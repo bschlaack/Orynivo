@@ -539,6 +539,10 @@ public sealed record LocalizedStrings(
     public string RecentAlbums { get; init; } = "";
     /// <summary>Gets the dashboard album-recommendations section title.</summary>
     public string AlbumRecommendations { get; init; } = "";
+    /// <summary>Gets the label for the recommendation history period selector.</summary>
+    public string RecommendationPeriodLabel { get; init; } = "";
+    /// <summary>Gets the label for the recommendation mood selector.</summary>
+    public string RecommendationMoodLabel { get; init; } = "";
     /// <summary>Gets the recommendation mood option that applies no mood preference.</summary>
     public string RecommendationMoodAll { get; init; } = "";
     /// <summary>Gets the relaxed recommendation mood option.</summary>
@@ -549,6 +553,12 @@ public sealed record LocalizedStrings(
     public string RecommendationMoodHappy { get; init; } = "";
     /// <summary>Gets the melancholic recommendation mood option.</summary>
     public string RecommendationMoodMelancholic { get; init; } = "";
+    /// <summary>Gets the message shown while recommendations are updating.</summary>
+    public string RecommendationLoading { get; init; } = "";
+    /// <summary>Gets the message shown when recommendation refresh fails.</summary>
+    public string RecommendationRefreshFailed { get; init; } = "";
+    /// <summary>Gets the notice shown when recommendations exclude unavailable sources.</summary>
+    public string RecommendationRefreshPartial { get; init; } = "";
     /// <summary>Gets the message shown when listening history yields no matching recommendations.</summary>
     public string RecommendationNoMatches { get; init; } = "";
     /// <summary>Gets the command label for starting playback from similar tracks.</summary>

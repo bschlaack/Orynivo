@@ -96,6 +96,30 @@ affect the pure desktop unit tests.
   host. The horizontal scrollbar must sit below the full card viewport. Check
   that arrow names match the tooltips and focus stays in the carousel when the
   active arrow reaches its boundary.
+- Check one- and two-album recommendation stages, focus across transitions, and
+  filter wrapping in a narrow host. Verify visible filter labels, focus across
+  section replacement and tab exclusion for side previews. Check that live card
+  identities persist through motion, card actions reject input while moving, and
+  the loading notice retains existing cards. Validate projective matrices and
+  inverse pointer mapping, intermediate poses and center lift, signed circular
+  movement (including two albums), reduced-motion endpoints, retargeting and
+  teardown using the injected animation clock. Verify adaptive side-preview
+  counts at narrow, medium and ultra-wide widths, unique album identities, full
+  transformed card contours and bottom borders. Check that selector-box centers
+  align with the view switch and replay/card hover changes color without moving
+  content or changing border thickness. The optional `--dashboard-layout`
+  selector runs these bounded checks without source refresh. Keep the same
+  checks in the default full workflow run.
+- View preview checks use synthetic source/profile identity and deterministic
+  failure/retry responses. Verify recommendation errors retain cards and retry
+  is disabled while its held request runs. Cover successful empty recovery,
+  partial-source failures and presentation changes while failed or pending.
+  Count synthetic endpoint requests to prove filter/retry isolation from other
+  Dashboard work. Accessibility peers and headless key dispatch are not native
+  Narrator acceptance. The optional `--recommendation-refresh` process argument
+  runs only that synthetic fixture for diagnosis; default CI/local verification
+  still runs every workflow. Stop its unrelated scan-poll timer so presentation
+  request counts remain deterministic.
 - View preview checks use synthetic source/profile identity and deterministic
   held HTTP. A new unshown window may simulate restart in the same temporary
   data root. Verify cached content before network completion, changed/unchanged

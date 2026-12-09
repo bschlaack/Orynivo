@@ -797,6 +797,13 @@ FFmpeg.
   from local and Orynivo Server catalogs, detail views, recent lists, and
   aggregate counts. Artwork cards show the complete album title in a tooltip
   when the visible card label is shortened to fit.
+- Failed Dashboard recommendation refreshes retain existing albums and offer
+  neutral failure guidance, separate from a successful empty result, and **Try
+  again**. A failed initial load also offers **Try again** without a saved
+  preview. If a source is unavailable, usable recommendations from other sources
+  remain available with a partial-results notice. Filter changes and **Try
+  again** refresh only recommendations rather than reloading the other Dashboard
+  panels.
 - File and directory context menus in an Orynivo Server Folder structure view
   can append tracks to an existing mixed playlist or create a new shared local
   playlist. Folder descendants are stored as stable `orynivo://` references;
@@ -1019,10 +1026,16 @@ FFmpeg.
   smoothed listening-trend chart, compact proportional genre/album/artist
   analytics, history-based album recommendations with period and mood selectors
   plus a persisted List/animated cover-stage view, quick access, and a clickable
-  playback calendar. Album rankings retain artwork, and linked genres open the
-  matching filtered track list. In short windows the greeting uses less vertical
-  space. Before tracks have been played, a brief **Recently played** hint leaves
-  the full width for **Recently added albums**.
+  playback calendar. The perspective CoverFlow stage moves cards continuously
+  left or right, bringing the selected album forward and upward into the center.
+  The original cover, favorite and album actions remain live. Reduced motion
+  changes selection immediately. The stage shows more side previews as the
+  viewport widens and keeps complete card borders visible. Filter boxes align
+  with the view switch; replay and card hover feedback does not move their
+  content. Album rankings retain artwork, and linked genres open the matching
+  filtered track list. In short windows the greeting uses less vertical space.
+  Before tracks have been played, a brief **Recently played** hint leaves the
+  full width for **Recently added albums**.
 - Dashboard performance investigations can use the bounded rolling
   `logs/dashboard-performance.log` beneath the Orynivo data directory. It
   contains only phase names, elapsed times, build outcome, and server count;

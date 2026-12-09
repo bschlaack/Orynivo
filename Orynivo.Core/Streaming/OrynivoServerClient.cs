@@ -877,6 +877,24 @@ public sealed class OrynivoServerClient : IDisposable
         }
     }
 
+    /// <summary>Reads recommendation candidates while preserving transport failures for foreground refresh.</summary>
+    /// <param name="server">The owning server connection.</param>
+    /// <param name="cancellationToken">Cancellation of the catalog request.</param>
+    /// <returns>The candidates, or an empty list when an older server lacks this endpoint.</returns>
+    public async Task<List<OrynivoRecommendationAlbum>> GetRecommendationAlbumsStrictAsync(
+        OrynivoServerSettings server, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await GetJsonAsync<List<OrynivoRecommendationAlbum>>(server,
+                "/api/albums/recommendation-candidates", cancellationToken) ?? [];
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return [];
+        }
+    }
+
     /// <summary>Stores a client-refreshed artist profile on the remote server.</summary>
     /// <param name="server">Server connection settings.</param>
     /// <param name="artistId">Database ID of the artist.</param>

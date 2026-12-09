@@ -4,7 +4,9 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Collections;
 using Avalonia;
+using Avalonia.Headless;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -12,7 +14,9 @@ using Avalonia.VisualTree;
 using Avalonia.Threading;
 using Avalonia.Interactivity;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Orynivo;
+using Orynivo.Controls;
 using Orynivo.Library;
 using Orynivo.Localization;
 using Orynivo.Streaming;
@@ -25,7 +29,7 @@ internal static class ViewRefreshWorkflows
     /// <summary>Runs held source, unchanged publication, invalidation, restart and navigation checks.</summary>
     internal static void Run()
     {
-        CheckCarouselLayout();
+        RunDashboardLayout();
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var windows = new List<MainWindow>();
         using var handler = new ViewRefreshHandler();
@@ -77,7 +81,19 @@ internal static class ViewRefreshWorkflows
                 Section(window, "DashboardRecommendationsSection").Content is null &&
                 !window.FindControl<Border>("ContentLoadingOverlay")!.IsHitTestVisible,
                 "Cold Dashboard did not publish its hero/statistics ahead of held remote data.");
+            handler.Fail = true;
             handler.Pending.SetResult(); Finish(dashboard);
+            Check(Section(window, "DashboardRecommendationsSection").Content is not null &&
+                ((TextBlock)Get(window, "_dashboardRecommendationStatus")!).IsVisible &&
+                ((Button)Get(window, "_dashboardRecommendationRetry")!).IsVisible,
+                "Cold recommendation failure omitted its recovery surface.");
+            var failureContent = ((Control)Section(window, "DashboardRecommendationsSection").Content!)
+                .GetLogicalDescendants().OfType<Border>().Single(border => border.Name == "RecommendationContent");
+            Check(failureContent.Child is null,
+                "Cold recommendation failure incorrectly claimed a successful empty result.");
+            handler.Fail = false;
+            handler.Pending = null;
+            Finish((Task)Call(window, "RefreshRecommendationFiltersAsync")!);
             Check(PreviewSectionsReady(window), "Dashboard preview sections failed to publish.");
             Finish((Task)Get(window, "_previewWriteTask")!);
             Console.WriteLine("PASS: Dashboard shell and local statistics publish before held remote sections");
@@ -89,6 +105,34 @@ internal static class ViewRefreshWorkflows
             Check(ReferenceEquals(media, mediaSection.Content), "Dashboard discarded cached media during refresh.");
             handler.Pending.SetResult(); Finish(repeat);
             Check(ReferenceEquals(media, mediaSection.Content), "Unchanged Dashboard media was rebuilt.");
+
+            var recommendations = Section(window, "DashboardRecommendationsSection");
+            var retainedRecommendations = recommendations.Content;
+            handler.Pending = null;
+            handler.Fail = true;
+            Finish((Task)Call(window, "RefreshRecommendationFiltersAsync")!);
+            Dispatcher.UIThread.RunJobs();
+            var error = (TextBlock)Get(window, "_dashboardRecommendationStatus")!;
+            var retry = (Button)Get(window, "_dashboardRecommendationRetry")!;
+            Check(error.IsVisible && error.Text == LocalizationManager.Current.RecommendationRefreshFailed &&
+                retry.IsVisible && retry.IsEnabled && ReferenceEquals(retainedRecommendations, recommendations.Content),
+                "Failed recommendation refresh hid retained cards or omitted retry.");
+            handler.Fail = false;
+            handler.Pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            before = handler.Requests;
+            var recommendationRetry = new RetryCompletion();
+            var retryContext = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(recommendationRetry);
+            try { retry.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); }
+            finally { SynchronizationContext.SetSynchronizationContext(retryContext); }
+            Pump(() => handler.Requests > before);
+            Check(!retry.IsEnabled, "Recommendation retry remained enabled while loading.");
+            handler.Pending.SetResult();
+            Pump(() => recommendationRetry.IsCompleted);
+            Check(!error.IsVisible && !retry.IsVisible,
+                "Completed recommendation retry retained its recovery state.");
+            handler.Pending = null;
+            Console.WriteLine("PASS: failed recommendation refresh retains cards and explicit retry recovers");
 
             var settings = (AppSettings)Get(window, "_settings")!;
             var originalLanguage = settings.Language;
@@ -253,6 +297,214 @@ internal static class ViewRefreshWorkflows
                 Finish((Task)Get(window, "_previewWriteTask")!);
             }
             Dispatcher.UIThread.RunJobs();
+        }
+        RecommendationRefreshWorkflows.Run();
+    }
+
+    /// <summary>Runs bounded Dashboard geometry, keyboard and compiled hover checks without remote refresh.</summary>
+    internal static void RunDashboardLayout()
+    {
+        CheckCarouselLayout();
+        CheckRecommendationStage();
+        DashboardLayoutWorkflows.Run();
+    }
+
+    /// <summary>Checks small recommendation stages and repeated focused navigation.</summary>
+    private static void CheckRecommendationStage()
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var window = new MainWindow();
+        var settings = (AppSettings)typeof(MainWindow).GetField("_settings", flags)!.GetValue(window)!;
+        settings.ReduceMotion = false;
+        var albumType = typeof(MainWindow).GetNestedType("DashboardAlbum", BindingFlags.NonPublic)!;
+        var factory = typeof(MainWindow).GetMethod("DashboardCreateRecommendationStage", flags)!;
+        foreach (var count in new[] { 1, 2 })
+        {
+            var albums = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(albumType))!;
+            foreach (var id in Enumerable.Range(1, count))
+                albums.Add(Activator.CreateInstance(albumType, (long)id, "Synthetic album",
+                    "Synthetic artist", null, 0L, null, null, false, false, null, null));
+            var stage = (Grid)factory.Invoke(window, [albums])!;
+            var host = new Window { Width = 900, Height = 500, Content = stage };
+            try
+            {
+                host.Show();
+                Dispatcher.UIThread.RunJobs();
+                var navigation = (StackPanel)stage.Children[0];
+                var next = (Button)navigation.Children[1];
+                var viewport = (Grid)stage.Children[1];
+                var flow = (AlbumCoverFlowPanel)viewport.Children.Single();
+                var identities = flow.Children.ToArray();
+                void CheckCenter()
+                {
+                    var center = flow.Children.OfType<Border>()
+                        .SingleOrDefault(item => item.Child is Control { IsHitTestVisible: true });
+                    Check(center?.Child is Control { IsHitTestVisible: true, IsEnabled: true },
+                        "Recommendation stage did not retain an interactive center album.");
+                    Check(flow.Children.OfType<Border>().Count(item => item.IsVisible && item.Opacity > 0.02) == count &&
+                        flow.Children.OfType<Border>().Where(item => item.IsVisible && item.Opacity > 0.02)
+                            .Select(item => ((ContentRow)((Control)item.Child!).DataContext!).Id)
+                            .Distinct().Count() == count,
+                        "A small recommendation stage omitted or repeated an album.");
+                    Check(flow.Children.OfType<Border>().Where(item => !ReferenceEquals(item, center))
+                        .All(item => item.Child is Control card &&
+                            !card.IsEnabled &&
+                            KeyboardNavigation.GetTabNavigation(card) == KeyboardNavigationMode.None),
+                        "A preview album still permits tab navigation into its actions.");
+                    Check(viewport.Children.Count == 1 && ReferenceEquals(viewport.Children[0], flow) &&
+                        flow.Children.SequenceEqual(identities),
+                        "Recommendation navigation replaced its persistent panel or album controls.");
+                }
+
+                CheckCenter();
+                if (count == 1)
+                {
+                    Check(!next.IsEnabled, "Single-album recommendation stage enabled navigation.");
+                    continue;
+                }
+
+                Check(next.Focus(NavigationMethod.Tab), "Recommendation stage arrow could not receive focus.");
+                for (var step = 0; step < 3; step++)
+                {
+                    next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Check(next.IsFocused, "Recommendation stage arrow lost focus during navigation.");
+                    Check(flow.IsMoving && flow.Children.OfType<Border>().All(shell =>
+                            shell.Child is Control { IsHitTestVisible: false, IsEnabled: false } card &&
+                            KeyboardNavigation.GetTabNavigation(card) == KeyboardNavigationMode.None),
+                        "A moving recommendation album still accepts action or keyboard input.");
+                    var deadline = Stopwatch.StartNew();
+                    while (flow.IsMoving && deadline.Elapsed < TimeSpan.FromSeconds(5))
+                    {
+                        // Headless RunJobs does not advance native dispatcher timer
+                        // scheduling. Exercise the timer's production frame adapter
+                        // with real elapsed time while checking arrow focus.
+                        flow.AdvanceAnimation();
+                        Dispatcher.UIThread.RunJobs();
+                        Thread.Sleep(5);
+                    }
+                    Check(!flow.IsMoving, "Recommendation stage did not finish its transition.");
+                    Check(next.IsFocused, "Recommendation stage arrow lost focus after navigation.");
+                    CheckCenter();
+                }
+
+                var previousIndex = flow.SelectedIndex;
+                settings.ReduceMotion = true;
+                next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(!flow.IsMoving && flow.SelectedIndex != previousIndex &&
+                    ReferenceEquals(viewport.Children.Single(), flow),
+                    "Enabling reduced motion did not immediately update the persistent recommendation stage.");
+                Check(next.IsFocused, "Recommendation stage arrow lost focus with reduced motion enabled.");
+                CheckCenter();
+            }
+            finally
+            {
+                host.Content = null;
+                host.Close();
+            }
+        }
+        var emptyAlbums = Activator.CreateInstance(typeof(List<>).MakeGenericType(albumType))!;
+        var populatedAlbums = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(albumType))!;
+        foreach (var id in Enumerable.Range(1, 2))
+            populatedAlbums.Add(Activator.CreateInstance(albumType, (long)id, "Synthetic album",
+                "Synthetic artist", null, 0L, null, null, false, false, null, null));
+        settings.DashboardRecommendationStageView = true;
+        var build = typeof(MainWindow).GetMethod("DashboardBuildRecommendations", flags)!;
+        var publish = typeof(MainWindow).GetMethod("PublishDashboardSection", flags)!;
+        var recommendationIndex = (int)typeof(MainWindow)
+            .GetField("DashboardRecommendationsSection", BindingFlags.Static | BindingFlags.NonPublic)!
+            .GetRawConstantValue()!;
+        var sections = (ContentControl[])typeof(MainWindow).GetField("_dashboardSections", flags)!.GetValue(window)!;
+        var section = sections[recommendationIndex];
+        void Publish(int version, object? albums = null) =>
+            publish.Invoke(window, [recommendationIndex, version, (Action)(() => build.Invoke(window, [albums ?? emptyAlbums, true]))]);
+        Publish(1);
+        var narrowHost = new Window { Width = 340, Height = 350, Content = section };
+        try
+        {
+            narrowHost.Show();
+            narrowHost.SetRenderScaling(2);
+            Dispatcher.UIThread.RunJobs();
+            var filters = section.GetVisualDescendants().OfType<WrapPanel>()
+                .Single(panel => panel.Children.OfType<StackPanel>()
+                    .Count(item => item.GetVisualDescendants().OfType<ComboBox>().Any()) == 2);
+            Check(filters.Children.Select(child => child.Bounds.Y).Distinct().Count() > 1 &&
+                filters.Children.All(child => child.Bounds.Right <= filters.Bounds.Width + 1),
+                "Recommendation filters did not wrap within the narrow dashboard.");
+            var selectors = filters.GetVisualDescendants().OfType<ComboBox>().ToArray();
+            Check(AutomationProperties.GetLabeledBy(selectors[0]) is TextBlock period &&
+                period.Text == LocalizationManager.Current.RecommendationPeriodLabel &&
+                AutomationProperties.GetLabeledBy(selectors[1]) is TextBlock mood &&
+                mood.Text == LocalizationManager.Current.RecommendationMoodLabel,
+                "Recommendation filters did not expose their visible labels.");
+            foreach (var selector in selectors)
+            {
+                var label = (TextBlock)AutomationProperties.GetLabeledBy(selector)!;
+                var labelBottom = label.TranslatePoint(new Point(0, label.Bounds.Height), filters)!.Value.Y;
+                var selectorTop = selector.TranslatePoint(default, filters)!.Value.Y;
+                Check(label.IsVisible && label.Bounds.Height > 0 && labelBottom <= selectorTop + 1,
+                    "A wrapped recommendation selector lost its label above the control.");
+            }
+            Check(ControlAutomationPeer.CreatePeerForElement(selectors[0])?.GetName() ==
+                    LocalizationManager.Current.RecommendationPeriodLabel &&
+                ControlAutomationPeer.CreatePeerForElement(selectors[1])?.GetName() ==
+                    LocalizationManager.Current.RecommendationMoodLabel,
+                "Recommendation filter peers did not announce their purpose.");
+            narrowHost.Width = 860;
+            Dispatcher.UIThread.RunJobs();
+            var modeSwitch = filters.Children.OfType<Border>().Single();
+            var modeCenter = modeSwitch.TranslatePoint(new Point(0, modeSwitch.Bounds.Height / 2), filters)!.Value.Y;
+            Check(selectors.All(selector => Math.Abs(modeCenter - selector.TranslatePoint(
+                    new Point(0, selector.Bounds.Height / 2), filters)!.Value.Y) <= 1),
+                "The recommendation view switch did not align with the actual ComboBox centers.");
+            Check(selectors[1].Focus(NavigationMethod.Tab), "Recommendation filter could not receive focus.");
+            Publish(2);
+            Check(narrowHost.FocusManager!.GetFocusedElement() is ComboBox focused &&
+                focused.Name == selectors[1].Name && !ReferenceEquals(focused, selectors[1]),
+                "Recommendation refresh did not restore focus to the matching filter.");
+            var mode = section.GetVisualDescendants().OfType<RadioButton>()
+                .Single(item => item.Name == "RecommendationStageMode");
+            Check(mode.Focus(NavigationMethod.Tab), "Recommendation mode switch could not receive focus.");
+            Publish(3);
+            Check(narrowHost.FocusManager.GetFocusedElement() is RadioButton focusedMode &&
+                focusedMode.Name == mode.Name && !ReferenceEquals(focusedMode, mode),
+                "Recommendation refresh did not restore focus to the matching mode switch.");
+            Publish(4, populatedAlbums);
+            Dispatcher.UIThread.RunJobs();
+            foreach (var name in new[] { "RecommendationStagePrevious", "RecommendationStageNext" })
+            {
+                var arrow = section.GetVisualDescendants().OfType<Button>().Single(item => item.Name == name);
+                Check(arrow.Focus(NavigationMethod.Tab), "Recommendation stage arrow could not receive focus before refresh.");
+                Publish(name == "RecommendationStagePrevious" ? 5 : 6, populatedAlbums);
+                Check(narrowHost.FocusManager.GetFocusedElement() is Button focusedArrow &&
+                    focusedArrow.Name == name && !ReferenceEquals(focusedArrow, arrow),
+                    "Recommendation refresh did not restore focus to the matching stage arrow.");
+            }
+            Publish(7);
+            Check(narrowHost.FocusManager.GetFocusedElement() is RadioButton fallbackMode &&
+                fallbackMode.Name == "RecommendationStageMode" && fallbackMode.IsChecked == true,
+                "Recommendation refresh did not return focus to Stage when its arrows disappeared.");
+            var retained = section.Content;
+            var setLoading = typeof(MainWindow).GetMethod("SetRecommendationFilterLoading", flags)!;
+            var notice = section.GetVisualDescendants().OfType<TextBlock>()
+                .Single(item => item.Name == "RecommendationLoadingStatus");
+            setLoading.Invoke(window, [true]);
+            Check(notice.IsVisible && notice.Text == LocalizationManager.Current.RecommendationLoading &&
+                AutomationProperties.GetLiveSetting(notice) == AutomationLiveSetting.Polite &&
+                ReferenceEquals(retained, section.Content), "Recommendation loading replaced content or lacked a live notice.");
+            setLoading.Invoke(window, [false]);
+            Check(!notice.IsVisible, "Recommendation loading notice did not clear.");
+        }
+        finally
+        {
+            narrowHost.Content = null;
+            narrowHost.Close();
+        }
+        Console.WriteLine("PASS: recommendation stage center, keyboard focus and narrow filter wrapping");
+
+        static void Check(bool condition, string message)
+        {
+            if (!condition)
+                throw new InvalidOperationException(message);
         }
     }
 

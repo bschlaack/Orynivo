@@ -138,9 +138,10 @@ public partial class MainWindow
     /// <param name="statsKey">Captured calendar and listening options.</param>
     /// <param name="recommendationKey">Captured recommendation options.</param>
     /// <param name="canPublish">Original navigation/generation guard.</param>
+    /// <param name="canPublishRecommendations">Optional independent recommendation-filter ownership guard.</param>
     /// <returns>A task completing after optional cache publication.</returns>
     private async Task RestoreDashboardPreviewAsync(string identity, string statsKey,
-        string recommendationKey, Func<bool> canPublish)
+        string recommendationKey, Func<bool> canPublish, Func<bool>? canPublishRecommendations = null)
     {
         if (_dashboardSections.Skip(DashboardMediaSection).All(section => section.Content is not null)) return;
         var summaryTask = ReadViewPreviewAsync<DashboardLibrarySummary>(identity, "dashboard-summary");
@@ -163,7 +164,8 @@ public partial class MainWindow
             PublishDashboardSection(DashboardMediaSection, new { history, Albums = DashboardAlbumDisplayInputs(albums) }, () =>
                 DashboardBuildMediaOverview(entries, media.Thumbs, media.Favorites, albums));
         }
-        if (recommendationsTask.Result is { } recommendations && _dashboardSections[DashboardRecommendationsSection].Content is null)
+        if ((canPublishRecommendations?.Invoke() ?? true) &&
+            recommendationsTask.Result is { } recommendations && _dashboardSections[DashboardRecommendationsSection].Content is null)
         {
             var albums = RestorePreviewAlbums(recommendations);
             PublishDashboardSection(DashboardRecommendationsSection, new

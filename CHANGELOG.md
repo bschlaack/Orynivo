@@ -4,6 +4,45 @@ All notable changes to Orynivo are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.50.5] - 2026-12-09
+
+### Added
+
+- Add a perspective CoverFlow stage for Dashboard recommendations. Live album
+  cards move continuously between depth positions, turn toward the viewer and
+  rise into the center; reduced motion uses the same spatial end positions.
+
+### Fixed
+
+- Keep Dashboard replay and shared card hover borders at a constant width to
+  prevent layout jitter. Adapt recommendation stage density to the available
+  width, reserve the full transformed card height, and center the filter boxes
+  vertically with the List/Stage switch.
+
+- Refresh Dashboard recommendation filters and retries independently of the
+  other sections, and reflow retained data without catalog reads on resize. Keep
+  recommendations from available sources when another source fails, with a
+  localized partial-results notice and retry action.
+
+- Distinguish failed initial Dashboard recommendations from successful empty
+  results, and use neutral retry guidance in all interface languages.
+
+- Keep prior Dashboard recommendations visible when a refresh fails and show a
+  localized error with a retry action, including a failed initial load. Preserve
+  keyboard focus when retrying.
+
+- Preserve focus on Dashboard recommendation controls during refresh, show when
+  filter results are loading, and prevent input on crossfading cards. Return
+  focus to the selected view mode if refreshed results remove the stage arrow.
+
+- Label the Dashboard recommendation filters, retain focus when their results
+  refresh, and keep preview album actions out of the tab order.
+
+- Keep the featured album interactive when Dashboard has one or two album
+  recommendations. Preserve keyboard focus while paging through the stage and
+  wrap recommendation filters in narrow windows. Switch albums immediately when
+  reduced motion is enabled.
+
 ## [0.50.4] - 2026-12-07
 
 ### Fixed

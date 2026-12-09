@@ -2,7 +2,7 @@
 
 ## Task Orchestration
 
-- Use sub-agents whenever a task has meaningful work that can be delegated and
+- Use cheaper sub-agents, e.g. luna, whenever a task has meaningful work that can be delegated and
   sub-agents are available. Run independent subtasks in parallel where practical
   and give each sub-agent a clearly bounded scope.
 - Select a lower-cost model than the orchestrator for each sub-agent when one is

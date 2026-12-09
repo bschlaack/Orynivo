@@ -12,6 +12,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
@@ -43,6 +44,16 @@ namespace Orynivo;
 /// </summary>
 public partial class MainWindow : Window
 {
+    private bool _dashboardRecommendationFilterLoading;
+    private bool _dashboardRecommendationRefreshFailed;
+    private bool _dashboardRecommendationRefreshPartial;
+    /// <summary>Keeps an existing recovery action visible while its retry is loading.</summary>
+    private bool _dashboardRecommendationRecoveryLoading;
+    /// <summary>Owns loading cleanup independently of data-publication validity.</summary>
+    private object? _dashboardRecommendationLoadingOwner;
+    private TextBlock? _dashboardRecommendationStatus;
+    private Button? _dashboardRecommendationRetry;
+    private long _dashboardRecommendationFilterVersion;
     /// <summary>A recently added album for the dashboard, from the local library or a remote server.</summary>
     /// <param name="Id">Album identifier within its source library.</param>
     /// <param name="Title">Album title.</param>
@@ -127,10 +138,30 @@ public partial class MainWindow : Window
     private void InvalidateDashboardCatalogCache() =>
         Interlocked.Increment(ref _dashboardCatalogGeneration);
 
-    private async Task<List<DashboardAlbum>> LoadDashboardRecommendationsAsync(
+    /// <summary>A ranked recommendation result with explicit source completeness.</summary>
+    /// <param name="Albums">Usable albums ranked against the local listening history.</param>
+    /// <param name="IsPartial">Whether one or more remote sources failed.</param>
+    private sealed record DashboardRecommendationResult(List<DashboardAlbum> Albums, bool IsPartial);
+
+    /// <summary>Ranks local and healthy remote candidates against a captured history period and mood.</summary>
+    /// <param name="metrics">Optional sanitized phase measurements.</param>
+    /// <returns>Ranked albums and whether any remote source failed.</returns>
+    private async Task<DashboardRecommendationResult> LoadDashboardRecommendationsAsync(
         DashboardBuildMetrics? metrics = null)
     {
-        var since = _dashboardRecommendationPeriod switch
+        var period = _dashboardRecommendationPeriod;
+        var mood = _dashboardRecommendationMood;
+        var servers = (_settings.OrynivoServers ?? []).Select(server => new OrynivoServerSettings
+        {
+            Id = server.Id,
+            Name = server.Name,
+            BaseUrl = server.BaseUrl,
+            ApiKey = server.ApiKey,
+            ProfileId = server.ProfileId,
+            StreamingFormat = server.StreamingFormat,
+            StreamingBitrateKbps = server.StreamingBitrateKbps
+        }).ToList();
+        var since = period switch
         {
             RecommendationPeriod.LastWeek => DateTimeOffset.Now.AddDays(-7).ToUnixTimeSeconds(),
             RecommendationPeriod.LastMonth => DateTimeOffset.Now.AddDays(-30).ToUnixTimeSeconds(),
@@ -164,17 +195,15 @@ public partial class MainWindow : Window
                 album.AverageBpm)).ToList();
 
         var remoteTimer = Stopwatch.StartNew();
-        var remoteTasks = (_settings.OrynivoServers ?? [])
-            .Select(server => (Server: server, Task: _orynivoClient.GetRecommendationAlbumsAsync(server)))
+        var remoteTasks = servers
+            .Select(server => (Server: server, Task: _orynivoClient.GetRecommendationAlbumsStrictAsync(server)))
             .ToList();
-        try
+        try { await Task.WhenAll(remoteTasks.Select(item => item.Task)); }
+        catch (Exception)
         {
-            await Task.WhenAll(remoteTasks.Select(item => item.Task));
+            // WhenAll observes every source failure; successful sources remain usable.
         }
-        catch
-        {
-            // Individual client calls return empty results when a server is unavailable.
-        }
+        var isPartial = remoteTasks.Any(item => !item.Task.IsCompletedSuccessfully);
 
         foreach (var (server, task) in remoteTasks)
         {
@@ -202,7 +231,7 @@ public partial class MainWindow : Window
         candidates = MergeDashboardRecommendationCandidates(candidates);
 
         if (localProfile.Genres.Count == 0)
-            return [];
+            return new DashboardRecommendationResult([], isPartial);
 
         var maximumGenreSeconds = Math.Max(1, localProfile.Genres.Max(item => item.Seconds));
         var genreWeights = localProfile.Genres
@@ -215,7 +244,7 @@ public partial class MainWindow : Window
             .Select(item => RecommendationAlbumKey(item.Album, item.Artist))
             .ToHashSet(StringComparer.Ordinal);
 
-        return candidates
+        var albums = candidates
             .Select(candidate =>
             {
                 var genreScore = SplitRecommendationGenres(candidate.Genres)
@@ -226,7 +255,7 @@ public partial class MainWindow : Window
                     return (Candidate: candidate, Score: 0d);
 
                 var moodFactor = RecommendationMoodFactor(
-                    _dashboardRecommendationMood,
+                    mood,
                     candidate.Genres,
                     candidate.AverageBpm);
                 var heardFactor = played.Contains(RecommendationAlbumKey(
@@ -243,6 +272,7 @@ public partial class MainWindow : Window
             .Select(item => item.Candidate.Album)
             .Take(20)
             .ToList();
+        return new DashboardRecommendationResult(albums, isPartial);
     }
 
     private static IEnumerable<string> SplitRecommendationGenres(string? genres) =>
@@ -347,10 +377,14 @@ public partial class MainWindow : Window
     private static bool ContainsAny(string value, params string[] tokens) =>
         tokens.Any(token => value.Contains(token, StringComparison.Ordinal));
 
-    private void DashboardBuildRecommendations(List<DashboardAlbum> albums)
+    /// <summary>Builds recommendations or recovery controls without implying a successful empty result.</summary>
+    /// <param name="albums">The last successfully resolved recommendation albums.</param>
+    /// <param name="hasCompletedResult">Whether a successful result exists, including an empty result.</param>
+    private void DashboardBuildRecommendations(List<DashboardAlbum> albums, bool hasCompletedResult = true)
     {
         var period = new ComboBox
         {
+            Name = "RecommendationPeriodFilter",
             MinWidth = 150,
             Height = 30,
             ItemsSource = new[]
@@ -365,6 +399,7 @@ public partial class MainWindow : Window
 
         var mood = new ComboBox
         {
+            Name = "RecommendationMoodFilter",
             MinWidth = 150,
             Height = 30,
             ItemsSource = new[]
@@ -381,6 +416,7 @@ public partial class MainWindow : Window
 
         var listMode = new RadioButton
         {
+            Name = "RecommendationListMode",
             GroupName = "DashboardRecommendationViewMode",
             Content = LocalizationManager.Current.RecommendationListView,
             Theme = FindResource<ControlTheme>("ViewModeRadioTheme"),
@@ -390,6 +426,7 @@ public partial class MainWindow : Window
         };
         var stageMode = new RadioButton
         {
+            Name = "RecommendationStageMode",
             GroupName = "DashboardRecommendationViewMode",
             Content = LocalizationManager.Current.RecommendationStageView,
             Theme = FindResource<ControlTheme>("ViewModeRadioTheme"),
@@ -399,6 +436,8 @@ public partial class MainWindow : Window
         };
         var modeSwitch = new Border
         {
+            VerticalAlignment = VerticalAlignment.Bottom,
+            MinHeight = 44,
             Padding = new Thickness(3),
             Background = FindResource<IBrush>("AppButtonBrush"),
             BorderBrush = FindResource<IBrush>("AppButtonBorderBrush"),
@@ -410,17 +449,57 @@ public partial class MainWindow : Window
                 Children = { listMode, stageMode }
             }
         };
-        var filters = new StackPanel
+        var filters = new WrapPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            Children = { period, mood, modeSwitch }
+            ItemSpacing = 8,
+            LineSpacing = 8,
+            Children =
+            {
+                LabelRecommendationFilter(period, LocalizationManager.Current.RecommendationPeriodLabel),
+                LabelRecommendationFilter(mood, LocalizationManager.Current.RecommendationMoodLabel),
+                modeSwitch
+            }
+        };
+        modeSwitch.SizeChanged += (_, _) =>
+        {
+            // Compare the input boxes with the switch itself, rather than with
+            // their label-and-input groups, including larger localized text.
+            foreach (var group in filters.Children.OfType<StackPanel>())
+                if (group.Children.LastOrDefault() is Border inputRow)
+                    inputRow.MinHeight = Math.Max(44, modeSwitch.Bounds.Height);
         };
 
-        var contentHost = new Border();
+        var contentHost = new Border { Name = "RecommendationContent" };
+        var loadingStatus = new TextBlock
+        {
+            Name = "RecommendationLoadingStatus",
+            Text = LocalizationManager.Current.RecommendationLoading,
+            Foreground = FindResource<IBrush>("AppSecondaryTextBrush"),
+            FontSize = ResolveFontSize("FontSizeMeta"),
+            TextWrapping = TextWrapping.Wrap,
+            IsVisible = _dashboardRecommendationFilterLoading
+        };
+        AutomationProperties.SetLiveSetting(loadingStatus, AutomationLiveSetting.Polite);
+        var retry = new Button
+        {
+            Name = "RecommendationRetry",
+            Content = LocalizationManager.Current.LibraryLoadRetry,
+            IsVisible = _dashboardRecommendationRefreshFailed,
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        retry.Click += async (_, _) =>
+        {
+            if (retry.IsKeyboardFocusWithin)
+                period.Focus(NavigationMethod.Tab);
+            await RefreshRecommendationFiltersAsync();
+        };
+        _dashboardRecommendationStatus = loadingStatus;
+        _dashboardRecommendationRetry = retry;
+        SetRecommendationFilterLoading(_dashboardRecommendationFilterLoading);
         void ApplyViewMode()
         {
-            contentHost.Child = albums.Count == 0
+            contentHost.Child = !hasCompletedResult ? null : albums.Count == 0
                 ? DashboardNoDataText(LocalizationManager.Current.RecommendationNoMatches)
                 : _settings.DashboardRecommendationStageView
                     ? DashboardCreateRecommendationStage(albums)
@@ -447,209 +526,86 @@ public partial class MainWindow : Window
         DashboardPanel.Children.Add(DashboardBuildMediaSectionCard(
             LocalizationManager.Current.AlbumRecommendations,
             null,
-            contentHost,
+            new StackPanel { Spacing = 6, Children = { loadingStatus, retry, contentHost } },
             null,
             filters));
     }
 
-    /// <summary>Builds the tall cover-flow stage used by Dashboard album recommendations.</summary>
-    /// <param name="albums">Ranked recommendation albums.</param>
-    /// <returns>A stage with circular previous/next navigation.</returns>
+    /// <summary>Groups a recommendation selector with its wrapping visible and accessible label.</summary>
+    /// <param name="selector">The filter selector.</param>
+    /// <param name="text">The localized filter label.</param>
+    /// <returns>The label and selector as a single wrapping item.</returns>
+    private StackPanel LabelRecommendationFilter(ComboBox selector, string text)
+    {
+        var label = new TextBlock
+        {
+            Text = text,
+            FontSize = ResolveFontSize("FontSizeCaption"),
+            Foreground = FindResource<IBrush>("AppSecondaryTextBrush"),
+            TextWrapping = TextWrapping.Wrap
+        };
+        AutomationProperties.SetLabeledBy(selector, label);
+        AutomationProperties.SetName(selector, text);
+        selector.VerticalAlignment = VerticalAlignment.Center;
+        return new StackPanel
+        {
+            Spacing = 4,
+            Children =
+            {
+                label,
+                new Border { MinHeight = 44, Child = selector }
+            }
+        };
+    }
+
+    /// <summary>Builds a live perspective cover-flow stage with continuous album movement.</summary>
+    /// <param name="albums">Ranked recommendation albums with their original source context.</param>
+    /// <returns>The spatial stage and its accessible previous/next actions.</returns>
     private Control DashboardCreateRecommendationStage(IReadOnlyList<DashboardAlbum> albums)
     {
         _dashboardRecommendationStageIndex = Math.Clamp(
-            _dashboardRecommendationStageIndex,
-            0,
-            Math.Max(0, albums.Count - 1));
+            _dashboardRecommendationStageIndex, 0, Math.Max(0, albums.Count - 1));
         var stage = new Grid
         {
-            Height = 430,
             ClipToBounds = true,
-            RowDefinitions =
-            {
-                new RowDefinition(GridLength.Auto),
-                new RowDefinition(new GridLength(1, GridUnitType.Star))
-            }
+            RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto) }
         };
         var title = LocalizationManager.Current.AlbumRecommendations;
         var previous = DashboardCreateCarouselButton(forward: false, title);
         var next = DashboardCreateCarouselButton(forward: true, title);
+        previous.Name = "RecommendationStagePrevious";
+        next.Name = "RecommendationStageNext";
         previous.Width = next.Width = 32;
         previous.Height = next.Height = 32;
         previous.IsEnabled = next.IsEnabled = albums.Count > 1;
-        var navigation = new StackPanel
+        stage.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Center,
             Spacing = 8,
             Margin = new Thickness(0, 2, 0, 8),
             Children = { previous, next }
-        };
-        stage.Children.Add(navigation);
-
-        var viewport = new Grid { ClipToBounds = true };
+        });
+        var template = FindResource<IDataTemplate>("AlbumArtworkCardTemplate");
+        var flow = new Orynivo.Controls.AlbumCoverFlowPanel(albums.Count,
+            index =>
+            {
+                var card = template is null ? new Border() : BuildRecentAlbumCard(albums[index], template);
+                card.Margin = new Thickness(0);
+                return card;
+            },
+            index => _dashboardRecommendationStageIndex = index,
+            () => MotionPreferences.ShouldAnimate(_settings.ReduceMotion));
+        flow.Name = "RecommendationCoverFlow";
+        AutomationProperties.SetName(flow, title);
+        flow.SelectIndex(_dashboardRecommendationStageIndex);
+        var viewport = new Grid { ClipToBounds = true, Children = { flow } };
         Grid.SetRow(viewport, 1);
         stage.Children.Add(viewport);
-        var moving = false;
-        Grid? deck = null;
-        deck = DashboardBuildRecommendationStageDeck(
-            albums,
-            _dashboardRecommendationStageIndex,
-            direction => _ = MoveAsync(direction));
-        viewport.Children.Add(deck);
-
-        async Task MoveAsync(int direction)
-        {
-            if (moving || albums.Count < 2)
-                return;
-            moving = true;
-            previous.IsEnabled = next.IsEnabled = false;
-            var oldDeck = deck!;
-            _dashboardRecommendationStageIndex =
-                (_dashboardRecommendationStageIndex + direction + albums.Count) % albums.Count;
-            var newDeck = DashboardBuildRecommendationStageDeck(
-                albums,
-                _dashboardRecommendationStageIndex,
-                nextDirection => _ = MoveAsync(nextDirection));
-            newDeck.Opacity = 0;
-            var oldMotion = new TransformGroup();
-            var oldRotate = new RotateTransform();
-            var oldTranslate = new TranslateTransform();
-            oldMotion.Children.Add(oldRotate);
-            oldMotion.Children.Add(oldTranslate);
-            oldDeck.RenderTransform = oldMotion;
-            oldDeck.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
-            var newMotion = new TransformGroup();
-            var newRotate = new RotateTransform { Angle = direction * 2.5 };
-            var newTranslate = new TranslateTransform { X = direction * 110 };
-            newMotion.Children.Add(newRotate);
-            newMotion.Children.Add(newTranslate);
-            newDeck.RenderTransform = newMotion;
-            newDeck.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
-            viewport.Children.Add(newDeck);
-
-            var frameCount = MotionPreferences.ResolveStepCount(_settings.ReduceMotion, 15);
-            for (var frame = 1; frame <= frameCount; frame++)
-            {
-                var progress = frame / (double)frameCount;
-                var eased = 1 - Math.Pow(1 - progress, 3);
-                oldDeck.Opacity = 1 - eased;
-                oldTranslate.X = -direction * 110 * eased;
-                oldRotate.Angle = -direction * 2.5 * eased;
-                newDeck.Opacity = eased;
-                newTranslate.X = direction * 110 * (1 - eased);
-                newRotate.Angle = direction * 2.5 * (1 - eased);
-                await Task.Delay(16);
-            }
-
-            viewport.Children.Remove(oldDeck);
-            deck = newDeck;
-            moving = false;
-            previous.IsEnabled = next.IsEnabled = true;
-        }
-
-        previous.Click += (_, e) =>
-        {
-            e.Handled = true;
-            _ = MoveAsync(-1);
-        };
-        next.Click += (_, e) =>
-        {
-            e.Handled = true;
-            _ = MoveAsync(1);
-        };
+        previous.Click += (_, args) => { args.Handled = true; flow.MoveBy(-1); };
+        next.Click += (_, args) => { args.Handled = true; flow.MoveBy(1); };
         return stage;
     }
-
-    /// <summary>Builds one static five-position frame of the recommendation stage.</summary>
-    /// <param name="albums">Ranked recommendation albums.</param>
-    /// <param name="centerIndex">Index shown in the center.</param>
-    /// <param name="move">Callback receiving minus one or plus one when a side album is selected.</param>
-    /// <returns>The arranged cover deck.</returns>
-    private Grid DashboardBuildRecommendationStageDeck(
-        IReadOnlyList<DashboardAlbum> albums,
-        int centerIndex,
-        Action<int> move)
-    {
-        var deck = new Grid
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Center,
-            ColumnDefinitions =
-            {
-                new ColumnDefinition(new GridLength(0.7, GridUnitType.Star)),
-                new ColumnDefinition(new GridLength(0.9, GridUnitType.Star)),
-                new ColumnDefinition(new GridLength(1.25, GridUnitType.Star)),
-                new ColumnDefinition(new GridLength(0.9, GridUnitType.Star)),
-                new ColumnDefinition(new GridLength(0.7, GridUnitType.Star))
-            }
-        };
-        var template = FindResource<IDataTemplate>("AlbumArtworkCardTemplate");
-        if (template is null)
-            return deck;
-
-        var usedIndices = new HashSet<int>();
-        for (var offset = -2; offset <= 2; offset++)
-        {
-            var albumIndex = (centerIndex + offset + albums.Count) % albums.Count;
-            if (!usedIndices.Add(albumIndex))
-                continue;
-
-            var isCenter = offset == 0;
-            var distance = Math.Abs(offset);
-            var card = BuildRecentAlbumCard(albums[albumIndex], template);
-            card.IsHitTestVisible = isCenter;
-            var scale = distance switch
-            {
-                0 => 1.18,
-                1 => 0.88,
-                _ => 0.68
-            };
-            var transforms = new TransformGroup();
-            transforms.Children.Add(new ScaleTransform
-            {
-                ScaleX = scale * (isCenter ? 1 : 0.78),
-                ScaleY = scale
-            });
-            transforms.Children.Add(new SkewTransform
-            {
-                AngleY = offset < 0 ? -7 : offset > 0 ? 7 : 0
-            });
-            transforms.Children.Add(new RotateTransform
-            {
-                Angle = offset < 0 ? 3.5 : offset > 0 ? -3.5 : 0
-            });
-            card.RenderTransform = transforms;
-            card.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
-
-            var host = new Border
-            {
-                MinWidth = isCenter ? 230 : 150,
-                Height = isCenter ? 350 : distance == 1 ? 310 : 270,
-                Opacity = isCenter ? 1 : distance == 1 ? 0.78 : 0.42,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                Cursor = new Cursor(isCenter ? StandardCursorType.Arrow : StandardCursorType.Hand),
-                Child = card,
-                ZIndex = 10 - distance
-            };
-            if (!isCenter)
-            {
-                var direction = Math.Sign(offset);
-                host.PointerPressed += (_, e) =>
-                {
-                    if (e.GetCurrentPoint(host).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed)
-                        return;
-                    e.Handled = true;
-                    move(direction);
-                };
-            }
-            Grid.SetColumn(host, offset + 2);
-            deck.Children.Add(host);
-        }
-        return deck;
-    }
-
     private async void DashboardRecommendationPeriod_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (sender is not ComboBox { SelectedIndex: >= 0 } box ||
@@ -658,7 +614,7 @@ public partial class MainWindow : Window
             return;
         }
         _dashboardRecommendationPeriod = (RecommendationPeriod)box.SelectedIndex;
-        await BuildDashboardAsync();
+        await RefreshRecommendationFiltersAsync();
     }
 
     private async void DashboardRecommendationMood_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -669,6 +625,146 @@ public partial class MainWindow : Window
             return;
         }
         _dashboardRecommendationMood = (RecommendationMood)box.SelectedIndex;
-        await BuildDashboardAsync();
+        await RefreshRecommendationFiltersAsync();
+    }
+
+    /// <summary>Refreshes only recommendations while retaining cards and ownership of other Dashboard sections.</summary>
+    /// <returns>The latest recommendation-only refresh operation.</returns>
+    private async Task RefreshRecommendationFiltersAsync()
+    {
+        if (_currentTopLevelTag != "Dashboard" || !DashboardScrollViewer.IsVisible ||
+            !HasConfiguredLibrarySources)
+            return;
+        var version = ++_dashboardRecommendationFilterVersion;
+        var buildVersion = _dashboardBuildVersion;
+        var generation = Volatile.Read(ref _dashboardCatalogGeneration);
+        var rootRequest = _topLevelViewLoads.CaptureCurrent();
+        var restoreContext = _navigationRestores.Context;
+        var period = _dashboardRecommendationPeriod;
+        var mood = _dashboardRecommendationMood;
+        var previewVersion = Volatile.Read(ref _previewConfigurationVersion);
+        var previewIdentity = ViewPreviewIdentity();
+        var recommendationKey = $"dashboard-recommendations;{period};{mood}";
+        bool CanPublish() => version == _dashboardRecommendationFilterVersion &&
+            buildVersion == _dashboardBuildVersion &&
+            generation == Volatile.Read(ref _dashboardCatalogGeneration) &&
+            period == _dashboardRecommendationPeriod && mood == _dashboardRecommendationMood &&
+            _topLevelViewLoads.IsCurrent(rootRequest) &&
+            (restoreContext is null || _navigationRestores.IsCurrent(restoreContext)) &&
+            _currentTopLevelTag == "Dashboard" && DashboardScrollViewer.IsVisible;
+        var task = ShareDashboardRefreshAsync("recommendations", () => LoadDashboardRecommendationsAsync());
+        try
+        {
+            await PublishDashboardRecommendationsAsync(task, period, mood, CanPublish,
+                previewIdentity, recommendationKey, previewVersion);
+        }
+        catch (Exception) { /* The publication helper already exposes localized recovery controls. */ }
+    }
+
+    /// <summary>Publishes a current recommendation outcome and persists only complete successful results.</summary>
+    /// <param name="task">Observed source work, potentially shared with another refresh.</param>
+    /// <param name="period">Captured listening-history window.</param>
+    /// <param name="mood">Captured ranking preference.</param>
+    /// <param name="canPublish">Enclosing build, filter, catalog, and navigation ownership guard.</param>
+    /// <param name="previewIdentity">Captured source/profile preview identity.</param>
+    /// <param name="recommendationKey">Captured filter-specific preview key.</param>
+    /// <param name="previewVersion">Captured preview configuration generation.</param>
+    /// <returns>A task completing after the source outcome has been observed.</returns>
+    private async Task PublishDashboardRecommendationsAsync(
+        Task<DashboardRecommendationResult> task,
+        RecommendationPeriod period,
+        RecommendationMood mood,
+        Func<bool> canPublish,
+        string previewIdentity,
+        string recommendationKey,
+        int previewVersion)
+    {
+        var loadingOwner = new object();
+        if (canPublish())
+        {
+            _dashboardRecommendationLoadingOwner = loadingOwner;
+            _dashboardRecommendationRecoveryLoading = _dashboardRecommendationRefreshFailed ||
+                _dashboardRecommendationRefreshPartial ||
+                (_dashboardRecommendationFilterLoading && _dashboardRecommendationRecoveryLoading);
+            _dashboardRecommendationRefreshFailed = false;
+            _dashboardRecommendationRefreshPartial = false;
+            SetRecommendationFilterLoading(true);
+        }
+        try
+        {
+            var result = await task;
+            if (!canPublish()) return;
+            if (result.IsPartial && result.Albums.Count == 0)
+            {
+                PublishFailure();
+                return;
+            }
+            var albums = result.Albums;
+            _dashboardRecommendationRefreshFailed = false;
+            _dashboardRecommendationRefreshPartial = result.IsPartial;
+            PublishDashboardSection(DashboardRecommendationsSection, new
+            {
+                Albums = DashboardAlbumDisplayInputs(albums),
+                Period = period,
+                Mood = mood,
+                result.IsPartial,
+                _settings.DashboardRecommendationStageView
+            }, () => DashboardBuildRecommendations(albums));
+            if (!result.IsPartial)
+                SaveViewPreview(previewIdentity, recommendationKey, SavePreviewAlbums(albums), previewVersion);
+        }
+        catch (Exception)
+        {
+            if (canPublish()) PublishFailure();
+            throw;
+        }
+        finally
+        {
+            if (ReferenceEquals(_dashboardRecommendationLoadingOwner, loadingOwner))
+            {
+                _dashboardRecommendationLoadingOwner = null;
+                if (!canPublish())
+                {
+                    // Catalog/navigation invalidation rejects data, but the same loading
+                    // owner must still release its retained controls for a fresh retry.
+                    _dashboardRecommendationRefreshFailed = true;
+                    _dashboardRecommendationRefreshPartial = false;
+                }
+                SetRecommendationFilterLoading(false);
+            }
+        }
+
+        void PublishFailure()
+        {
+            _dashboardRecommendationRefreshFailed = true;
+            _dashboardRecommendationRefreshPartial = false;
+            if (_dashboardSections[DashboardRecommendationsSection].Content is null)
+                PublishDashboardSection(DashboardRecommendationsSection,
+                    new { RecommendationRefreshFailed = true },
+                    () => DashboardBuildRecommendations([], hasCompletedResult: false));
+        }
+    }
+
+    /// <summary>Updates loading, partial-source, and failure recovery notices without replacing cards.</summary>
+    /// <param name="loading">Whether a filter refresh is pending.</param>
+    private void SetRecommendationFilterLoading(bool loading)
+    {
+        _dashboardRecommendationFilterLoading = loading;
+        if (!loading)
+            _dashboardRecommendationRecoveryLoading = false;
+        if (_dashboardRecommendationStatus is { } status)
+        {
+            status.Text = loading ? LocalizationManager.Current.RecommendationLoading
+                : _dashboardRecommendationRefreshFailed ? LocalizationManager.Current.RecommendationRefreshFailed
+                : _dashboardRecommendationRefreshPartial ? LocalizationManager.Current.RecommendationRefreshPartial
+                : LocalizationManager.Current.RecommendationLoading;
+            status.IsVisible = loading || _dashboardRecommendationRefreshFailed || _dashboardRecommendationRefreshPartial;
+            if (_dashboardRecommendationRetry is { } retry)
+            {
+                retry.IsVisible = _dashboardRecommendationRefreshFailed || _dashboardRecommendationRefreshPartial ||
+                    (loading && _dashboardRecommendationRecoveryLoading);
+                retry.IsEnabled = !loading;
+            }
+        }
     }
 }

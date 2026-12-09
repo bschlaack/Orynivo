@@ -1728,7 +1728,38 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   `AppSettings.ArtistArtworkView` preserve the selected main view and entity
   artwork/table modes
 - `AppSettings.DashboardRecommendationStageView` defaults album recommendations
-  to the tall animated cover stage and persists the Dashboard List/Stage choice
+  to the tall perspective cover stage and persists the Dashboard List/Stage
+  choice. `Controls/AlbumCoverFlowPanel` retains native card controls and uses a
+  pinhole camera projection through Avalonia's projective `MatrixTransform`.
+  Rendering follows Avalonia's configured GPU or software backend; it does not
+  depend on the visualizer's separate OpenGL context or rasterized control
+  snapshots. One persistent scene animates horizontal position, depth, Y
+  rotation and lift into the active position. Artwork bindings and input remain
+  on the live cards. The current album keeps the interactive center position in
+  small result sets. Stage density follows viewport width, adding side previews
+  on wide screens instead of distributing five small cards across empty space.
+  Reserve complete transformed card bounds so the bottom borders remain visible.
+  Filter boxes align vertically with the List/Stage switch, with their labels
+  above. Shared card hover styles retain constant border geometry to prevent
+  replay-row jitter. Stage arrows retain focus while paging, and filters wrap in
+  narrow headers. Reduced motion replaces the album immediately without a stage
+  transition. Recommendation filters have visible labels and a live refresh
+  status while prior cards remain visible. Failed reads retain those cards and
+  expose a localized error and retry action. Initial failures do not show the
+  successful no-matches state. Filters, view switches, and stage arrows retain
+  keyboard focus when their section rebuilds. If a stage arrow is no longer
+  available, focus moves to the selected view mode. Side cards are excluded from
+  tab navigation. Card actions accept input again when motion settles; arrow
+  navigation can retarget a pending transition without rebuilding the scene.
+  Filter changes and recommendation retry load only that section. Independent
+  recommendation ownership rejects obsolete filter results without invalidating
+  pending summary, history, media or statistics work. Available-source albums
+  may publish with a localized partial-results notice and retry when another
+  source fails; partial results never become complete persisted previews. A
+  failed read without usable recommendations preserves prior cards instead of
+  presenting a successful empty result. Crossing the column-layout breakpoint
+  reflows retained section data without starting catalog requests or
+  invalidating an in-flight recommendation read.
 - `AppSettings.Volume` and `AppSettings.LastTrackPath` preserve volume and the
   last selected or played track; restoration requires both the file and database
   entry to exist

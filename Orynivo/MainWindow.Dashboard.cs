@@ -184,7 +184,10 @@ public partial class MainWindow : Window
         await BuildDashboardAsync();
     }
 
-    private async void DashboardScrollViewer_OnSizeChanged(object? sender, SizeChangedEventArgs e)
+    /// <summary>Reflows retained Dashboard data without starting new catalog requests.</summary>
+    /// <param name="sender">The resized Dashboard scroll host.</param>
+    /// <param name="e">The updated viewport bounds.</param>
+    private void DashboardScrollViewer_OnSizeChanged(object? sender, SizeChangedEventArgs e)
     {
         // Only the main dashboard re-flows its two-column stats layout; the
         // full-page "show all" views share this surface but must not be replaced.
@@ -192,9 +195,11 @@ public partial class MainWindow : Window
             return;
         _dashboardGreetingDensityUpdate?.Invoke();
         _dashboardMediaDensityUpdate?.Invoke();
-        if (ComputeDashboardTwoColumn() == _dashboardTwoColumnLayout)
+        var twoColumnLayout = ComputeDashboardTwoColumn();
+        if (twoColumnLayout == _dashboardTwoColumnLayout)
             return;
-        await BuildDashboardAsync();
+        _dashboardTwoColumnLayout = twoColumnLayout;
+        RefreshDashboardPresentation();
     }
 
     /// <summary>Decides whether the calendar and top-genre blocks fit side by side.</summary>
@@ -224,6 +229,13 @@ public partial class MainWindow : Window
             _topLevelViewLoads.IsCurrent(rootRequest) &&
             (restoreContext is null || _navigationRestores.IsCurrent(restoreContext)) &&
             _currentTopLevelTag == "Dashboard" && DashboardScrollViewer.IsVisible;
+        var recommendationVersion = ++_dashboardRecommendationFilterVersion;
+        var recommendationPeriod = _dashboardRecommendationPeriod;
+        var recommendationMood = _dashboardRecommendationMood;
+        bool CanPublishRecommendations() => CanPublish() &&
+            recommendationVersion == _dashboardRecommendationFilterVersion &&
+            recommendationPeriod == _dashboardRecommendationPeriod &&
+            recommendationMood == _dashboardRecommendationMood;
         var metrics = new DashboardBuildMetrics(buildVersion);
         var visiblePanel = _dashboardRootPanel ?? DashboardPanel;
         DashboardPanel = visiblePanel;
@@ -269,13 +281,16 @@ public partial class MainWindow : Window
         var month = _dashboardMonth;
         var period = _dashboardStatsPeriod;
         var statsKey = $"dashboard-stats;{period};{year};{month}";
-        var recommendationKey = $"dashboard-recommendations;{_dashboardRecommendationPeriod};{_dashboardRecommendationMood}";
-        await RestoreDashboardPreviewAsync(previewIdentity, statsKey, recommendationKey, CanPublish);
+        var recommendationKey = $"dashboard-recommendations;{recommendationPeriod};{recommendationMood}";
+        await RestoreDashboardPreviewAsync(previewIdentity, statsKey, recommendationKey, CanPublish,
+            CanPublishRecommendations);
         if (!CanPublish()) return;
         var recentAlbumsTask = ShareDashboardRefreshAsync("recent-albums",
             () => metrics.MeasureAsync("recent-albums", () => LoadRecentAlbumsAsync(metrics: metrics)));
-        var recommendationsTask = ShareDashboardRefreshAsync("recommendations",
-            () => metrics.MeasureAsync("recommendations", () => LoadDashboardRecommendationsAsync(metrics)));
+        var recommendationsTask = CanPublishRecommendations()
+            ? ShareDashboardRefreshAsync("recommendations",
+                () => metrics.MeasureAsync("recommendations", () => LoadDashboardRecommendationsAsync(metrics)))
+            : null;
         var recentlyPlayedTask = metrics.MeasureAsync("recently-played", () => LoadRecentlyPlayedAsync(20));
         var localSummaryTask = Task.Run(() =>
         {
@@ -342,17 +357,10 @@ public partial class MainWindow : Window
         }
         async Task RefreshRecommendationsAsync()
         {
-            var albums = await recommendationsTask;
-            if (!CanPublish()) return;
-            PublishDashboardSection(DashboardRecommendationsSection, new
-            {
-                Albums = DashboardAlbumDisplayInputs(albums),
-                _dashboardRecommendationPeriod,
-                _dashboardRecommendationMood,
-                _settings.DashboardRecommendationStageView
-            },
-                () => DashboardBuildRecommendations(albums));
-            SaveViewPreview(previewIdentity, recommendationKey, SavePreviewAlbums(albums), previewVersion);
+            if (recommendationsTask is not null)
+                await PublishDashboardRecommendationsAsync(recommendationsTask,
+                    recommendationPeriod, recommendationMood, CanPublishRecommendations,
+                    previewIdentity, recommendationKey, previewVersion);
         }
         async Task RefreshReplayAsync()
         {

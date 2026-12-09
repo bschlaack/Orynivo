@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
 using Orynivo.Library;
@@ -124,11 +125,30 @@ public partial class MainWindow
         DashboardPanel = staging;
         try { build(); }
         finally { DashboardPanel = visible; }
+        var focusedControl = index == DashboardRecommendationsSection &&
+            _dashboardSections[index].Content is Control current
+                ? current.GetVisualDescendants().OfType<Control>()
+                    .FirstOrDefault(control => control.IsKeyboardFocusWithin &&
+                        (control is ComboBox || control.Name is
+                            "RecommendationListMode" or "RecommendationStageMode" or
+                            "RecommendationStagePrevious" or "RecommendationStageNext"))?.Name
+                : null;
         _dashboardSections[index].Content = staging;
         _dashboardSections[index].IsVisible = staging.Children.Count > 0;
         _dashboardSectionFingerprints[index] = fingerprint;
         _dashboardSectionInputs[index] = inputs;
         _dashboardSectionBuilders[index] = build;
+        if (focusedControl is not null)
+        {
+            var controls = staging.GetVisualDescendants().OfType<Control>();
+            var target = controls.FirstOrDefault(control => control.Name == focusedControl && control.IsEnabled);
+            if (target is null && focusedControl is ("RecommendationStagePrevious" or "RecommendationStageNext"))
+            {
+                target = controls.OfType<RadioButton>().FirstOrDefault(control =>
+                    control.IsChecked == true && control.Name is ("RecommendationListMode" or "RecommendationStageMode"));
+            }
+            target?.Focus(NavigationMethod.Tab);
+        }
     }
 
     /// <summary>Fingerprints a Dashboard section's inputs and presentation settings.</summary>
@@ -156,6 +176,14 @@ public partial class MainWindow
     private void ClearDashboardPresentationCache()
     {
         ++_dashboardBuildVersion;
+        ++_dashboardRecommendationFilterVersion;
+        _dashboardRecommendationLoadingOwner = null;
+        _dashboardRecommendationRecoveryLoading = false;
+        _dashboardRecommendationFilterLoading = false;
+        _dashboardRecommendationRefreshFailed = false;
+        _dashboardRecommendationRefreshPartial = false;
+        _dashboardRecommendationStatus = null;
+        _dashboardRecommendationRetry = null;
         _dashboardUpdateHistory = null;
         foreach (var section in _dashboardSections)
             section.Content = null;
@@ -170,6 +198,14 @@ public partial class MainWindow
     /// <summary>Clears and hides Dashboard panels that need a configured source.</summary>
     private void ResetDashboardSectionsForSetup()
     {
+        ++_dashboardRecommendationFilterVersion;
+        _dashboardRecommendationLoadingOwner = null;
+        _dashboardRecommendationRecoveryLoading = false;
+        _dashboardRecommendationFilterLoading = false;
+        _dashboardRecommendationRefreshFailed = false;
+        _dashboardRecommendationRefreshPartial = false;
+        _dashboardRecommendationStatus = null;
+        _dashboardRecommendationRetry = null;
         _dashboardUpdateHistory = null;
         for (var index = DashboardReplaySection; index < _dashboardSections.Length; index++)
         {
