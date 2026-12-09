@@ -246,56 +246,78 @@ public partial class MainWindow : Window
             return;
         }
 
-        StatusTextBlock.Text = LocalizationManager.Current.ArtistInfoDownloading;
-        var language = GetProfileLanguageCode();
-        var profile = await ArtistProfileService.DownloadAsync(
-            artistId,
-            row.Title ?? string.Empty,
-            language,
-            downloadImage: !row.ImageIsManual);
-        byte[]? imageData = null;
-        string? imageMimeType = null;
-        if (!string.IsNullOrWhiteSpace(profile?.ImagePath) && File.Exists(profile.ImagePath))
+        try
         {
-            imageData = await File.ReadAllBytesAsync(profile.ImagePath);
-            imageMimeType = GuessImageMimeType(profile.ImagePath);
-        }
+            StatusTextBlock.Text = LocalizationManager.Current.ArtistInfoDownloading;
+            var language = GetProfileLanguageCode();
+            var profile = await ArtistProfileService.DownloadAsync(
+                artistId,
+                row.Title ?? string.Empty,
+                language,
+                downloadImage: !row.ImageIsManual);
+            if (profile is null)
+            {
+                // A definitive no-result must never upload empty values over the cached server profile.
+                StatusTextBlock.Text = LocalizationManager.Current.ArtistInfoNotFound;
+                return;
+            }
 
-        var refreshed = await _orynivoClient.UpdateArtistProfileAsync(
-            server,
-            artistId,
-            profile?.Biography,
-            profile?.SourceUrl,
-            profile?.Language ?? language,
-            imageData,
-            imageMimeType);
-        if (refreshed is null)
-        {
-            StatusTextBlock.Text = LocalizationManager.Current.OrynivoConnectionFailed;
-            return;
-        }
+            byte[]? imageData = null;
+            string? imageMimeType = null;
+            if (!string.IsNullOrWhiteSpace(profile.ImagePath) && File.Exists(profile.ImagePath))
+            {
+                imageData = await File.ReadAllBytesAsync(profile.ImagePath);
+                imageMimeType = GuessImageMimeType(profile.ImagePath);
+            }
 
-        row.Biography = refreshed.Biography;
-        row.SourceUrl = refreshed.SourceUrl;
-        row.ProfileLanguage = refreshed.ProfileLanguage;
-        row.ProfileFetchedAt = refreshed.ProfileFetchedAt;
-        row.ImageIsManual = refreshed.ImageIsManual;
-        if (imageData is not null)
-        {
-            EnsureOrynivoArtistArtworkPaths(server, artistId, row);
-            ApplyRemoteArtwork(row, imageData);
+            var refreshed = await _orynivoClient.UpdateArtistProfileAsync(
+                server,
+                artistId,
+                profile.Biography,
+                profile.SourceUrl,
+                profile.Language,
+                imageData,
+                imageMimeType);
+            if (refreshed is null)
+            {
+                StatusTextBlock.Text = LocalizationManager.Current.OrynivoConnectionFailed;
+                return;
+            }
+
+            row.Biography = refreshed.Biography;
+            row.SourceUrl = refreshed.SourceUrl;
+            row.ProfileLanguage = refreshed.ProfileLanguage;
+            row.ProfileFetchedAt = refreshed.ProfileFetchedAt;
+            row.ImageIsManual = refreshed.ImageIsManual;
+            if (imageData is not null)
+            {
+                EnsureOrynivoArtistArtworkPaths(server, artistId, row);
+                ApplyRemoteArtwork(row, imageData);
+            }
+            else
+            {
+                InvalidateRemoteArtworkCache(row.ArtworkPath);
+                _ = LoadOrynivoArtworkAsync(
+                    row,
+                    OrynivoServerClient.GetArtistArtworkUrl(server, artistId));
+            }
+            DeleteOrynivoArtistListCache(server);
+            StatusTextBlock.Text = string.IsNullOrWhiteSpace(refreshed.Biography)
+                ? LocalizationManager.Current.ArtistInfoNotFound
+                : string.Empty;
         }
-        else
+        catch (ArtistProfileUnavailableException)
         {
-            InvalidateRemoteArtworkCache(row.ArtworkPath);
-            _ = LoadOrynivoArtworkAsync(
-                row,
-                OrynivoServerClient.GetArtistArtworkUrl(server, artistId));
+            StatusTextBlock.Text = LocalizationManager.Current.ArtistInfoUnavailable;
         }
-        DeleteOrynivoArtistListCache(server);
-        StatusTextBlock.Text = string.IsNullOrWhiteSpace(refreshed.Biography)
-            ? LocalizationManager.Current.ArtistInfoNotFound
-            : string.Empty;
+        catch (OperationCanceledException)
+        {
+            StatusTextBlock.Text = LocalizationManager.Current.ArtistInfoUnavailable;
+        }
+        catch
+        {
+            StatusTextBlock.Text = LocalizationManager.Current.ArtistInfoDownloadFailed;
+        }
     }
 
     private static string GuessImageMimeType(string path) =>

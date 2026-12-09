@@ -1919,12 +1919,38 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   uses embedded MusicBrainz IDs or an unambiguous exact MusicBrainz match. The
   Fanart.tv key may only be persisted in `ApplicationCredentialStore`; it must
   never be written to JSON or caches, logged, sent to an Orynivo Server, or
-  exposed to a model. Wikipedia/Last.fm image content is saved through shared
-  serialized stream staging rather than opening the final cache file directly.
-  Transfer failure, cancellation and empty content preserve the previous file;
-  supported MIME and URL-extension fallback behavior remains unchanged. This
-  protects file publication, not the semantic order of older automatic requests
-  against later manual selections or SQLite metadata.
+  exposed to a model. The curated Fanart.tv image is resolved before the
+  Wikipedia/Last.fm image; the provider image is downloaded only when Fanart.tv
+  has no result. The Wikipedia API requests the 1000-px thumbnail and uses the
+  page original only as a fallback. Image transfers accept JPEG, PNG, WebP, GIF
+  and BMP only; SVG, TIFF, PDF and unknown formats are rejected, the transfer is
+  capped at 12 MiB, and image requests use a 60-second timeout. A failed image
+  (HTTP error, timeout, empty or oversized transfer, unsupported format, cache
+  I/O error) keeps the downloaded biography, leaves
+  `ArtistProfileDownload.ImagePath` null and records the reason in
+  `LastImageDiagnostic`. Temporary provider failures (timeouts, transport/JSON
+  failures, HTTP 429/5xx) retry up to two times using `Retry-After` or a bounded
+  backoff with small jitter before surfacing as
+  `ArtistProfileUnavailableException`; `DownloadAsync` returns null only for a
+  definitive no-result, never for a temporary outage. Requests carry a
+  descriptive user agent that includes the project URL. `ArtistProfileMatcher`
+  scores exact and artist-disambiguated titles, tolerates a missing leading
+  article ("The Beatles" versus "Beatles"), and rejects disambiguation, list,
+  work and non-music pages. A biography is accepted only with music-identity
+  evidence in the page description or first extract sentence, so city, album and
+  song articles are not used as artist biographies. A documented stage name is
+  resolved from the first biography lines when they introduce the requested name
+  as an alias (for example "Blümchen" and "Jasmin Wagner"); song or album pages
+  that merely mention it are rejected. Last.fm API error payloads (unknown
+  artist or invalid key) fall back to Wikipedia; transient Last.fm failures also
+  try Wikipedia before `ArtistProfileUnavailableException` is reported.
+  `ArtistImageSearchService.SaveImageStreamAsync` takes an optional maximum byte
+  count and enforces it while staging. Wikipedia/Last.fm image content is saved
+  through shared serialized stream staging rather than opening the final cache
+  file directly. Transfer failure, cancellation and empty content preserve the
+  previous file; supported MIME and URL-extension fallback behavior remains
+  unchanged. This protects file publication, not the semantic order of older
+  automatic requests against later manual selections or SQLite metadata.
 - `Orynivo.Core/Library/ArtistImageSearchService.cs` and
   `Orynivo/ArtistImageSearchWindow.*`: manual artist-image search with an
   editable query; it tries Fanart.tv first when a key is configured and falls
@@ -2284,6 +2310,13 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   unified album strip. Local artwork decoding also stays off the UI thread so
   playback and transport interaction remain responsive.
 - Artist images remain visible even when no biography is available.
+- Artist-profile refresh persists only successful downloads. A null result or a
+  temporary failure must not clear a cached biography, image path, profile
+  language or fetch timestamp. Transient failures show the
+  `ArtistInfoUnavailable` message, definitive no-results keep
+  `ArtistInfoNotFound`, and unknown failures keep `ArtistInfoDownloadFailed`;
+  provider timeouts are not user cancellation. Now-playing, remote-server and
+  context-menu profile refreshes preserve cached data under the same rules.
 - Manual artist-image upload/deletion synchronization copies the original server
   set before local work and retains configured source identity. Recheck after
   lookup, before each remote mutation and before list/artwork cache cleanup.

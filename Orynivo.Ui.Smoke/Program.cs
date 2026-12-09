@@ -73,6 +73,7 @@ internal static class Program
             ViewRefreshWorkflows.Run();
             BrowserOutputReclaimWorkflows.Run();
             CoreAudioProfileWorkflows.Run();
+            ArtistProfileDialogWorkflows.Run();
             if (DenyExternalRequests.Requests != 0)
                 throw new InvalidOperationException("Cached workflows attempted external provider requests.");
             Console.WriteLine("All Windows UI smoke workflows passed.");
@@ -99,6 +100,7 @@ internal sealed class DenyExternalRequests : HttpMessageHandler
         var clients = new[]
         {
             (typeof(ArtistProfileService), "Client"),
+            (typeof(ArtistProfileService), "ImageClient"),
             (typeof(ArtistImageSearchService), "Client"),
             (typeof(FanartTvArtistImageService), "Client"),
             (typeof(OrynivoServerNowPlayingMetadataProvider), "ImageClient"),

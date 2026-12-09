@@ -324,7 +324,30 @@ This file applies to `Orynivo.Core/` and supplements `../AGENTS.md`.
   comparing artist names across local and Orynivo Server catalogs.
 - `ArtistProfileService` accepts `de`, `en`, `fr`, `es`, `ru`, `zh`, and `hi`
   profile language codes; supported UI languages must not silently fall back to
-  another language.
+  another language. Wikipedia/Last.fm profiles prefer the 1000-px Wikipedia
+  thumbnail and use the page original only as a fallback. Image downloads accept
+  JPEG, PNG, WebP, GIF and BMP only, reject SVG/TIFF/PDF and unknown formats,
+  cap transfers at 12 MiB and use a 60-second image timeout. An image failure
+  (HTTP error, timeout, empty or oversized transfer, unsupported format, cache
+  I/O error) must never discard an already downloaded biography:
+  `ArtistProfileDownload.ImagePath` stays `null` and `LastImageDiagnostic`
+  explains the image failure. Temporary provider failures (timeouts,
+  transport/JSON failures, HTTP 429/5xx) retry at most twice with `Retry-After`
+  or a bounded backoff with small jitter and then surface as
+  `ArtistProfileUnavailableException`; `DownloadAsync` returns `null` only for a
+  definitive no-result. Requests carry a descriptive user agent including the
+  project URL. `ArtistProfileMatcher` scores exact and artist-disambiguated
+  titles, tolerates a missing leading article ("The Beatles" versus "Beatles"),
+  rejects disambiguation/list/work/non-music pages and requires music-identity
+  evidence in the page description or first extract sentence before a biography
+  is accepted. `ArtistProfileMatcher` also resolves a documented stage name when
+  the first biography lines introduce the requested name as an alias (for
+  example "Blümchen" and "Jasmin Wagner") and rejects song or album pages that
+  merely mention it. Last.fm API error payloads (unknown artist or invalid key)
+  fall back to Wikipedia; transient Last.fm failures also try Wikipedia before
+  `ArtistProfileUnavailableException` is reported.
+  `ArtistImageSearchService.SaveImageStreamAsync` accepts an optional maximum
+  byte count and enforces it while staging.
 - Local artist browsing is album-artist-centered. The scanner records whether
   `ALBUMARTIST` was missing, imports supported compilation flags, and
   `AudioDatabase.ReconcileAlbumArtists` resolves the complete album before the
@@ -336,24 +359,25 @@ This file applies to `Orynivo.Core/` and supplements `../AGENTS.md`.
 - `FanartTvArtistImageService` uses a known MusicBrainz artist ID or an
   unambiguous exact MusicBrainz name match, accepts only HTTPS `artistthumb`
   URLs, bounds image downloads, and never includes the Fanart.tv API key in
-  diagnostics. `ArtistProfileService` prefers that image only when automatic
-  image refresh is allowed; manual artist images must remain untouched.
-  `ArtistImageSearchService` owns writes and explicit deletion of the
-  provider-local `artist-images/<id>.*` cache variants. Cache file stems and
-  save/delete wildcard patterns must use invariant-culture numeric artist IDs,
-  including negative server download cache identities. Shared in-process
-  mutation admission uses canonical data-directory plus artist identity, never
-  logged or persisted. Hold ownership through unique staging, publication and
-  old-format cleanup; remove idle gates after all active/waiting reservations
-  leave. Cancelled waiters must not release another writer. Cancellation before
-  publication and failed publication clean staging and preserve the prior image.
-  Wikipedia/Last.fm profile image downloads must use the same stream staging
-  path; never open the final cache file for direct provider streaming. Keep
-  caller-owned streams open, reject empty transfers before publication, and
-  preserve provider MIME/URL-extension fallback rules. UI callers must await
-  `DeleteImageAsync` or use a worker for legacy deletion. File serialization
-  does not order user intent or make SQLite metadata and cache files
-  transactional, and does not coordinate separate processes.
+  diagnostics. `ArtistProfileService` resolves that curated image before the
+  Wikipedia/Last.fm image and downloads the provider image only when Fanart.tv
+  has no result; it does so only when automatic image refresh is allowed. Manual
+  artist images must remain untouched. `ArtistImageSearchService` owns writes
+  and explicit deletion of the provider-local `artist-images/<id>.*` cache
+  variants. Cache file stems and save/delete wildcard patterns must use
+  invariant-culture numeric artist IDs, including negative server download cache
+  identities. Shared in-process mutation admission uses canonical data-directory
+  plus artist identity, never logged or persisted. Hold ownership through unique
+  staging, publication and old-format cleanup; remove idle gates after all
+  active/waiting reservations leave. Cancelled waiters must not release another
+  writer. Cancellation before publication and failed publication clean staging
+  and preserve the prior image. Wikipedia/Last.fm profile image downloads must
+  use the same stream staging path; never open the final cache file for direct
+  provider streaming. Keep caller-owned streams open, reject empty transfers
+  before publication, and preserve provider MIME/URL-extension fallback rules.
+  UI callers must await `DeleteImageAsync` or use a worker for legacy deletion.
+  File serialization does not order user intent or make SQLite metadata and
+  cache files transactional, and does not coordinate separate processes.
 - Web page fetching must retain SSRF protection, connect-time address checks,
   redirect and size limits, text-only responses, timeouts, and audit logging.
   The loopback/private/link-local/CGNAT/multicast/reserved address

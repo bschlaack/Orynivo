@@ -9,6 +9,53 @@
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource AppSurfaceBrush}"
         Foreground="{DynamicResource AppPrimaryTextBrush}">
+    <Window.Resources>
+        <ControlTheme x:Key="DialogButtonTheme" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource AppButtonBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppButtonTextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AppButtonBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border x:Name="ButtonBorder"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="5"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="Center"
+                                          HorizontalContentAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          VerticalContentAlignment="Center"
+                                          TextBlock.Foreground="{TemplateBinding Foreground}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#ButtonBorder">
+                <Setter Property="Background" Value="{DynamicResource AppButtonHoverBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ Border#ButtonBorder">
+                <Setter Property="Background" Value="{DynamicResource AppButtonPressedBrush}"/>
+            </Style>
+        </ControlTheme>
+        <ControlTheme x:Key="DialogPrimaryButtonTheme"
+                      TargetType="Button"
+                      BasedOn="{StaticResource DialogButtonTheme}">
+            <Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Style Selector="^:pointerover /template/ Border#ButtonBorder">
+                <Setter Property="Background" Value="{DynamicResource AppTransportPlayHoverBrush}"/>
+            </Style>
+            <Style Selector="^:pressed /template/ Border#ButtonBorder">
+                <Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/>
+            </Style>
+        </ControlTheme>
+    </Window.Resources>
     <Grid Margin="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -39,16 +86,16 @@
                     Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     Spacing="8">
-            <Button Width="100"
+            <Button MinWidth="100"
                     Height="36"
-                    Theme="{StaticResource HeaderFilterButtonTheme}"
+                    Padding="20,0"
+                    Theme="{StaticResource DialogButtonTheme}"
                     Content="{DynamicResource L_Cancel}"
                     Click="CancelButton_OnClick"/>
-            <Button Width="150"
+            <Button MinWidth="140"
                     Height="36"
-                    Background="{DynamicResource AppAccentBrush}"
-                    Foreground="{DynamicResource AppAccentTextBrush}"
-                    BorderThickness="0"
+                    Padding="20,0"
+                    Theme="{StaticResource DialogPrimaryButtonTheme}"
                     Content="{DynamicResource L_ArtistProfileSearchLoad}"
                     Click="LoadButton_OnClick"/>
         </StackPanel>

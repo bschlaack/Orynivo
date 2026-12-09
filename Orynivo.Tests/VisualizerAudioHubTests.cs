@@ -8,6 +8,7 @@ namespace Orynivo.Tests;
 /// Verifies the hand-off between the audio players and the visualizer, which is what makes
 /// the window show a picture at all.
 /// </summary>
+[Collection(VisualizerAudioHubCollection.Name)]
 public sealed class VisualizerAudioHubTests
 {
     /// <summary>An inactive hub ignores everything and analyses nothing.</summary>

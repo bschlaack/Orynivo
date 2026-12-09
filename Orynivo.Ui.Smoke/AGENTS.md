@@ -84,6 +84,10 @@ affect the pure desktop unit tests.
   without opening popups, starting the server or populating the token field.
 - Test transport reflow in a bounded host with both scaling factors. Change
   resume action visibility at a fixed width and check both groups' bounds.
+- Check the compiled artist-profile lookup dialog in a bounded host: both action
+  buttons must declare and realize centered horizontal and vertical content,
+  share one baseline/height, and keep reading order. Use the production dialog
+  and localized labels; never open it modally or contact a provider.
 - Directory-add checks replace Settings DirectoryScanner with deterministic
   synthetic delegates before admission. Use only temporary empty folders; never
   invoke the real scanner or picker. Check publication before scan, progress,

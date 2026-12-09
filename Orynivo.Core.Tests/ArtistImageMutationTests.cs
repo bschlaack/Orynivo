@@ -4,6 +4,7 @@ using Xunit;
 namespace Orynivo.Core.Tests;
 
 /// <summary>Verifies serialized artist-cache mutation, cancellation and staging cleanup.</summary>
+[Collection(ArtistImageCacheCollection.Name)]
 public sealed class ArtistImageMutationTests
 {
     private static long _nextId = 1_000_000;
