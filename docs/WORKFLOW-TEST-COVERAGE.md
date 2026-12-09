@@ -1,5 +1,13 @@
 # Workflow verification scopes
 
+Perspective CoverFlow (2026-12-09): geometry tests validate actual homographies,
+finite contours, inverse pointer mapping and intermediate depth/yaw/lift poses.
+Headless workflows retain live card identities through timed movement, circular
+selection, retargeting, resize and detach. Reduced motion must reach the same
+spatial endpoint immediately. Optional synthetic render sequences show the
+actual projected controls; they do not certify GPU frame pacing or a specific
+OpenGL driver. GPU use follows Avalonia's selected rendering backend.
+
 Dashboard layout (2026-12-09): `--dashboard-layout` exercises actual compiled
 card hover styles through headless pointer input, selector/switch alignment,
 adaptive stage density, unique album identities and complete transformed card

@@ -16,6 +16,7 @@ using Avalonia.Interactivity;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Orynivo;
+using Orynivo.Controls;
 using Orynivo.Library;
 using Orynivo.Localization;
 using Orynivo.Streaming;
@@ -332,21 +333,27 @@ internal static class ViewRefreshWorkflows
                 var navigation = (StackPanel)stage.Children[0];
                 var next = (Button)navigation.Children[1];
                 var viewport = (Grid)stage.Children[1];
+                var flow = (AlbumCoverFlowPanel)viewport.Children.Single();
+                var identities = flow.Children.ToArray();
                 void CheckCenter()
                 {
-                    var deck = (Grid)viewport.Children[0];
-                    var center = deck.Children.OfType<Border>()
+                    var center = flow.Children.OfType<Border>()
                         .SingleOrDefault(item => item.Child is Control { IsHitTestVisible: true });
-                    Check(center?.Child is Control { IsHitTestVisible: true },
+                    Check(center?.Child is Control { IsHitTestVisible: true, IsEnabled: true },
                         "Recommendation stage did not retain an interactive center album.");
-                    Check(deck.Children.OfType<Border>().Count() == count &&
-                        deck.Children.OfType<Border>().Select(item => ((ContentRow)((Control)item.Child!).DataContext!).Id)
+                    Check(flow.Children.OfType<Border>().Count(item => item.IsVisible && item.Opacity > 0.02) == count &&
+                        flow.Children.OfType<Border>().Where(item => item.IsVisible && item.Opacity > 0.02)
+                            .Select(item => ((ContentRow)((Control)item.Child!).DataContext!).Id)
                             .Distinct().Count() == count,
                         "A small recommendation stage omitted or repeated an album.");
-                    Check(deck.Children.OfType<Border>().Where(item => !ReferenceEquals(item, center))
+                    Check(flow.Children.OfType<Border>().Where(item => !ReferenceEquals(item, center))
                         .All(item => item.Child is Control card &&
+                            !card.IsEnabled &&
                             KeyboardNavigation.GetTabNavigation(card) == KeyboardNavigationMode.None),
                         "A preview album still permits tab navigation into its actions.");
+                    Check(viewport.Children.Count == 1 && ReferenceEquals(viewport.Children[0], flow) &&
+                        flow.Children.SequenceEqual(identities),
+                        "Recommendation navigation replaced its persistent panel or album controls.");
                 }
 
                 CheckCenter();
@@ -361,25 +368,31 @@ internal static class ViewRefreshWorkflows
                 {
                     next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Check(next.IsFocused, "Recommendation stage arrow lost focus during navigation.");
-                    Check(viewport.Children.Count == 2 && viewport.Children.All(child => !child.IsEnabled),
-                        "A crossfading recommendation deck still accepts input.");
+                    Check(flow.IsMoving && flow.Children.OfType<Border>().All(shell =>
+                            shell.Child is Control { IsHitTestVisible: false, IsEnabled: false } card &&
+                            KeyboardNavigation.GetTabNavigation(card) == KeyboardNavigationMode.None),
+                        "A moving recommendation album still accepts action or keyboard input.");
                     var deadline = Stopwatch.StartNew();
-                    while (viewport.Children.Count != 1 && deadline.Elapsed < TimeSpan.FromSeconds(5))
+                    while (flow.IsMoving && deadline.Elapsed < TimeSpan.FromSeconds(5))
                     {
+                        // Headless RunJobs does not advance native dispatcher timer
+                        // scheduling. Exercise the timer's production frame adapter
+                        // with real elapsed time while checking arrow focus.
+                        flow.AdvanceAnimation();
                         Dispatcher.UIThread.RunJobs();
                         Thread.Sleep(5);
                     }
-                    Check(viewport.Children.Count == 1, "Recommendation stage did not finish its transition.");
-                    Check(viewport.Children[0].IsEnabled, "The new recommendation deck remained disabled.");
+                    Check(!flow.IsMoving, "Recommendation stage did not finish its transition.");
                     Check(next.IsFocused, "Recommendation stage arrow lost focus after navigation.");
                     CheckCenter();
                 }
 
-                var previousDeck = viewport.Children[0];
+                var previousIndex = flow.SelectedIndex;
                 settings.ReduceMotion = true;
                 next.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Check(viewport.Children.Count == 1 && !ReferenceEquals(viewport.Children[0], previousDeck),
-                    "Enabling reduced motion did not immediately replace the recommendation stage deck.");
+                Check(!flow.IsMoving && flow.SelectedIndex != previousIndex &&
+                    ReferenceEquals(viewport.Children.Single(), flow),
+                    "Enabling reduced motion did not immediately update the persistent recommendation stage.");
                 Check(next.IsFocused, "Recommendation stage arrow lost focus with reduced motion enabled.");
                 CheckCenter();
             }

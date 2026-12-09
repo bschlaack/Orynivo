@@ -4,9 +4,13 @@ All notable changes to Orynivo are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.50.5] - 2026-12-09
 
 ### Added
+
+- Add a perspective CoverFlow stage for Dashboard recommendations. Live album
+  cards move continuously between depth positions, turn toward the viewer and
+  rise into the center; reduced motion uses the same spatial end positions.
 
 ### Fixed
 

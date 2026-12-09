@@ -558,23 +558,17 @@ public partial class MainWindow : Window
         };
     }
 
-    /// <summary>Builds the tall cover-flow stage used by Dashboard album recommendations.</summary>
-    /// <param name="albums">Ranked recommendation albums.</param>
-    /// <returns>A stage with circular previous/next navigation.</returns>
+    /// <summary>Builds a live perspective cover-flow stage with continuous album movement.</summary>
+    /// <param name="albums">Ranked recommendation albums with their original source context.</param>
+    /// <returns>The spatial stage and its accessible previous/next actions.</returns>
     private Control DashboardCreateRecommendationStage(IReadOnlyList<DashboardAlbum> albums)
     {
         _dashboardRecommendationStageIndex = Math.Clamp(
-            _dashboardRecommendationStageIndex,
-            0,
-            Math.Max(0, albums.Count - 1));
+            _dashboardRecommendationStageIndex, 0, Math.Max(0, albums.Count - 1));
         var stage = new Grid
         {
             ClipToBounds = true,
-            RowDefinitions =
-            {
-                new RowDefinition(GridLength.Auto),
-                new RowDefinition(GridLength.Auto)
-            }
+            RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto) }
         };
         var title = LocalizationManager.Current.AlbumRecommendations;
         var previous = DashboardCreateCarouselButton(forward: false, title);
@@ -584,330 +578,34 @@ public partial class MainWindow : Window
         previous.Width = next.Width = 32;
         previous.Height = next.Height = 32;
         previous.IsEnabled = next.IsEnabled = albums.Count > 1;
-        var navigation = new StackPanel
+        stage.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Center,
             Spacing = 8,
             Margin = new Thickness(0, 2, 0, 8),
             Children = { previous, next }
-        };
-        stage.Children.Add(navigation);
-
-        var viewport = new Grid { ClipToBounds = true };
+        });
+        var template = FindResource<IDataTemplate>("AlbumArtworkCardTemplate");
+        var flow = new Orynivo.Controls.AlbumCoverFlowPanel(albums.Count,
+            index =>
+            {
+                var card = template is null ? new Border() : BuildRecentAlbumCard(albums[index], template);
+                card.Margin = new Thickness(0);
+                return card;
+            },
+            index => _dashboardRecommendationStageIndex = index,
+            () => MotionPreferences.ShouldAnimate(_settings.ReduceMotion));
+        flow.Name = "RecommendationCoverFlow";
+        AutomationProperties.SetName(flow, title);
+        flow.SelectIndex(_dashboardRecommendationStageIndex);
+        var viewport = new Grid { ClipToBounds = true, Children = { flow } };
         Grid.SetRow(viewport, 1);
         stage.Children.Add(viewport);
-        var moving = false;
-        var transitionVersion = 0;
-        var viewportWidth = 0d;
-        Grid? incomingDeck = null;
-        Grid? deck = null;
-        deck = DashboardBuildRecommendationStageDeck(
-            albums,
-            _dashboardRecommendationStageIndex,
-            direction => _ = MoveAsync(direction));
-        viewport.Children.Add(deck);
-
-        void CompleteMove(Grid newDeck)
-        {
-            viewport.Children.Clear();
-            viewport.Children.Add(newDeck);
-            newDeck.Opacity = 1;
-            newDeck.RenderTransform = null;
-            newDeck.IsEnabled = true;
-            deck = newDeck;
-            incomingDeck = null;
-            moving = false;
-        }
-
-        viewport.SizeChanged += (_, _) =>
-        {
-            if (Math.Abs(viewport.Bounds.Width - viewportWidth) < 0.5)
-                return;
-            viewportWidth = viewport.Bounds.Width;
-            if (incomingDeck is { } pending)
-            {
-                // Settle the admitted album before both frames reflow. The
-                // old animation must never remove or disable a resized frame.
-                transitionVersion++;
-                CompleteMove(pending);
-            }
-        };
-        viewport.DetachedFromVisualTree += (_, _) =>
-        {
-            transitionVersion++;
-            if (incomingDeck is { } pending)
-                CompleteMove(pending);
-        };
-
-        async Task MoveAsync(int direction)
-        {
-            if (moving || albums.Count < 2)
-                return;
-            moving = true;
-            var version = ++transitionVersion;
-            var oldDeck = deck!;
-            _dashboardRecommendationStageIndex =
-                (_dashboardRecommendationStageIndex + direction + albums.Count) % albums.Count;
-            var newDeck = DashboardBuildRecommendationStageDeck(
-                albums,
-                _dashboardRecommendationStageIndex,
-                nextDirection => _ = MoveAsync(nextDirection));
-            if (!MotionPreferences.ShouldAnimate(_settings.ReduceMotion))
-            {
-                CompleteMove(newDeck);
-                return;
-            }
-
-            incomingDeck = newDeck;
-            oldDeck.IsEnabled = false;
-            newDeck.IsEnabled = false;
-            newDeck.Opacity = 0;
-            var oldMotion = new TransformGroup();
-            var oldRotate = new RotateTransform();
-            var oldTranslate = new TranslateTransform();
-            oldMotion.Children.Add(oldRotate);
-            oldMotion.Children.Add(oldTranslate);
-            oldDeck.RenderTransform = oldMotion;
-            oldDeck.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
-            var newMotion = new TransformGroup();
-            var newRotate = new RotateTransform { Angle = direction * 2.5 };
-            const double travel = 24;
-            var newTranslate = new TranslateTransform { X = direction * travel };
-            newMotion.Children.Add(newRotate);
-            newMotion.Children.Add(newTranslate);
-            newDeck.RenderTransform = newMotion;
-            newDeck.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
-            viewport.Children.Add(newDeck);
-
-            const int frameCount = 15;
-            for (var frame = 1; frame <= frameCount; frame++)
-            {
-                if (version != transitionVersion)
-                    return;
-                var progress = frame / (double)frameCount;
-                var eased = 1 - Math.Pow(1 - progress, 3);
-                oldDeck.Opacity = 1 - eased;
-                oldTranslate.X = -direction * travel * eased;
-                oldRotate.Angle = -direction * 2.5 * eased;
-                newDeck.Opacity = eased;
-                newTranslate.X = direction * travel * (1 - eased);
-                newRotate.Angle = direction * 2.5 * (1 - eased);
-                await Task.Delay(16);
-            }
-
-            if (version == transitionVersion)
-                CompleteMove(newDeck);
-        }
-
-        previous.Click += (_, e) =>
-        {
-            e.Handled = true;
-            _ = MoveAsync(-1);
-        };
-        next.Click += (_, e) =>
-        {
-            e.Handled = true;
-            _ = MoveAsync(1);
-        };
+        previous.Click += (_, args) => { args.Handled = true; flow.MoveBy(-1); };
+        next.Click += (_, args) => { args.Handled = true; flow.MoveBy(1); };
         return stage;
     }
-
-    /// <summary>Builds a measured recommendation frame with up to four pairs of side previews.</summary>
-    /// <param name="albums">Ranked recommendation albums.</param>
-    /// <param name="centerIndex">Index shown in the center.</param>
-    /// <param name="move">Callback receiving minus one or plus one when a side album is selected.</param>
-    /// <returns>The arranged cover deck.</returns>
-    private Grid DashboardBuildRecommendationStageDeck(
-        IReadOnlyList<DashboardAlbum> albums,
-        int centerIndex,
-        Action<int> move)
-    {
-        var deck = new Grid
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        var template = FindResource<IDataTemplate>("AlbumArtworkCardTemplate");
-        if (template is null)
-            return deck;
-
-        // Build each bound card only once. Width changes rearrange these controls
-        // without reading the catalog, replacing the active album, or reloading art.
-        var cards = new List<(int Offset, Control Card, Border Host, ScaleTransform Scale)>();
-        var usedIndices = new HashSet<int>();
-        foreach (var offset in new[] { 0, -1, 1, -2, 2, -3, 3, -4, 4 })
-        {
-            if (albums.Count == 0)
-                break;
-            var albumIndex = ((centerIndex + offset) % albums.Count + albums.Count) % albums.Count;
-            if (!usedIndices.Add(albumIndex))
-                continue;
-
-            var isCenter = offset == 0;
-            var distance = Math.Abs(offset);
-            var card = BuildRecentAlbumCard(albums[albumIndex], template);
-            card.Margin = new Thickness(0);
-            card.HorizontalAlignment = HorizontalAlignment.Center;
-            card.VerticalAlignment = VerticalAlignment.Center;
-            card.IsHitTestVisible = isCenter;
-            if (!isCenter)
-                KeyboardNavigation.SetTabNavigation(card, KeyboardNavigationMode.None);
-            var scale = new ScaleTransform();
-            var transforms = new TransformGroup();
-            transforms.Children.Add(scale);
-            transforms.Children.Add(new SkewTransform
-            {
-                AngleY = offset < 0 ? -7 : offset > 0 ? 7 : 0
-            });
-            transforms.Children.Add(new RotateTransform
-            {
-                Angle = offset < 0 ? 3.5 : offset > 0 ? -3.5 : 0
-            });
-            card.RenderTransform = transforms;
-            card.RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative);
-
-            var host = new Border
-            {
-                Opacity = distance switch { 0 => 1, 1 => 0.84, 2 => 0.69, 3 => 0.54, _ => 0.42 },
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                Cursor = new Cursor(isCenter ? StandardCursorType.Arrow : StandardCursorType.Hand),
-                Child = card,
-                ZIndex = 10 - distance,
-                RenderTransform = new TranslateTransform()
-            };
-            if (!isCenter)
-            {
-                var direction = Math.Sign(offset);
-                host.PointerPressed += (_, e) =>
-                {
-                    if (e.GetCurrentPoint(host).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed)
-                        return;
-                    e.Handled = true;
-                    move(direction);
-                };
-            }
-            deck.Children.Add(host);
-            cards.Add((offset, card, host, scale));
-        }
-
-        var previousWidth = double.NaN;
-        var arranging = false;
-        void ArrangeCards()
-        {
-            if (arranging || cards.Count == 0)
-                return;
-            arranging = true;
-            try
-            {
-                var width = deck.Bounds.Width > 0 ? deck.Bounds.Width : 340;
-                var cardWidth = 180d;
-                var cardHeight = 276d;
-                foreach (var (_, card, _, _) in cards)
-                {
-                    card.Measure(new Size(cardWidth, double.PositiveInfinity));
-                    cardHeight = Math.Max(cardHeight, card.DesiredSize.Height);
-                }
-
-                // Include the complete template root, rather than a stretched
-                // host's guessed height. The same transform drives rendering
-                // and the footprint calculation, including skew and rotation.
-                (double Width, double Height) Footprint(int distance, double growth)
-                {
-                    var item = cards.First(entry => Math.Abs(entry.Offset) == distance);
-                    var baseScale = distance switch
-                    {
-                        0 => 1.18, 1 => 0.95, 2 => 0.88, 3 => 0.81, _ => 0.74
-                    };
-                    item.Scale.ScaleX = baseScale * growth * (distance == 0 ? 1 : 0.9);
-                    item.Scale.ScaleY = baseScale * growth;
-                    var matrix = item.Card.RenderTransform!.Value;
-                    var points = new[]
-                    {
-                        new Point(-cardWidth / 2, -cardHeight / 2),
-                        new Point(cardWidth / 2, -cardHeight / 2),
-                        new Point(-cardWidth / 2, cardHeight / 2),
-                        new Point(cardWidth / 2, cardHeight / 2)
-                    }.Select(matrix.Transform).ToArray();
-                    return (points.Max(point => point.X) - points.Min(point => point.X),
-                        points.Max(point => point.Y) - points.Min(point => point.Y));
-                }
-
-                var maxDistance = cards.Max(entry => Math.Abs(entry.Offset));
-                const double overlap = 18;
-                const double edgeReserve = 4;
-                const double travel = 24;
-                var turn = Math.Sin(2.5 * Math.PI / 180);
-                (double Width, double Height, double[] Centers) Geometry(int pairs, double growth)
-                {
-                    var center = Footprint(0, growth);
-                    var span = center.Width;
-                    var height = center.Height;
-                    var centers = new double[pairs + 1];
-                    var previous = center.Width;
-                    for (var distance = 1; distance <= pairs; distance++)
-                    {
-                        var footprint = Footprint(distance, growth);
-                        centers[distance] = centers[distance - 1] +
-                            (previous + footprint.Width) / 2 - overlap * growth;
-                        span = 2 * centers[distance] + footprint.Width;
-                        height = Math.Max(height, footprint.Height);
-                        previous = footprint.Width;
-                    }
-                    // Both outgoing and incoming decks turn around the frame
-                    // center. Reserve their corner sweep and horizontal travel.
-                    return (span + height * turn + 2 * (travel + edgeReserve),
-                        height + span * turn + 2 * edgeReserve, centers);
-                }
-
-                var pairs = 0;
-                for (var candidate = 1; candidate <= maxDistance; candidate++)
-                {
-                    if (Geometry(candidate, 1).Width > width)
-                        break;
-                    pairs = candidate;
-                }
-                var baseline = Geometry(pairs, 1);
-                var growth = Math.Clamp((width - 2 * (travel + edgeReserve)) /
-                    (baseline.Width - 2 * (travel + edgeReserve)), 0.5, 1.5);
-                var geometry = Geometry(pairs, growth);
-                deck.Height = Math.Ceiling(geometry.Height);
-                foreach (var (offset, card, host, scale) in cards)
-                {
-                    var distance = Math.Abs(offset);
-                    host.IsVisible = distance <= pairs;
-                    if (!host.IsVisible)
-                        continue;
-                    var baseScale = distance switch
-                    {
-                        0 => 1.18, 1 => 0.95, 2 => 0.88, 3 => 0.81, _ => 0.74
-                    };
-                    scale.ScaleX = baseScale * growth * (distance == 0 ? 1 : 0.9);
-                    scale.ScaleY = baseScale * growth;
-                    host.Width = cardWidth;
-                    host.Height = cardHeight;
-                    ((TranslateTransform)host.RenderTransform!).X =
-                        Math.Sign(offset) * geometry.Centers[distance];
-                }
-                previousWidth = width;
-            }
-            finally
-            {
-                arranging = false;
-            }
-        }
-
-        deck.SizeChanged += (_, _) =>
-        {
-            if (Math.Abs(deck.Bounds.Width - previousWidth) >= 0.5)
-                ArrangeCards();
-        };
-        deck.Loaded += (_, _) => ArrangeCards();
-        ArrangeCards();
-        return deck;
-    }
-
     private async void DashboardRecommendationPeriod_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (sender is not ComboBox { SelectedIndex: >= 0 } box ||
