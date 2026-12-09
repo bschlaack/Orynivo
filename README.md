@@ -1149,6 +1149,7 @@ FFmpeg.
   image, language and fetch timestamp; only successful downloads replace them.
   Documented stage names resolve to their civil-name page (for example
   "Blümchen" to "Jasmin Wagner"), and Last.fm errors fall back to Wikipedia.
+  Configured Fanart.tv images are preferred over Wikipedia/Last.fm images.
 - Manually selected artist images are retained across profile refreshes,
   renames, and artist merges
 - Manual artist-image synchronization retains its original server connections,

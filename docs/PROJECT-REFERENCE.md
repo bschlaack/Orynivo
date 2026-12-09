@@ -1919,12 +1919,14 @@ WavPack metadata, PCM/DSD caps and an empty eligible candidate set.
   uses embedded MusicBrainz IDs or an unambiguous exact MusicBrainz match. The
   Fanart.tv key may only be persisted in `ApplicationCredentialStore`; it must
   never be written to JSON or caches, logged, sent to an Orynivo Server, or
-  exposed to a model. The Wikipedia API requests the 1000-px thumbnail and uses
-  the page original only as a fallback. Image transfers accept JPEG, PNG, WebP,
-  GIF and BMP only; SVG, TIFF, PDF and unknown formats are rejected, the
-  transfer is capped at 12 MiB, and image requests use a 60-second timeout. A
-  failed image (HTTP error, timeout, empty or oversized transfer, unsupported
-  format, cache I/O error) keeps the downloaded biography, leaves
+  exposed to a model. The curated Fanart.tv image is resolved before the
+  Wikipedia/Last.fm image; the provider image is downloaded only when Fanart.tv
+  has no result. The Wikipedia API requests the 1000-px thumbnail and uses the
+  page original only as a fallback. Image transfers accept JPEG, PNG, WebP, GIF
+  and BMP only; SVG, TIFF, PDF and unknown formats are rejected, the transfer is
+  capped at 12 MiB, and image requests use a 60-second timeout. A failed image
+  (HTTP error, timeout, empty or oversized transfer, unsupported format, cache
+  I/O error) keeps the downloaded biography, leaves
   `ArtistProfileDownload.ImagePath` null and records the reason in
   `LastImageDiagnostic`. Temporary provider failures (timeouts, transport/JSON
   failures, HTTP 429/5xx) retry up to two times using `Retry-After` or a bounded

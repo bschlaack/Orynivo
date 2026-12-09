@@ -122,6 +122,7 @@ public static class ArtistProfileService
     /// <param name="apiClient">Optional HTTP client used for text provider requests.</param>
     /// <param name="imageClient">Optional HTTP client used for image transfers.</param>
     /// <param name="requestSpacing">Optional minimum interval between provider requests.</param>
+    /// <param name="fanartDownloader">Optional curated-image downloader used by tests.</param>
     /// <returns>The downloaded profile, or <see langword="null"/> when no profile was found.</returns>
     internal static async Task<ArtistProfileDownload?> DownloadAsync(
         long artistId,
@@ -135,7 +136,8 @@ public static class ArtistProfileService
         string? fanartTvApiKey,
         HttpClient? apiClient = null,
         HttpClient? imageClient = null,
-        TimeSpan? requestSpacing = null)
+        TimeSpan? requestSpacing = null,
+        Func<long, string, string?, string, CancellationToken, Task<string?>>? fanartDownloader = null)
     {
         if (string.IsNullOrWhiteSpace(artistName))
             return null;
@@ -150,6 +152,32 @@ public static class ArtistProfileService
         var images = imageClient ?? ImageClient;
         var spacing = requestSpacing ?? RequestSpacing;
 
+        // Curated Fanart.tv images are preferred over biography-provider images.
+        // The provider image is only downloaded when Fanart.tv yields no image.
+        string? fanartPath = null;
+        if (downloadImage && !string.IsNullOrWhiteSpace(fanartTvApiKey))
+        {
+            try
+            {
+                fanartPath = await (fanartDownloader ?? DownloadFanartAsync)(
+                    artistId,
+                    lookupName,
+                    musicBrainzArtistId,
+                    fanartTvApiKey,
+                    cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                // A curated-image failure must never discard an available biography.
+                LastImageDiagnostic = $"Fanart.tv: {exception.GetType().Name}";
+            }
+        }
+
+        var downloadProviderImage = downloadImage && fanartPath is null;
         ArtistProfileDownload? result = null;
         if (source == ArtistInfoSource.LastFm)
         {
@@ -157,7 +185,7 @@ public static class ArtistProfileService
             try
             {
                 result = await DownloadFromLastFmAsync(
-                    artistId, lookupName, language, lastFmApiKey, downloadImage,
+                    artistId, lookupName, language, lastFmApiKey, downloadProviderImage,
                     textClient, images, spacing, cancellationToken);
             }
             catch (ArtistProfileUnavailableException exception)
@@ -170,7 +198,7 @@ public static class ArtistProfileService
                 try
                 {
                     result = await DownloadFromWikipediaAsync(
-                        artistId, lookupName, language, downloadImage,
+                        artistId, lookupName, language, downloadProviderImage,
                         textClient, images, spacing, cancellationToken);
                 }
                 catch (ArtistProfileUnavailableException) when (lastFmFailure is not null)
@@ -185,33 +213,12 @@ public static class ArtistProfileService
         else
         {
             result = await DownloadFromWikipediaAsync(
-                artistId, lookupName, language, downloadImage,
+                artistId, lookupName, language, downloadProviderImage,
                 textClient, images, spacing, cancellationToken);
         }
 
-        if (downloadImage && result is not null && !string.IsNullOrWhiteSpace(fanartTvApiKey))
-        {
-            try
-            {
-                var fanartPath = await FanartTvArtistImageService.DownloadBestAsync(
-                    artistId,
-                    lookupName,
-                    musicBrainzArtistId,
-                    apiKey: fanartTvApiKey,
-                    cancellationToken: cancellationToken);
-                if (fanartPath is not null)
-                    result = result with { ImagePath = fanartPath };
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception exception)
-            {
-                // A curated-image failure must never discard an available biography.
-                LastImageDiagnostic = $"Fanart.tv: {exception.GetType().Name}";
-            }
-        }
+        if (result is not null && fanartPath is not null)
+            result = result with { ImagePath = fanartPath };
 
         return result;
     }
@@ -706,6 +713,22 @@ public static class ArtistProfileService
                 artistId, source, mimeType, cancellationToken)
             .ConfigureAwait(false);
     }
+
+    /// <summary>Downloads the preferred curated Fanart.tv artist image.</summary>
+    /// <param name="artistId">Cache identity for the image.</param>
+    /// <param name="artistName">Normalized lookup name.</param>
+    /// <param name="musicBrainzArtistId">Known MusicBrainz artist ID, or <see langword="null"/>.</param>
+    /// <param name="apiKey">Fanart.tv API key.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The published image path, or <see langword="null"/> when no curated image exists.</returns>
+    private static Task<string?> DownloadFanartAsync(
+        long artistId,
+        string artistName,
+        string? musicBrainzArtistId,
+        string apiKey,
+        CancellationToken cancellationToken) =>
+        FanartTvArtistImageService.DownloadBestAsync(
+            artistId, artistName, musicBrainzArtistId, apiKey, cancellationToken);
 
     /// <summary>Downloads and stages one artist image, preserving the biography on every failure.</summary>
     /// <param name="artistId">Cache identity for the image.</param>

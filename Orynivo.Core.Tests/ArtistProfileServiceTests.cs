@@ -39,6 +39,85 @@ public sealed class ArtistProfileServiceTests
         Assert.DoesNotContain(handler.Urls, url => url.StartsWith(OriginalUrl, StringComparison.Ordinal));
     }
 
+    /// <summary>A configured Fanart.tv image is used before the provider image is downloaded.</summary>
+    [Fact]
+    public async Task FanartPreferredBeforeProviderImage()
+    {
+        var handler = new FakeHandler(request =>
+        {
+            if (request.RequestUri!.Host == "de.wikipedia.org")
+                return JsonResponse(SearchPayload(Page("Rammstein", "deutsche Band",
+                    "Rammstein ist eine deutsche Band.", ThumbnailUrl, null)));
+            return ImageResponse([0xFF, 0xD8, 0xFF, 0xE0], "image/jpeg");
+        });
+        using var client = new HttpClient(handler);
+        var fanartPath = Path.Combine(Path.GetTempPath(), "orynivo-fanart-fixture.jpg");
+
+        var result = await DownloadAsync(
+            client,
+            "de",
+            ArtistInfoSource.Wikipedia,
+            downloadImage: true,
+            fanartTvApiKey: "fixture-key",
+            fanartDownloader: (_, _, _, _, _) => Task.FromResult<string?>(fanartPath));
+
+        Assert.NotNull(result);
+        Assert.Equal(fanartPath, result.ImagePath);
+        Assert.DoesNotContain(handler.Urls, url => url.StartsWith(ThumbnailUrl, StringComparison.Ordinal));
+    }
+
+    /// <summary>When Fanart.tv has no image, the provider image is downloaded as fallback.</summary>
+    [Fact]
+    public async Task FanartAbsenceFallsBackToProviderImage()
+    {
+        var handler = new FakeHandler(request =>
+        {
+            if (request.RequestUri!.Host == "de.wikipedia.org")
+                return JsonResponse(SearchPayload(Page("Rammstein", "deutsche Band",
+                    "Rammstein ist eine deutsche Band.", ThumbnailUrl, null)));
+            return ImageResponse([0xFF, 0xD8, 0xFF, 0xE0], "image/jpeg");
+        });
+        using var client = new HttpClient(handler);
+
+        var result = await DownloadAsync(
+            client,
+            "de",
+            ArtistInfoSource.Wikipedia,
+            downloadImage: true,
+            fanartTvApiKey: "fixture-key",
+            fanartDownloader: (_, _, _, _, _) => Task.FromResult<string?>(null));
+
+        Assert.NotNull(result);
+        Assert.NotNull(result.ImagePath);
+        Assert.Contains(handler.Urls, url => url.StartsWith(ThumbnailUrl, StringComparison.Ordinal));
+    }
+
+    /// <summary>A Fanart.tv failure falls back to the provider image without discarding the biography.</summary>
+    [Fact]
+    public async Task FanartFailureFallsBackToProviderImage()
+    {
+        var handler = new FakeHandler(request =>
+        {
+            if (request.RequestUri!.Host == "de.wikipedia.org")
+                return JsonResponse(SearchPayload(Page("Rammstein", "deutsche Band",
+                    "Rammstein ist eine deutsche Band.", ThumbnailUrl, null)));
+            return ImageResponse([0xFF, 0xD8, 0xFF, 0xE0], "image/jpeg");
+        });
+        using var client = new HttpClient(handler);
+
+        var result = await DownloadAsync(
+            client,
+            "de",
+            ArtistInfoSource.Wikipedia,
+            downloadImage: true,
+            fanartTvApiKey: "fixture-key",
+            fanartDownloader: (_, _, _, _, _) => throw new HttpRequestException("Synthetic Fanart outage"));
+
+        Assert.NotNull(result);
+        Assert.NotNull(result.ImagePath);
+        Assert.Contains(handler.Urls, url => url.StartsWith(ThumbnailUrl, StringComparison.Ordinal));
+    }
+
     /// <summary>SVG logos are not published as JPEG artist photos.</summary>
     [Fact]
     public async Task SvgImageKeepsBiographyWithoutPublishing()
@@ -338,7 +417,9 @@ public sealed class ArtistProfileServiceTests
         string language,
         ArtistInfoSource source,
         bool downloadImage,
-        string artistName = ArtistName) =>
+        string artistName = ArtistName,
+        string? fanartTvApiKey = null,
+        Func<long, string, string?, string, CancellationToken, Task<string?>>? fanartDownloader = null) =>
         ArtistProfileService.DownloadAsync(
             artistId: NextId(),
             artistName: artistName,
@@ -348,10 +429,11 @@ public sealed class ArtistProfileServiceTests
             downloadImage: downloadImage,
             cancellationToken: default,
             musicBrainzArtistId: null,
-            fanartTvApiKey: null,
+            fanartTvApiKey: fanartTvApiKey,
             apiClient: client,
             imageClient: client,
-            requestSpacing: TimeSpan.Zero);
+            requestSpacing: TimeSpan.Zero,
+            fanartDownloader: fanartDownloader);
 
     /// <summary>Returns a unique positive cache identity.</summary>
     /// <returns>The next identity.</returns>

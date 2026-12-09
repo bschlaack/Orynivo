@@ -23,6 +23,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Wikipedia artist images prefer the 1000-px thumbnail, and only JPEG, PNG,
   WebP, GIF and BMP up to 12 MiB reach the cache, so unsupported vector or
   document formats are rejected.
+- Configured Fanart.tv images are resolved before the Wikipedia/Last.fm image;
+  the provider image is only downloaded when Fanart.tv has no curated image.
 - Artist stage names now resolve to the page that documents the alias, for
   example "Blümchen" to "Jasmin Wagner"; song and album pages that merely
   mention the alias are rejected.
