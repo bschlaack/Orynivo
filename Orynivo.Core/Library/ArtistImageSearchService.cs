@@ -164,9 +164,10 @@ public static class ArtistImageSearchService
     /// <param name="source">Readable image stream, left open for its owner.</param>
     /// <param name="mimeType">MIME type used to select the cached extension.</param>
     /// <param name="cancellationToken">Cancellation before publication, including staging copy.</param>
+    /// <param name="maximumBytes">Optional maximum copied bytes; larger transfers are rejected before publication.</param>
     /// <returns>The published cache path after complete, nonempty staging.</returns>
     internal static async Task<string> SaveImageStreamAsync(long artistId, Stream source, string? mimeType,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, long? maximumBytes = null)
     {
         var extension = mimeType?.ToLowerInvariant() switch
         {
@@ -188,7 +189,31 @@ public static class ArtistImageSearchService
             await using (var output = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write,
                 FileShare.None, bufferSize: 81920, useAsync: true))
             {
-                await source.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
+                if (maximumBytes is not long maximum)
+                {
+                    await source.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(81920);
+                    try
+                    {
+                        long total = 0;
+                        int read;
+                        while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                        {
+                            total += read;
+                            if (total > maximum)
+                                throw new InvalidDataException("Image stream exceeds the supported size.");
+                            await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                        }
+                    }
+                    finally
+                    {
+                        System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
+                    }
+                }
+
                 if (output.Length == 0) throw new InvalidDataException("Image stream is empty.");
             }
             cancellationToken.ThrowIfCancellationRequested();

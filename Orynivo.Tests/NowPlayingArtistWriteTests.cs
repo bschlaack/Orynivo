@@ -86,6 +86,25 @@ public sealed class NowPlayingArtistWriteTests
         Assert.Equal(0, handler.Uploads);
     }
 
+    /// <summary>A definitive no-result preserves the cached biography and never uploads empty values.</summary>
+    /// <returns>A task completing cached-profile preservation verification.</returns>
+    [Fact]
+    public async Task NullDownloadPreservesCachedBiographyWithoutUpload()
+    {
+        using var handler = new ProfileHandler();
+        using var client = CreateClient(handler);
+        var provider = new OrynivoServerNowPlayingMetadataProvider(Source(), client);
+        var result = await provider.GetArtistProfileForViewAsync(new(701, "Artist"), "en", true,
+            default, () => true, () => true, write => write(),
+            (_, _) => Task.FromResult<ArtistProfileDownload?>(null))
+            .WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal("Cached biography", result?.Biography);
+        Assert.Equal(0, handler.Uploads);
+        // The ordered write refreshes authoritative manual-image state after waiting before the
+        // download policy is fixed, so the cached read and that refresh are both observed.
+        Assert.Equal(2, handler.Reads);
+    }
+
     /// <summary>An admitted primary upload completes before a later manual batch starts.</summary>
     /// <returns>A task completing actual provider/upload ordering verification.</returns>
     [Fact]

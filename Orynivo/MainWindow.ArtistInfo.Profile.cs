@@ -139,16 +139,20 @@ public partial class MainWindow : Window
                 var profile = downloaded.Profile;
                 var imageData = downloaded.ImageData;
                 var imageMimeType = downloaded.ImageMimeType;
-                await SynchronizeUnifiedArtistProfileAsync(
-                    artist?.Artist,
-                    profile?.Biography,
-                    profile?.SourceUrl,
-                    language,
-                    imageData,
-                    imageMimeType,
-                    request.Token,
-                    CanPublishImage);
-                if (!CanPublish()) return;
+                // A definitive no-result must propagate nothing: the cached biography and image stay.
+                if (profile is not null)
+                {
+                    await SynchronizeUnifiedArtistProfileAsync(
+                        artist?.Artist,
+                        profile.Biography,
+                        profile.SourceUrl,
+                        language,
+                        imageData,
+                        imageMimeType,
+                        request.Token,
+                        CanPublishImage);
+                    if (!CanPublish()) return;
+                }
             }
 
             if (artist is null)
@@ -201,8 +205,16 @@ public partial class MainWindow : Window
             if (string.IsNullOrWhiteSpace(unifiedName))
                 await LoadArtistInfoAlbumsAsync(_localCatalogProvider, artistId, null, request.Token, CanPublish);
         }
+        catch (OperationCanceledException) when (request.Token.IsCancellationRequested || cts.IsCancellationRequested)
+        {
+        }
+        catch (ArtistProfileUnavailableException)
+        {
+            if (CanPublish()) ArtistInfoStatusTextBlock.Text = LocalizationManager.Current.ArtistInfoUnavailable;
+        }
         catch (OperationCanceledException)
         {
+            if (CanPublish()) ArtistInfoStatusTextBlock.Text = LocalizationManager.Current.ArtistInfoUnavailable;
         }
         catch
         {
@@ -332,47 +344,50 @@ public partial class MainWindow : Window
                 var profile = downloaded.Profile;
                 var imageData = downloaded.ImageData;
                 var imageMimeType = downloaded.ImageMimeType;
-
-                var refreshed = await UpdateArtistProfileInWriteOrderAsync(
-                    server, artistId, row.Title, profile?.Biography, profile?.SourceUrl,
-                    profile?.Language ?? language, imageData, imageMimeType, cts.Token,
-                    CanPublish, CanPublishImage);
-                if (!CanPublishImage()) { imageData = null; imageMimeType = null; }
-                if (!CanPublish()) return;
-                if (refreshed is null)
+                // A definitive no-result keeps the cached row profile; never upload empty values.
+                if (profile is not null)
                 {
-                    ArtistInfoStatusTextBlock.Text = LocalizationManager.Current.OrynivoConnectionFailed;
-                    return;
-                }
+                    var refreshed = await UpdateArtistProfileInWriteOrderAsync(
+                        server, artistId, row.Title, profile.Biography, profile.SourceUrl,
+                        profile.Language, imageData, imageMimeType, cts.Token,
+                        CanPublish, CanPublishImage);
+                    if (!CanPublishImage()) { imageData = null; imageMimeType = null; }
+                    if (!CanPublish()) return;
+                    if (refreshed is null)
+                    {
+                        ArtistInfoStatusTextBlock.Text = LocalizationManager.Current.OrynivoConnectionFailed;
+                        return;
+                    }
 
-                row.Biography = refreshed.Biography;
-                row.SourceUrl = refreshed.SourceUrl;
-                row.ProfileLanguage = refreshed.ProfileLanguage;
-                row.ProfileFetchedAt = refreshed.ProfileFetchedAt;
-                if (CanPublishImage())
-                {
-                    row.ImageIsManual = refreshed.ImageIsManual;
-                    if (imageData is not null)
+                    row.Biography = refreshed.Biography;
+                    row.SourceUrl = refreshed.SourceUrl;
+                    row.ProfileLanguage = refreshed.ProfileLanguage;
+                    row.ProfileFetchedAt = refreshed.ProfileFetchedAt;
+                    if (CanPublishImage())
                     {
-                        EnsureOrynivoArtistArtworkPaths(server, artistId, row);
-                        ApplyRemoteArtwork(row, imageData);
+                        row.ImageIsManual = refreshed.ImageIsManual;
+                        if (imageData is not null)
+                        {
+                            EnsureOrynivoArtistArtworkPaths(server, artistId, row);
+                            ApplyRemoteArtwork(row, imageData);
+                        }
+                        else
+                        {
+                            InvalidateRemoteArtworkCache(row.ArtworkPath);
+                        }
                     }
-                    else
-                    {
-                        InvalidateRemoteArtworkCache(row.ArtworkPath);
-                    }
+                    DeleteOrynivoArtistListCache(server);
+                    await SynchronizeUnifiedArtistProfileAsync(
+                        row.Title,
+                        refreshed.Biography,
+                        refreshed.SourceUrl,
+                        refreshed.ProfileLanguage ?? language,
+                        imageData,
+                        imageMimeType,
+                        cts.Token,
+                        CanPublishImage);
+                    if (!CanPublish()) return;
                 }
-                DeleteOrynivoArtistListCache(server);
-                await SynchronizeUnifiedArtistProfileAsync(
-                    row.Title,
-                    refreshed.Biography,
-                    refreshed.SourceUrl,
-                    refreshed.ProfileLanguage ?? language,
-                    imageData,
-                    imageMimeType,
-                    cts.Token,
-                    CanPublishImage);
-                if (!CanPublish()) return;
             }
 
             ArtistInfoBiographyTextBlock.Text = row.Biography ?? string.Empty;
@@ -418,8 +433,18 @@ public partial class MainWindow : Window
                     CanPublish);
             }
         }
+        catch (OperationCanceledException) when (request.Token.IsCancellationRequested || cts.IsCancellationRequested)
+        {
+        }
+        catch (ArtistProfileUnavailableException)
+        {
+            if (CanPublish())
+                ArtistInfoStatusTextBlock.Text = LocalizationManager.Current.ArtistInfoUnavailable;
+        }
         catch (OperationCanceledException)
         {
+            if (CanPublish())
+                ArtistInfoStatusTextBlock.Text = LocalizationManager.Current.ArtistInfoUnavailable;
         }
         catch
         {
@@ -531,16 +556,17 @@ public partial class MainWindow : Window
                     }));
             if (!CanPublish()) return;
 
-            byte[]? imageData = null;
-            string? imageMimeType = null;
-            if (!string.IsNullOrWhiteSpace(profile?.ImagePath) && File.Exists(profile.ImagePath))
-            {
-                imageData = await File.ReadAllBytesAsync(profile.ImagePath, cts.Token);
-                if (!CanPublish()) return;
-                imageMimeType = GuessImageMimeType(profile.ImagePath);
-            }
+            // A definitive no-result keeps the existing display and status; nothing is uploaded.
             if (profile is not null)
             {
+                byte[]? imageData = null;
+                string? imageMimeType = null;
+                if (!string.IsNullOrWhiteSpace(profile.ImagePath) && File.Exists(profile.ImagePath))
+                {
+                    imageData = await File.ReadAllBytesAsync(profile.ImagePath, cts.Token);
+                    if (!CanPublish()) return;
+                    imageMimeType = GuessImageMimeType(profile.ImagePath);
+                }
                 await SynchronizeUnifiedArtistProfileAsync(
                     artistName,
                     profile.Biography,
@@ -551,39 +577,44 @@ public partial class MainWindow : Window
                     cts.Token,
                     CanPublishImage);
                 if (!CanPublish()) return;
-            }
 
-            ArtistInfoBiographyTextBlock.Text = profile?.Biography ?? string.Empty;
-            if (CanPublishImage())
-            {
-                var image = await Task.Run(
-                    () => CreateArtworkImage(profile?.ImagePath, 1000, ignoreCache: true),
-                    request.Token);
-                if (!CanPublish()) { (image as IDisposable)?.Dispose(); return; }
-                if (!CanPublishImage()) (image as IDisposable)?.Dispose();
-                else
+                ArtistInfoBiographyTextBlock.Text = profile.Biography ?? string.Empty;
+                if (CanPublishImage())
                 {
-                    ArtistInfoImage.Source = image;
-                    if (ArtistInfoImage.Source is null)
-                    {
-                        ArtistInfoImagePlaceholder.IsVisible = true;
-                        ArtistInfoImageStatusText.Text = LocalizationManager.Current.ArtistInfoNoImage;
-                        ArtistInfoImageStatusText.IsVisible = true;
-                    }
+                    var image = await Task.Run(
+                        () => CreateArtworkImage(profile.ImagePath, 1000, ignoreCache: true),
+                        request.Token);
+                    if (!CanPublish()) { (image as IDisposable)?.Dispose(); return; }
+                    if (!CanPublishImage()) (image as IDisposable)?.Dispose();
                     else
                     {
-                        ArtistInfoImagePlaceholder.IsVisible = false;
-                        ArtistInfoImageStatusText.IsVisible = false;
+                        ArtistInfoImage.Source = image;
+                        if (ArtistInfoImage.Source is null)
+                        {
+                            ArtistInfoImagePlaceholder.IsVisible = true;
+                            ArtistInfoImageStatusText.Text = LocalizationManager.Current.ArtistInfoNoImage;
+                            ArtistInfoImageStatusText.IsVisible = true;
+                        }
+                        else
+                        {
+                            ArtistInfoImagePlaceholder.IsVisible = false;
+                            ArtistInfoImageStatusText.IsVisible = false;
+                        }
                     }
                 }
+                _artistInfoSourceUrl = profile.SourceUrl;
+                ArtistInfoSourceButton.Content = _artistInfoSourceUrl?.Contains("last.fm") == true
+                    ? LocalizationManager.Current.ArtistInfoSourceLastFm
+                    : LocalizationManager.Current.ArtistInfoSource;
+                ArtistInfoSourceButton.IsVisible = !string.IsNullOrWhiteSpace(_artistInfoSourceUrl);
+                ArtistInfoStatusTextBlock.Text = LocalizationManager.Current.ArtistInfoNotFound;
+                ArtistInfoStatusTextBlock.IsVisible = string.IsNullOrWhiteSpace(profile.Biography);
             }
-            _artistInfoSourceUrl = profile?.SourceUrl;
-            ArtistInfoSourceButton.Content = _artistInfoSourceUrl?.Contains("last.fm") == true
-                ? LocalizationManager.Current.ArtistInfoSourceLastFm
-                : LocalizationManager.Current.ArtistInfoSource;
-            ArtistInfoSourceButton.IsVisible = !string.IsNullOrWhiteSpace(_artistInfoSourceUrl);
-            ArtistInfoStatusTextBlock.Text = LocalizationManager.Current.ArtistInfoNotFound;
-            ArtistInfoStatusTextBlock.IsVisible = string.IsNullOrWhiteSpace(profile?.Biography);
+            else
+            {
+                ArtistInfoStatusTextBlock.Text = LocalizationManager.Current.ArtistInfoNotFound;
+                ArtistInfoStatusTextBlock.IsVisible = true;
+            }
             if (row.OrynivoServer is { } npServer)
                 await LoadArtistInfoAlbumsAsync(
                     CreateOrynivoCatalogProvider(npServer),
@@ -592,8 +623,18 @@ public partial class MainWindow : Window
                     request.Token,
                     CanPublish);
         }
+        catch (OperationCanceledException) when (request.Token.IsCancellationRequested || cts.IsCancellationRequested)
+        {
+        }
+        catch (ArtistProfileUnavailableException)
+        {
+            if (CanPublish())
+                ArtistInfoStatusTextBlock.Text = LocalizationManager.Current.ArtistInfoUnavailable;
+        }
         catch (OperationCanceledException)
         {
+            if (CanPublish())
+                ArtistInfoStatusTextBlock.Text = LocalizationManager.Current.ArtistInfoUnavailable;
         }
         catch
         {
@@ -637,7 +678,10 @@ public partial class MainWindow : Window
     /// <param name="canPublishImage">Additional image ownership guard.</param>
     /// <param name="download">Downloads with the image policy determined after waiting.</param>
     /// <param name="readManualImageState">Optional authoritative manual-image check after waiting; unavailable state must protect the image.</param>
-    /// <returns>The downloaded profile and captured bytes, or empty values after abandonment.</returns>
+    /// <returns>
+    /// The downloaded profile and captured bytes, or empty values after abandonment. A definitive
+    /// no-result returns empty values without capturing image bytes.
+    /// </returns>
     private async Task<(ArtistProfileDownload? Profile, byte[]? ImageData, string? ImageMimeType)>
         DownloadServerArtistProfileInWriteOrderAsync(string? artistName, bool imageIsManual,
             CancellationToken cancellationToken, Func<bool> canPublish, Func<bool> canPublishImage,
@@ -654,9 +698,15 @@ public partial class MainWindow : Window
                 }
                 var profile = await download(canPublishImage() && !imageIsManual);
                 if (!canPublish() || cancellationToken.IsCancellationRequested) return false;
+                if (profile is null)
+                {
+                    // A definitive no-result has no profile or image to capture.
+                    result = (null, null, null);
+                    return true;
+                }
                 byte[]? imageData = null;
                 string? mimeType = null;
-                if (canPublishImage() && !string.IsNullOrWhiteSpace(profile?.ImagePath) && File.Exists(profile.ImagePath))
+                if (canPublishImage() && !string.IsNullOrWhiteSpace(profile.ImagePath) && File.Exists(profile.ImagePath))
                 {
                     imageData = await File.ReadAllBytesAsync(profile.ImagePath, cancellationToken);
                     if (!canPublish()) return false;
@@ -676,7 +726,10 @@ public partial class MainWindow : Window
     /// <param name="canPublish">Original profile/view ownership guard.</param>
     /// <param name="canPublishImage">Additional image ownership guard.</param>
     /// <param name="download">Downloads the profile with the admitted image-refresh policy.</param>
-    /// <returns>Updated artist metadata, downloaded profile and captured image bytes, or empty values after abandonment.</returns>
+    /// <returns>
+    /// Updated artist metadata, downloaded profile and captured image bytes, or empty values after
+    /// abandonment. A definitive no-result returns the original artist with empty profile values.
+    /// </returns>
     private async Task<(ArtistInfo? Artist, ArtistProfileDownload? Profile, byte[]? ImageData, string? ImageMimeType)>
         DownloadLocalArtistProfileInWriteOrderAsync(ArtistInfo artist, string language,
             CancellationToken cancellationToken, Func<bool> canPublish, Func<bool> canPublishImage,
@@ -688,18 +741,25 @@ public partial class MainWindow : Window
             {
                 var profile = await download(canPublishImage() && !artist.ImageIsManual);
                 if (!canPublish() || cancellationToken.IsCancellationRequested) return false;
-                var imagePath = canPublishImage() ? profile?.ImagePath : null;
+                if (profile is null)
+                {
+                    // A definitive no-result must never clear cached biography, image, language or
+                    // fetched-at metadata.
+                    result = (artist, null, null, null);
+                    return true;
+                }
+                var imagePath = canPublishImage() ? profile.ImagePath : null;
                 var updated = await Task.Run(() =>
                 {
                     using var db = AudioDatabase.OpenDefault();
                     cancellationToken.ThrowIfCancellationRequested();
-                    db.UpdateArtistProfile(artist.Id, profile?.Biography, imagePath, profile?.SourceUrl, language);
+                    db.UpdateArtistProfile(artist.Id, profile.Biography, imagePath, profile.SourceUrl, language);
                     return db.GetArtistById(artist.Id);
                 }, cancellationToken);
                 if (!canPublish()) return false;
                 byte[]? imageData = null;
                 string? mimeType = null;
-                if (canPublishImage() && !string.IsNullOrWhiteSpace(profile?.ImagePath) && File.Exists(profile.ImagePath))
+                if (canPublishImage() && !string.IsNullOrWhiteSpace(profile.ImagePath) && File.Exists(profile.ImagePath))
                 {
                     imageData = await File.ReadAllBytesAsync(profile.ImagePath, cancellationToken);
                     mimeType = GuessImageMimeType(profile.ImagePath);
@@ -813,20 +873,22 @@ public partial class MainWindow : Window
                 var profile = await download(artistId, artistName ?? string.Empty, language,
                     CanPublishImage() && !manualState, backgroundToken);
                 if (!CanPublish()) return false;
+                // A definitive no-result must not clear the cached biography or artwork.
+                if (profile is null) return true;
 
                 // Persist the (possibly negative) result and decode the artwork off the UI thread.
                 // Opening the database runs connection pragmas and schema DDL, which must never
                 // happen on the UI thread once per visible artist row.
-                var imagePath = CanPublishImage() ? profile?.ImagePath : null;
+                var imagePath = CanPublishImage() ? profile.ImagePath : null;
                 var (artwork, thumbnail) = await Task.Run(() =>
                 {
                     using var db = AudioDatabase.OpenDefault();
                     backgroundToken.ThrowIfCancellationRequested();
                     db.UpdateArtistProfile(
                         artistId,
-                        profile?.Biography,
+                        profile.Biography,
                         imagePath,
-                        profile?.SourceUrl,
+                        profile.SourceUrl,
                         language);
                     return string.IsNullOrWhiteSpace(imagePath)
                         ? ((IImage?)null, (IImage?)null)
@@ -843,8 +905,8 @@ public partial class MainWindow : Window
 
                 // The awaits above do not suppress the captured context, so these row updates
                 // run on the UI thread as required by INotifyPropertyChanged.
-                row.Biography = profile?.Biography;
-                row.SourceUrl = profile?.SourceUrl;
+                row.Biography = profile.Biography;
+                row.SourceUrl = profile.SourceUrl;
                 if (CanPublishImage() && !string.IsNullOrWhiteSpace(imagePath))
                 {
                     row.ArtworkPath = imagePath;

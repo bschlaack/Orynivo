@@ -4,6 +4,32 @@ All notable changes to Orynivo are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.50.6] - 2026-12-09
+
+### Fixed
+
+- Artist information downloads now resolve artists whose Wikipedia page omits a
+  leading article such as "The", and no longer use city, album, song or
+  disambiguation pages as artist biographies.
+- Temporary provider failures, including rate limiting, are retried twice and
+  reported as temporarily unavailable instead of as a missing artist; provider
+  timeouts are no longer treated as user cancellation.
+- An artist image failure no longer discards an already downloaded biography.
+  Unsupported formats, oversized transfers and cache write errors keep the
+  biography and explain the image failure.
+- A failed or empty artist-profile refresh no longer clears a cached biography,
+  artwork, profile language or fetch timestamp. Now-playing, remote-server and
+  context-menu refreshes preserve the same data.
+- Wikipedia artist images prefer the 1000-px thumbnail, and only JPEG, PNG,
+  WebP, GIF and BMP up to 12 MiB reach the cache, so unsupported vector or
+  document formats are rejected.
+- Artist stage names now resolve to the page that documents the alias, for
+  example "Blümchen" to "Jasmin Wagner"; song and album pages that merely
+  mention the alias are rejected.
+- Last.fm API errors (unknown artist or invalid key) and transport failures fall
+  back to Wikipedia. The temporary-unavailable message appears only when both
+  providers fail.
+
 ## [0.50.5] - 2026-12-09
 
 ### Added

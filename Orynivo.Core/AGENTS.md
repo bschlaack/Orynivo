@@ -324,7 +324,30 @@ This file applies to `Orynivo.Core/` and supplements `../AGENTS.md`.
   comparing artist names across local and Orynivo Server catalogs.
 - `ArtistProfileService` accepts `de`, `en`, `fr`, `es`, `ru`, `zh`, and `hi`
   profile language codes; supported UI languages must not silently fall back to
-  another language.
+  another language. Wikipedia/Last.fm profiles prefer the 1000-px Wikipedia
+  thumbnail and use the page original only as a fallback. Image downloads accept
+  JPEG, PNG, WebP, GIF and BMP only, reject SVG/TIFF/PDF and unknown formats,
+  cap transfers at 12 MiB and use a 60-second image timeout. An image failure
+  (HTTP error, timeout, empty or oversized transfer, unsupported format, cache
+  I/O error) must never discard an already downloaded biography:
+  `ArtistProfileDownload.ImagePath` stays `null` and `LastImageDiagnostic`
+  explains the image failure. Temporary provider failures (timeouts,
+  transport/JSON failures, HTTP 429/5xx) retry at most twice with `Retry-After`
+  or a bounded backoff with small jitter and then surface as
+  `ArtistProfileUnavailableException`; `DownloadAsync` returns `null` only for a
+  definitive no-result. Requests carry a descriptive user agent including the
+  project URL. `ArtistProfileMatcher` scores exact and artist-disambiguated
+  titles, tolerates a missing leading article ("The Beatles" versus "Beatles"),
+  rejects disambiguation/list/work/non-music pages and requires music-identity
+  evidence in the page description or first extract sentence before a biography
+  is accepted. `ArtistProfileMatcher` also resolves a documented stage name when
+  the first biography lines introduce the requested name as an alias (for
+  example "Blümchen" and "Jasmin Wagner") and rejects song or album pages that
+  merely mention it. Last.fm API error payloads (unknown artist or invalid key)
+  fall back to Wikipedia; transient Last.fm failures also try Wikipedia before
+  `ArtistProfileUnavailableException` is reported.
+  `ArtistImageSearchService.SaveImageStreamAsync` accepts an optional maximum
+  byte count and enforces it while staging.
 - Local artist browsing is album-artist-centered. The scanner records whether
   `ALBUMARTIST` was missing, imports supported compilation flags, and
   `AudioDatabase.ReconcileAlbumArtists` resolves the complete album before the

@@ -215,6 +215,15 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   state off the UI thread before selecting image policy. Preserve the upfront
   session freshness stamp and owner-specific loading cleanup.
 
+- Artist-profile persistence accepts only successful downloads. A null result,
+  an `ArtistProfileUnavailableException` or any other failure must not clear a
+  cached biography, artwork path, profile language or fetched-at timestamp.
+  Transient provider failures report the `ArtistInfoUnavailable` message,
+  definitive no-results keep `ArtistInfoNotFound`, and unknown failures keep
+  `ArtistInfoDownloadFailed`. Provider timeouts are not user cancellation.
+  Now-playing, remote-server and context-menu profile refreshes follow the same
+  preserve-on-failure rules.
+
 - The fixed GL post pass applies MilkDrop's centre-darkening sprite only within
   a small diamond around the centre (3/32 peak alpha, radius 0.025 of the
   smaller dimension). The legacy display pass mixes its animated hue shade with

@@ -178,11 +178,15 @@ internal sealed class LocalNowPlayingMetadataProvider : INowPlayingMetadataProvi
                 cancellationToken,
                 musicBrainzArtistId: info.MusicBrainzArtistId);
             cancellationToken.ThrowIfCancellationRequested();
-            using var db = AudioDatabase.OpenDefault();
-            db.UpdateArtistProfile(artistId, profile?.Biography, profile?.ImagePath, profile?.SourceUrl, language);
-            info = db.GetArtistById(artistId);
-            if (info is null)
-                return null;
+            // A definitive no-result must keep the cached biography and artwork.
+            if (profile is not null)
+            {
+                using var db = AudioDatabase.OpenDefault();
+                db.UpdateArtistProfile(artistId, profile.Biography, profile.ImagePath, profile.SourceUrl, language);
+                info = db.GetArtistById(artistId);
+                if (info is null)
+                    return null;
+            }
         }
 
         return new NowPlayingArtistProfile(
@@ -340,24 +344,36 @@ internal sealed class OrynivoServerNowPlayingMetadataProvider : INowPlayingMetad
                         downloadImage: allowImage, cancellationToken)
                     : await downloadProfile(cacheId, allowImage);
                 if (!IsCurrent()) return;
+                if (profile is null)
+                {
+                    // A definitive no-result keeps the cached server profile; never upload empty values.
+                    var cachedImagePath = IsImageCurrent() && serverArtist?.HasImage == true
+                        ? await DownloadServerArtistImageAsync(server, artistId, cancellationToken, IsImageCurrent)
+                        : null;
+                    if (!IsCurrent()) return;
+                    result = new NowPlayingArtistProfile(serverArtist?.Biography, serverArtist?.SourceUrl,
+                        serverArtist?.ProfileLanguage, IsImageCurrent() ? cachedImagePath : null,
+                        serverArtist?.ProfileFetchedAt, imageIsManual);
+                    return;
+                }
                 byte[]? imageData = null;
                 string? imageMime = null;
-                if (IsImageCurrent() && !string.IsNullOrWhiteSpace(profile?.ImagePath) && File.Exists(profile.ImagePath))
+                if (IsImageCurrent() && !string.IsNullOrWhiteSpace(profile.ImagePath) && File.Exists(profile.ImagePath))
                 {
                     imageData = await File.ReadAllBytesAsync(profile.ImagePath, cancellationToken);
                     if (!IsCurrent()) return;
                     if (!IsImageCurrent()) imageData = null;
                     else imageMime = NowPlayingMetadataHelpers.GuessImageMimeType(profile.ImagePath);
                 }
-                await _client.UpdateArtistProfileAsync(server, artistId, profile?.Biography, profile?.SourceUrl,
-                    profile?.Language ?? language, imageData, imageMime, cancellationToken);
+                await _client.UpdateArtistProfileAsync(server, artistId, profile.Biography, profile.SourceUrl,
+                    profile.Language, imageData, imageMime, cancellationToken);
                 if (!IsCurrent()) return;
-                var imagePath = IsImageCurrent() ? profile?.ImagePath : null;
+                var imagePath = IsImageCurrent() ? profile.ImagePath : null;
                 if (IsImageCurrent() && imageIsManual && serverArtist?.HasImage == true)
                     imagePath = await DownloadServerArtistImageAsync(server, artistId, cancellationToken, IsImageCurrent);
                 if (!IsCurrent()) return;
-                result = new NowPlayingArtistProfile(profile?.Biography, profile?.SourceUrl,
-                    profile?.Language ?? language, IsImageCurrent() ? imagePath : null,
+                result = new NowPlayingArtistProfile(profile.Biography, profile.SourceUrl,
+                    profile.Language, IsImageCurrent() ? imagePath : null,
                     DateTimeOffset.UtcNow.ToUnixTimeSeconds(), imageIsManual);
                 return;
             }

@@ -961,6 +961,8 @@ public sealed record LocalizedStrings(
     public string ArtistProfileSearchHint { get; init; } = "";
     public string ArtistProfileSearchQuery { get; init; } = "";
     public string ArtistProfileSearchLoad { get; init; } = "";
+    /// <summary>Gets the message shown when an artist profile provider is temporarily unavailable.</summary>
+    public string ArtistInfoUnavailable { get; init; } = "";
     public string EditArtistName { get; init; } = "";
     public string ArtistName { get; init; } = "";
     public string RenameArtist { get; init; } = "";
