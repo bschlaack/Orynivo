@@ -28,8 +28,7 @@ internal static class ViewRefreshWorkflows
     /// <summary>Runs held source, unchanged publication, invalidation, restart and navigation checks.</summary>
     internal static void Run()
     {
-        CheckCarouselLayout();
-        CheckRecommendationStage();
+        RunDashboardLayout();
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var windows = new List<MainWindow>();
         using var handler = new ViewRefreshHandler();
@@ -301,6 +300,14 @@ internal static class ViewRefreshWorkflows
         RecommendationRefreshWorkflows.Run();
     }
 
+    /// <summary>Runs bounded Dashboard geometry, keyboard and compiled hover checks without remote refresh.</summary>
+    internal static void RunDashboardLayout()
+    {
+        CheckCarouselLayout();
+        CheckRecommendationStage();
+        DashboardLayoutWorkflows.Run();
+    }
+
     /// <summary>Checks small recommendation stages and repeated focused navigation.</summary>
     private static void CheckRecommendationStage()
     {
@@ -328,9 +335,14 @@ internal static class ViewRefreshWorkflows
                 void CheckCenter()
                 {
                     var deck = (Grid)viewport.Children[0];
-                    var center = deck.Children.OfType<Border>().SingleOrDefault(item => Grid.GetColumn(item) == 2);
+                    var center = deck.Children.OfType<Border>()
+                        .SingleOrDefault(item => item.Child is Control { IsHitTestVisible: true });
                     Check(center?.Child is Control { IsHitTestVisible: true },
                         "Recommendation stage did not retain an interactive center album.");
+                    Check(deck.Children.OfType<Border>().Count() == count &&
+                        deck.Children.OfType<Border>().Select(item => ((ContentRow)((Control)item.Child!).DataContext!).Id)
+                            .Distinct().Count() == count,
+                        "A small recommendation stage omitted or repeated an album.");
                     Check(deck.Children.OfType<Border>().Where(item => !ReferenceEquals(item, center))
                         .All(item => item.Child is Control card &&
                             KeyboardNavigation.GetTabNavigation(card) == KeyboardNavigationMode.None),
@@ -401,7 +413,7 @@ internal static class ViewRefreshWorkflows
             Dispatcher.UIThread.RunJobs();
             var filters = section.GetVisualDescendants().OfType<WrapPanel>()
                 .Single(panel => panel.Children.OfType<StackPanel>()
-                    .Count(item => item.Children.OfType<ComboBox>().Any()) == 2);
+                    .Count(item => item.GetVisualDescendants().OfType<ComboBox>().Any()) == 2);
             Check(filters.Children.Select(child => child.Bounds.Y).Distinct().Count() > 1 &&
                 filters.Children.All(child => child.Bounds.Right <= filters.Bounds.Width + 1),
                 "Recommendation filters did not wrap within the narrow dashboard.");
@@ -411,6 +423,14 @@ internal static class ViewRefreshWorkflows
                 AutomationProperties.GetLabeledBy(selectors[1]) is TextBlock mood &&
                 mood.Text == LocalizationManager.Current.RecommendationMoodLabel,
                 "Recommendation filters did not expose their visible labels.");
+            foreach (var selector in selectors)
+            {
+                var label = (TextBlock)AutomationProperties.GetLabeledBy(selector)!;
+                var labelBottom = label.TranslatePoint(new Point(0, label.Bounds.Height), filters)!.Value.Y;
+                var selectorTop = selector.TranslatePoint(default, filters)!.Value.Y;
+                Check(label.IsVisible && label.Bounds.Height > 0 && labelBottom <= selectorTop + 1,
+                    "A wrapped recommendation selector lost its label above the control.");
+            }
             Check(ControlAutomationPeer.CreatePeerForElement(selectors[0])?.GetName() ==
                     LocalizationManager.Current.RecommendationPeriodLabel &&
                 ControlAutomationPeer.CreatePeerForElement(selectors[1])?.GetName() ==
@@ -419,10 +439,10 @@ internal static class ViewRefreshWorkflows
             narrowHost.Width = 860;
             Dispatcher.UIThread.RunJobs();
             var modeSwitch = filters.Children.OfType<Border>().Single();
-            var modeBottom = modeSwitch.TranslatePoint(new Point(0, modeSwitch.Bounds.Height), filters)!.Value.Y;
-            var selectorBottom = selectors[0].TranslatePoint(new Point(0, selectors[0].Bounds.Height), filters)!.Value.Y;
-            Check(Math.Abs(modeBottom - selectorBottom) <= 1,
-                "The recommendation view switch did not align with the selectors in a wide header.");
+            var modeCenter = modeSwitch.TranslatePoint(new Point(0, modeSwitch.Bounds.Height / 2), filters)!.Value.Y;
+            Check(selectors.All(selector => Math.Abs(modeCenter - selector.TranslatePoint(
+                    new Point(0, selector.Bounds.Height / 2), filters)!.Value.Y) <= 1),
+                "The recommendation view switch did not align with the actual ComboBox centers.");
             Check(selectors[1].Focus(NavigationMethod.Tab), "Recommendation filter could not receive focus.");
             Publish(2);
             Check(narrowHost.FocusManager!.GetFocusedElement() is ComboBox focused &&

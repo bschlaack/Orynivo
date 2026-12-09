@@ -1846,25 +1846,30 @@ This file applies to the Windows, Linux, and macOS Avalonia desktop client under
   centered album is full-size, neighboring albums are progressively scaled,
   angled, and faded, and navigation crossfades translated/rotated stage frames.
   Reserve the center before deduplicating side cards. Keep stage arrow focus
-  during transitions, switch immediately with reduced motion, and let
-  recommendation filters wrap at narrow widths. Link filters to visible
-  localized labels. Restore focus to the matching filter, view switch, or stage
-  arrow on section replacement. Retain the cards and show a localized loading
-  status during filter refresh. Side-stage previews are excluded from tab
-  navigation, and crossfading decks reject input during the transition. Failed
-  recommendation refreshes retain existing cards and expose a localized error
-  with an explicit retry action. A failed initial read must not claim an empty
-  successful result or previously displayed albums. Publish usable
-  recommendations from available sources with a localized partial-results notice
-  and retry; never save partial results as a complete preview. If no usable
-  result remains after a source failure, retain prior cards and expose failure.
-  Filter/retry reads update only recommendations and must not invalidate
-  unrelated pending Dashboard sections. Guard recommendation publication
-  separately against superseded filters and source generations. Settle loading
-  only for its owning request, even when catalog invalidation rejects its data.
-  Rejected reads must leave retry usable without clearing a newer request's
-  loading state. `AppSettings.DashboardRecommendationStageView` persists the
-  List/Stage switch immediately and defaults to Stage.
+  during transitions and the current album across width changes. Derive
+  side-preview density from the available viewport, retain substantial card
+  sizes on wide screens, and reserve space for complete transformed card
+  contours, including bottom borders. Shared `motionCard` hover feedback must
+  not change border thickness or content geometry. Center the actual
+  recommendation selector boxes against the List/Stage switch while retaining
+  labels above and narrow wrapping. Switch immediately with reduced motion. Link
+  filters to visible localized labels. Restore focus to the matching filter,
+  view switch, or stage arrow on section replacement. Retain the cards and show
+  a localized loading status during filter refresh. Side-stage previews are
+  excluded from tab navigation, and crossfading decks reject input during the
+  transition. Failed recommendation refreshes retain existing cards and expose a
+  localized error with an explicit retry action. A failed initial read must not
+  claim an empty successful result or previously displayed albums. Publish
+  usable recommendations from available sources with a localized partial-results
+  notice and retry; never save partial results as a complete preview. If no
+  usable result remains after a source failure, retain prior cards and expose
+  failure. Filter/retry reads update only recommendations and must not
+  invalidate unrelated pending Dashboard sections. Guard recommendation
+  publication separately against superseded filters and source generations.
+  Settle loading only for its owning request, even when catalog invalidation
+  rejects its data. Rejected reads must leave retry usable without clearing a
+  newer request's loading state. `AppSettings.DashboardRecommendationStageView`
+  persists the List/Stage switch immediately and defaults to Stage.
 - Dashboard favorite counters must use the same currently resolvable local and
   Orynivo Server track set as the unified Favorites view; never count raw remote
   favorite keys from settings without validating current facets and track rows.

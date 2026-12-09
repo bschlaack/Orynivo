@@ -100,6 +100,12 @@ affect the pure desktop unit tests.
   filter wrapping in a narrow host. Verify visible filter labels, focus across
   section replacement and tab exclusion for side previews. Check that
   crossfading decks reject input and the loading notice retains existing cards.
+  Verify adaptive side-preview counts at narrow, medium and ultra-wide widths,
+  unique album identities, full transformed card contours and bottom borders.
+  Check that selector-box centers align with the view switch and replay/card
+  hover changes color without moving content or changing border thickness. The
+  optional `--dashboard-layout` selector runs these bounded checks without
+  source refresh. Keep the same checks in the default full workflow run.
 - View preview checks use synthetic source/profile identity and deterministic
   failure/retry responses. Verify recommendation errors retain cards and retry
   is disabled while its held request runs. Cover successful empty recovery,

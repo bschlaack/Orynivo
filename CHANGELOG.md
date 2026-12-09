@@ -10,6 +10,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Keep Dashboard replay and shared card hover borders at a constant width to
+  prevent layout jitter. Adapt recommendation stage density to the available
+  width, reserve the full transformed card height, and center the filter boxes
+  vertically with the List/Stage switch.
+
 - Refresh Dashboard recommendation filters and retries independently of the
   other sections, and reflow retained data without catalog reads on resize. Keep
   recommendations from available sources when another source fails, with a

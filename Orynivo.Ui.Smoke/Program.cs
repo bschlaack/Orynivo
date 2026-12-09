@@ -48,9 +48,12 @@ internal static class Program
             DenyExternalRequests.Install();
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions
                 { UseHeadlessDrawing = false }).UseSkia().SetupWithoutStarting();
-            if (args is ["--recommendation-refresh"])
+            if (args is ["--recommendation-refresh"] or ["--dashboard-layout"])
             {
-                RecommendationRefreshWorkflows.Run();
+                if (args[0] == "--dashboard-layout")
+                    ViewRefreshWorkflows.RunDashboardLayout();
+                else
+                    RecommendationRefreshWorkflows.Run();
                 if (DenyExternalRequests.Requests != 0)
                     throw new InvalidOperationException("Cached workflows attempted external provider requests.");
                 Console.WriteLine("Selected Windows UI smoke workflow passed.");

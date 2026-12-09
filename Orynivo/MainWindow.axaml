@@ -929,13 +929,11 @@
         </Style>
         <Style Selector="ListBoxItem:pointerover Border.motionCard">
             <Setter Property="BorderBrush" Value="{StaticResource CardHoverGradientBrush}"/>
-            <Setter Property="BorderThickness" Value="2"/>
         </Style>
         <!-- Also react when the card border itself is hovered, so the shared card
              works outside a ListBox (e.g. the Dashboard recently-added strip). -->
         <Style Selector="Border.motionCard:pointerover">
             <Setter Property="BorderBrush" Value="{StaticResource CardHoverGradientBrush}"/>
-            <Setter Property="BorderThickness" Value="2"/>
         </Style>
         <Style Selector="Border.coverOverlay">
             <Setter Property="Opacity" Value="0"/>

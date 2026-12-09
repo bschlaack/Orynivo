@@ -1,5 +1,13 @@
 # Workflow verification scopes
 
+Dashboard layout (2026-12-09): `--dashboard-layout` exercises actual compiled
+card hover styles through headless pointer input, selector/switch alignment,
+adaptive stage density, unique album identities and complete transformed card
+contours at narrow through ultra-wide widths. Resize during navigation must
+settle the admitted album without letting an old animation remove a newer frame.
+Optional captures use synthetic cards only. These checks cover shared Avalonia
+geometry, not physical monitor or native compositor behavior.
+
 Dashboard recommendation recovery (2026-12-08): synthetic headless workflows
 exercise failed and partial-source reads, retry to a successful empty result,
 presentation changes and superseded requests. Endpoint counters compare full

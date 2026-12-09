@@ -1026,10 +1026,13 @@ FFmpeg.
   smoothed listening-trend chart, compact proportional genre/album/artist
   analytics, history-based album recommendations with period and mood selectors
   plus a persisted List/animated cover-stage view, quick access, and a clickable
-  playback calendar. Album rankings retain artwork, and linked genres open the
-  matching filtered track list. In short windows the greeting uses less vertical
-  space. Before tracks have been played, a brief **Recently played** hint leaves
-  the full width for **Recently added albums**.
+  playback calendar. The stage shows more side previews as the viewport widens
+  and keeps complete card borders visible. Filter boxes align with the view
+  switch; replay and card hover feedback does not move their content. Album
+  rankings retain artwork, and linked genres open the matching filtered track
+  list. In short windows the greeting uses less vertical space. Before tracks
+  have been played, a brief **Recently played** hint leaves the full width for
+  **Recently added albums**.
 - Dashboard performance investigations can use the bounded rolling
   `logs/dashboard-performance.log` beneath the Orynivo data directory. It
   contains only phase names, elapsed times, build outcome, and server count;
